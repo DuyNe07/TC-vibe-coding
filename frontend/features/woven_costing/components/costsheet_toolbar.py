@@ -27,6 +27,7 @@ A = CostsheetAction
 UNSAVED = "Có thay đổi chưa lưu"
 # UC-16 runs by itself when a cell changes (2026-11-23): no "Tính lại" button (the action stays allowed for that)
 BUTTONS: tuple[tuple[CostsheetAction, str, str, bool], ...] = (
+    (A.RECALL, "Rút lại", ":material/settings_backup_restore:", False),  # UC-49 (2026-11-30), first while waiting
     (A.SAVE_DRAFT, "Lưu nháp", ":material/save:", True),
     (A.SUBMIT, "Gửi duyệt", ":material/send:", False),
     (A.APPROVE, "Duyệt", ":material/check:", True),
@@ -122,6 +123,12 @@ def toolbar(page: BasePage, feature: WovenCostingController, w: CostsheetRespons
             state, f"{key}.return", "Trả lại costsheet", f"Trả lại costsheet {label} cho người lập?", "Trả lại",
             act(lambda reason: feature.return_costsheet(CostsheetActionRequest(costsheet_id=w.id, reason=reason))),
             reason_label="Lý do trả lại",
+        )  # fmt: skip
+    if clicked.get(A.RECALL):
+        confirm_dialog(
+            state, f"{key}.recall", "Rút lại costsheet", f"Rút costsheet {label} về Nháp để sửa?", "Rút lại",
+            act(lambda reason: feature.recall_costsheet(CostsheetActionRequest(costsheet_id=w.id, reason=reason))),
+            reason_label="Lý do rút lại (không bắt buộc)",
         )  # fmt: skip
     if clicked.get(A.CLOSE_ORDER):
         confirm_dialog(

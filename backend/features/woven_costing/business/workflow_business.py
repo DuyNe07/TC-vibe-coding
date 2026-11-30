@@ -21,13 +21,14 @@ S = CostsheetStatus
 # BR-30 allowed transitions
 TRANSITIONS = {
     S.NHAP: (S.CHO_DUYET, S.HUY),
-    S.CHO_DUYET: (S.DA_DUYET, S.TRA_LAI, S.HUY),
+    S.CHO_DUYET: (S.DA_DUYET, S.TRA_LAI, S.HUY, S.NHAP),  # -> Nháp: recall (UC-49 / UC-50, BR-104)
     S.TRA_LAI: (S.NHAP, S.CHO_DUYET, S.HUY),
     S.DA_DUYET: (S.DA_CHOT_DON, S.HUY, S.DA_THAY_THE),
     S.DA_CHOT_DON: (S.DA_THAY_THE,),
     S.HUY: (),
     S.DA_THAY_THE: (),
 }
+RECALL_REASON_MAX = 300  # BR-104
 _SPACES = re.compile(r"\s+")
 _BRACKETS = re.compile(r"\([^)]*\)")
 
@@ -59,6 +60,28 @@ class EditableRule(BaseBusinessRule[Check]):
 class PendingRule(BaseBusinessRule[Check]):
     code = "BR-32"
     message = "Costsheet không ở trạng thái Chờ duyệt."
+
+    def is_satisfied_by(self, target: Check) -> bool:
+        return target.ok
+
+
+class RecallStatusRule(BaseBusinessRule[Check]):
+    """BR-104: only a costsheet / dyeing job order waiting for approval is recalled. Target text = "Costsheet" or
+    "Phiếu gia công"."""
+
+    code = "BR-104"
+    message = "Costsheet không ở trạng thái Chờ duyệt, không rút lại được."
+
+    def is_satisfied_by(self, target: Check) -> bool:
+        return target.ok
+
+    def describe_violation(self, target: Check) -> str:
+        return f"{target.text} không ở trạng thái Chờ duyệt, không rút lại được."
+
+
+class RecallOwnerRule(BaseBusinessRule[Check]):
+    code = "BR-104"
+    message = "Chỉ người lập phiếu hoặc Phòng SO được rút lại."
 
     def is_satisfied_by(self, target: Check) -> bool:
         return target.ok
@@ -155,6 +178,17 @@ class WorkflowBusiness(BaseBusiness[Check]):
     def ensure_pending(self, sheet: Costsheet | DyeingJob) -> None:
         """BR-32."""
         PendingRule().check(Check(ok=sheet.status == CostsheetStatus.CHO_DUYET))
+
+    def ensure_recall(self, sheet: Costsheet | DyeingJob, may_work: bool) -> None:
+        """BR-104: waiting for approval, and the user is the owner or has the SO role (``may_work``)."""
+        kind = "Phiếu gia công" if isinstance(sheet, DyeingJob) else "Costsheet"
+        RecallStatusRule().check(Check(ok=sheet.status == S.CHO_DUYET, text=kind))
+        RecallOwnerRule().check(Check(ok=may_work))
+        self.ensure_transition(sheet, S.NHAP)
+
+    def recall_reason(self, reason: str | None) -> str:
+        """BR-104: optional reason, at most 300 characters."""
+        return (reason or "").strip()[:RECALL_REASON_MAX]
 
     def ensure_return_reason(self, reason: str) -> None:
         """BR-33: at least 5 characters."""

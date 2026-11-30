@@ -26,6 +26,7 @@ from frontend.core.base_page import BasePage
 from frontend.core.components import data_table, download_button, editable_table, panel, section_title, stat_row
 from frontend.core.formatting import format_number
 from frontend.features.woven_costing.components.costsheet_dyeing import job_line_dyeing
+from frontend.features.woven_costing.components.dialogs import confirm_dialog
 from frontend.features.woven_costing.components.errors import attempt
 from frontend.features.woven_costing.components.flash import set_flash, show_flash
 from frontend.features.woven_costing.components.labels import dec, from_pct, index_of, num, pct_text, to_pct
@@ -384,6 +385,8 @@ class DyeingJobPage(BasePage):
         allowed = set(w.allowed_actions)
         st.space("small")
         with st.container(horizontal=True, gap="small"):
+            recall = CostsheetAction.RECALL in allowed and st.button(
+                "Rút lại", icon=":material/settings_backup_restore:", key=self.key("recall"))  # fmt: skip  # UC-50
             save = CostsheetAction.SAVE_DRAFT in allowed and st.button(
                 "Lưu nháp", type="primary", icon=":material/save:", key=self.key("save"))  # fmt: skip
             submit = CostsheetAction.SUBMIT in allowed and st.button(
@@ -406,6 +409,15 @@ class DyeingJobPage(BasePage):
                         "Trả lại", icon=":material/undo:", key=self.key("return"))  # fmt: skip
                     cancelled = CostsheetAction.CANCEL in allowed and st.button(
                         "Hủy phiếu", icon=":material/block:", key=self.key("cancel"))  # fmt: skip
+        if recall:
+
+            def run_recall(_: str | None) -> tuple[str, list[str]]:
+                response = feature.recall_dyeing_job(DyeingJobActionRequest(job_id=w.id))
+                self._replace(response)
+                return response.message, []
+
+            confirm_dialog(self.state, self.key(f"recall.{w.id}"), "Rút lại phiếu gia công",
+                           f"Rút phiếu gia công {w.job_no} về Nháp để sửa?", "Rút lại", run_recall)  # fmt: skip
         done: DyeingJobResponse | None = None
         if save and typed is not None:
             done = attempt(lambda: feature.save_dyeing_job(DyeingJobInputRequest(job_id=w.id, **typed.model_dump())))

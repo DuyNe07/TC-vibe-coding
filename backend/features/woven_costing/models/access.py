@@ -53,6 +53,9 @@ USE_CASE_ROLES: Final = {
     "UC-43": CREATORS,
     "UC-45": CREATORS,
     "UC-37": (_SO,),
+    # 2026-11-30 recall a costsheet / dyeing job order waiting for approval (owner or SO, BR-104)
+    "UC-49": CREATORS,
+    "UC-50": CREATORS,
 }
 USE_CASE_NAMES: Final = {
     "UC-01": "Kiểm tra dữ liệu vải",
@@ -85,4 +88,6 @@ USE_CASE_NAMES: Final = {
     "UC-42": "Lưu phiếu gia công",
     "UC-43": "Gửi duyệt phiếu gia công",
     "UC-45": "Sao chép phiếu gia công",
+    "UC-49": "Rút lại costsheet",
+    "UC-50": "Rút lại phiếu gia công",
 }

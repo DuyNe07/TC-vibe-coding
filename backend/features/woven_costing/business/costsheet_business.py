@@ -195,6 +195,8 @@ class CostsheetBusiness(BaseBusiness[Costsheet]):
             actions += [A.RECALCULATE, A.SAVE_DRAFT, A.SUBMIT, A.CONFIRM_YARN_PRICES, A.ADD_CUSTOMER]
             if (source or sheet.fabric_snapshot.source) == FabricSource.MANUAL:
                 actions.append(A.EDIT_FABRIC)
+        if owner and sheet.status == S.CHO_DUYET:
+            actions.append(A.RECALL)  # UC-49 (BR-104)
         if sheet.status == S.CHO_DUYET and access.can_approve(user, sheet):
             actions += [A.APPROVE, A.RETURN]
         if access.has_any(user, CREATORS):

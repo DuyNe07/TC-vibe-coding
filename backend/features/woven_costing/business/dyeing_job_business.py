@@ -320,6 +320,8 @@ class DyeingJobBusiness(BaseBusiness[Check]):
         edit = access.can_edit(user, job)
         if job.is_editable_status and edit:
             actions += [a.RECALCULATE, a.SAVE_DRAFT, a.SUBMIT]
+        if edit and job.status == s.CHO_DUYET:
+            actions.append(a.RECALL)  # UC-50 (BR-104)
         if job.status == s.CHO_DUYET and access.can_approve(user, job):
             actions += [a.APPROVE, a.RETURN]
         if edit and job.status in (s.NHAP, s.TRA_LAI, s.CHO_DUYET, s.DA_DUYET):

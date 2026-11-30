@@ -66,6 +66,7 @@ class CostsheetAction(StrEnum):
     CONFIRM_YARN_PRICES = "CONFIRM_YARN_PRICES"
     EDIT_FABRIC = "EDIT_FABRIC"
     ADD_CUSTOMER = "ADD_CUSTOMER"
+    RECALL = "RECALL"  # UC-49 / UC-50 (2026-11-30)
 
 
 class HistoryAction(StrEnum):
@@ -80,6 +81,7 @@ class HistoryAction(StrEnum):
     EDIT_OC = "Sửa OC"
     CANCEL = "Hủy"
     COPY = "Sao chép"
+    RECALL = "Rút lại"  # UC-49 (2026-11-30)
 
 
 class DyePlant(StrEnum):

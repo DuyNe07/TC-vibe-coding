@@ -7,7 +7,7 @@
 | Owner (Người phụ trách) | Phòng SO (sửa 2026-11-25: trước đây ghi Sales Woven (team FS)) |
 | Status (Trạng thái) | Implemented |
 | Run mode (Chạy ở đâu) | Server |
-| Last updated | 2026-11-27 |
+| Last updated | 2026-11-30 |
 
 > Phạm vi tài liệu này: **đợt 1** của ứng dụng "Tính giá vải dệt" (dữ liệu gốc + costsheet sales HCM / TCDN + duyệt +
 > danh sách tổng hợp + in nhãn). Đợt 2 (báo giá ngành Nhuộm TCDN), đợt 3 (NGC), đợt 4 (ngành xác nhận chi phí theo OC)
@@ -556,7 +556,7 @@ Danh sách các dòng gợi ý sales đã xóa được nhớ để không tạo
 | Field | Type | Description | Example |
 |---|---|---|---|
 | costsheet_no, version | | | CS-2026-00125, 2 |
-| action | list: Tạo / Lưu / Gửi duyệt / Duyệt / Duyệt tự động / Trả lại / Tạo phiên bản mới / Chốt đơn / Sửa OC / Hủy / Sao chép | | Duyệt |
+| action | list: Tạo / Lưu / Gửi duyệt / Duyệt / Duyệt tự động / Trả lại / Tạo phiên bản mới / Chốt đơn / Sửa OC / Hủy / Sao chép / Rút lại (thêm 2026-11-30, UC-49) | | Duyệt |
 | by, at | text, datetime | | truong.fs1, 2026-08-08 10:02 |
 | comment | text | Lý do / ghi chú | |
 
@@ -1112,6 +1112,30 @@ Thông số lấy theo BR-75.
 - **Output:** "Đã duyệt N phiếu gia công." và, nếu có, từng dòng "Không duyệt được <số phiếu>: <lý do>."
 - **Rules applied:** BR-99, BR-101, BR-102
 
+### UC-49: Rút lại costsheet đang chờ duyệt (thêm 2026-11-30)
+- **Actor:** chủ phiếu (Sales, Trưởng team lập phiếu), SO (BR-85)
+- **Preconditions:** phiếu ở trạng thái Chờ duyệt (chưa được duyệt / trả lại).
+- **Trigger:** ở Màn hình 2, bấm "Rút lại" ở thanh nút; hộp xác nhận "Rút costsheet <số> v<n> về Nháp để sửa?" có ô "Lý do
+  rút lại" (không bắt buộc), nút "Rút lại" / "Không".
+- **Main flow:**
+  1. Kiểm tra BR-104.
+  2. Phiếu chuyển Nháp, giữ số phiếu, phiên bản và mọi ô đã nhập; tính lại như phiếu Nháp (BR-39 không còn giữ số).
+  3. Ghi lịch sử "Rút lại" (người, lúc, lý do nếu có).
+  4. Phiếu không còn trong bảng "Chờ tôi duyệt" của người duyệt (Màn hình 3).
+- **Output:** "Đã rút costsheet <số> v<n> về Nháp."
+- **Errors:** BR-104.
+- **Rules applied:** BR-30, BR-37, BR-85, BR-104
+
+### UC-50: Rút lại phiếu gia công nhuộm đang chờ duyệt (thêm 2026-11-30)
+- **Actor:** chủ phiếu, SO (BR-99)
+- **Preconditions:** phiếu gia công ở trạng thái Chờ duyệt.
+- **Trigger:** ở Màn hình 8, bấm "Rút lại"; hộp xác nhận "Rút phiếu gia công <số> về Nháp để sửa?", nút "Rút lại" /
+  "Không" (không có ô lý do vì phiếu gia công không có lịch sử thao tác).
+- **Main flow:** như UC-49 bước 1, 2 và 4.
+- **Output:** "Đã rút phiếu gia công <số> về Nháp."
+- **Errors:** BR-104.
+- **Rules applied:** BR-99, BR-104
+
 ## 7. Business rules (Quy tắc nghiệp vụ)
 | ID | Rule | Error message shown to user (VI) |
 |---|---|---|
@@ -1134,7 +1158,7 @@ Thông số lấy theo BR-75.
 | BR-17 | **Tiêu hao nhuộm (E41):** Mộc -> 0. HCM: có chi phí phát sinh -> dye_loss_rate; ngược lại dye_loss_rate + tổng tiêu hao các công đoạn đặc biệt. TCDN: có chi phí phát sinh -> extra_cost_loss_rate; ngược lại (tcdn_standard_dye_loss nếu đã chọn nguyên liệu và cấp màu, không thì 0) + tổng tiêu hao công đoạn ngoài quy trình + tổng tiêu hao gia công ngoài (sửa 2026-11-25: Gia công dệt -> 0 như Mộc; Gia công nhuộm tính như Vải Nhuộm) | - |
 | BR-18 | **Số lượng:** Số mét TP cần = order_meters ÷ (1 − %B/C TP). Số mét mộc = Số mét TP cần ÷ (1 − tiêu hao nhuộm) ÷ (1 − độ co), chia thêm (1 − %B/C mộc) nếu Hình thức bán ≠ Vải Nhuộm. Kg mộc = Số mét mộc ÷ m/kg mộc. Kg TP = Số mét TP cần ÷ m/kg TP (sửa 2026-11-25: Gia công nhuộm không chia (1 − %B/C mộc), như Vải Nhuộm; Gia công dệt tính như Mộc) | - |
 | BR-19 | **Chi phí sợi** từng dòng: Lượng sợi (kg) = Kg mộc × ratio ÷ (1 − tiêu hao) ÷ (1 − waste_rate). Thành tiền = Lượng sợi × price_vnd − Kg mộc × ratio × waste_rate × yarn_waste_price. Sản lượng Se ước tính (dòng có Se) = ratio × Kg mộc ÷ (1 − (tiêu hao + waste_rate − twist_loss_offset)). Tổng chi phí sợi = tổng thành tiền (sửa 2026-11-25: Gia công dệt -> lượng sợi vẫn tính (= sợi khách cần giao), thành tiền = 0 (BR-89); Gia công nhuộm -> không tính sợi) | - |
-| BR-20 | **Định mức Se** (đ/kg) cho mỗi dòng 4.13. Loại = "SE - FILAMENT" (Filament) hoặc "SE - XƠ NGẮN" (Spun); E = chi số chuyển đổi; F = độ săn. Từ 4.5.1: tốc độ G, số cọc H, thời gian I. Năng suất = (G ÷ F) × H × I × (E ÷ 9.000.000) × 2 (kg/ngày); TG máy chạy K = I ÷ năng suất (phút/kg). Từ 4.5.2: N = TG CB/lần ÷ sản lượng/lần CB; T = (đơn giá máy chạy ÷ tổng đơn giá/phút) × K; U = (đơn giá chuẩn bị ÷ TG CB/lần ÷ tổng đơn giá/phút) × N; V = T + U. Mỗi khoản mục = V × đơn giá/phút của khoản mục; riêng Nhân công nhân hệ số NC = [số giờ làm/ngày ÷ (TG CB/lần ÷ 60 + sản lượng/lần CB × K ÷ 60)] × (số máy) ÷ (round(tổng nhân sự Se ÷ tổng số cọc × số cọc) ÷ số ca). Chi số có "CB" và là Filament: cộng thêm bấm đốt = TG bấm đốt × đơn giá/phút "BẤM ĐỐT - CARBON", TG bấm đốt = 1 ÷ (tốc độ bấm đốt × số cọc bấm đốt × E ÷ 9.000.000) ÷ hiệu suất. E lấy theo BR-81, hệ sợi theo BR-83 (sửa 2026-11-23: trước đây E tra trong 4.5.6 và có lỗi "chi số không khớp hệ sợi"; nay hệ sợi tự xác định nên không còn lỗi này) | - |
+| BR-20 | **Định mức Se** (đ/kg) cho mỗi dòng 4.13. Loại = "SE - FILAMENT" (Filament) hoặc "SE - XƠ NGẮN" (Spun); E = chi số chuyển đổi; F = độ săn. Từ 4.5.1: tốc độ G, số cọc H, thời gian I. Năng suất = (G ÷ F) × H × I × (E ÷ 9.000.000) × 2 (kg/ngày); TG máy chạy K = I ÷ năng suất (phút/kg). Từ 4.5.2: N = TG CB/lần ÷ sản lượng/lần CB; T = (đơn giá máy chạy ÷ tổng đơn giá/phút) × K; U = (đơn giá chuẩn bị ÷ TG CB/lần ÷ tổng đơn giá/phút) × N; V = T + U. Mỗi khoản mục = V × đơn giá/phút của khoản mục; riêng Nhân công nhân hệ số NC = [số giờ làm/ngày ÷ (TG CB/lần ÷ 60 + sản lượng/lần CB × K ÷ 60)] × (số máy) ÷ (round(tổng nhân sự Se ÷ tổng số cọc × số cọc) ÷ số ca). Chi số có "CB" và là Filament: cộng thêm bấm đốt = TG bấm đốt × đơn giá/phút "BẤM ĐỐT - CARBON", TG bấm đốt = 1 ÷ (tốc độ bấm đốt × số cọc bấm đốt × E ÷ 9.000.000) (phút/kg; tốc độ và số cọc lấy từ dòng "BẤM ĐỐT - CARBON" của bộ định mức theo ngày tính giá; không chia hiệu suất) (sửa 2026-11-30: trước đây ghi "÷ hiệu suất"; file Excel nhân và chia cùng "480 × 3 × hiệu suất" nên thực chất không chia, app cũng không chia). E lấy theo BR-81, hệ sợi theo BR-83 (sửa 2026-11-23: trước đây E tra trong 4.5.6 và có lỗi "chi số không khớp hệ sợi"; nay hệ sợi tự xác định nên không còn lỗi này) | - |
 | BR-21 | **Kiểm tra sản lượng Se:** tổng quantity_kg các dòng 4.13 phải bằng tổng Sản lượng Se ước tính (BR-19), chênh ≤ 0,01 kg | Tổng sản lượng Se nhập (<a> kg) khác sản lượng Se ước tính (<b> kg). Vui lòng kiểm tra lại. |
 | BR-22 | **Ngành Dệt** (đ, khi Hình thức bán ≠ Vải Nhuộm; Vải Nhuộm thì toàn bộ = 0). Số mét mắc = Số mét mộc ÷ (1 − warping_extra_loss) ÷ (1 − độ co mắc của mã). Se = Σ quantity_kg × định mức Se. Gia công Se = SL × đơn giá. Mắc Hồ = Số mét mắc × (6 khoản mục + Hóa chất × size_chemical_factor) của DinhMucHo theo [nguyên liệu hồ, nhóm tổng canh]; tổng canh = mật độ dọc mộc ÷ 10 × khổ mộc, nhóm theo 4.5.4. Gia công Hồ = Số mét mắc × đơn giá. Mắc phân băng (khi "Có") = Số mét mắc × Σ khoản mục, khoản mục = đơn giá/phút "MAC" × TG mắc × hệ số se; TG mắc = số nhịp tam suất ÷ (tốc độ MAC × chu vi guồng); số nhịp tam suất = roundup(tổng canh × số nhịp chuẩn ÷ tổng canh chuẩn); hệ số se = 1,97 nếu có sợi dọc tick Se, ngược lại 1. Cone = SL cone × khoản mục, khoản mục = đơn giá/phút "CONE" × 9.000.000 ÷ (tốc độ × số cọc × chi số chuyển đổi theo BR-81 (sửa 2026-11-23)); SL cone 1 mặc định = tổng SL Se ngang. (sửa 2026-11-26: Cone = Σ các dòng bảng cone 4.14a, mỗi dòng có SL > 0 = SL × khoản mục theo chi số của dòng, tên dòng chi phí "Cone <n>" (n = thứ tự dòng trong bảng cone); dòng có SL > 0 mà trống chi số -> cảnh báo chặn "Cone dòng <n>: có <SL> kg sợi cone, vui lòng nhập chi số."; không có dòng cone -> Cone = 0. Trước đây chỉ Cone 1 + Cone 2, SL cone 1 trống = tổng SL Se ngang.) Dệt = Số mét mộc × DinhMucDet[round(mật độ ngang mộc ÷ 10)]. Kiểm = Số mét mộc × đơn giá/phút KIEM HANG_1 (Mộc) hoặc KIEM HANG_2 (khác) ÷ tốc độ kiểm. Gia công Dệt, khác = Số mét mộc × đơn giá. (sửa 2026-11-25: Gia công nhuộm -> toàn bộ = 0 như Vải Nhuộm; Gia công dệt tính đủ) | Định mức <công đoạn> không có trong bảng tra. Kiểm tra lại thông tin nhập. |
 | BR-23 | **Hệ số số lượng** (L = Số mét mộc): Vải Nhuộm -> không dùng; Thí Nghiệm -> trial_quantity_factor (2); L < 5.000 -> 1,1; L = 5.000 -> 1,05; 5.000 < L < 10.000 -> 1,05 − 0,05 × (L − 5.000) ÷ 5.000; 10.000 ≤ L ≤ 20.000 -> 1; 20.000 < L < 50.000 -> 0,95 − 0,03 × (L − 20.000) ÷ 30.000; L = 50.000 -> 0,92; 50.000 < L < 100.000 -> 0,92 − 0,02 × (L − 50.000) ÷ 50.000; L ≥ 100.000 -> 0,9. Chi phí ngành Dệt = Se + Gia công Se + Gia công Hồ + Gia công Dệt + Gia công khác + (Mắc Hồ + Mắc phân băng + Cone + Dệt + Kiểm) × hệ số. (sửa 2026-11-25: hệ số lấy từ bảng discount 4.6.1 ngành Dệt của bộ tham số dùng cho phiếu — Thí Nghiệm dùng dòng "Thí nghiệm", còn lại dòng "Đại trà" có mốc chứa số mét mộc, xét đúng ≥ / > / ≤ / < theo from_inclusive / to_inclusive; theo bậc, không chia đều. Bộ tham số cũ đánh dấu interpolate = Yes thì tính chia đều như công thức Excel nêu trên, để phiếu cũ giữ số; không có dòng nào khớp -> hệ số 1 và cảnh báo "Không có hệ số sản lượng cho <SL> m mộc trong bảng discount Dệt. Liên hệ SO.") (sửa 2026-11-25: Gia công nhuộm -> không dùng, như Vải Nhuộm; Gia công dệt dùng bảng discount Dệt như phiếu thường) | - |
@@ -1144,7 +1168,7 @@ Thông số lấy theo BR-75.
 | BR-27 | **Tổng chi phí và giá vốn:** Chi phí nhuộm = Số mét TP cần × Tổng nhuộm/m. Thanh lý B/C = (Số mét mộc − Số mét TP cần) × bc_fabric_price + (Số mét TP cần − order_meters) × bc_fabric_price. Tổng chi phí = Chi phí sợi + Chi phí ngành Dệt + Chi phí nhuộm − Thanh lý B/C; nếu Vải Nhuộm: = greige_buy_price × Số mét mộc + Chi phí nhuộm − Thanh lý B/C. Đơn giá (đ/m) = Tổng chi phí ÷ order_meters. Giá vốn = Đơn giá + Σ cogs_extra_lines. USD = đ ÷ tỷ giá. (sửa 2026-11-25: Gia công dệt -> Tổng chi phí = Chi phí ngành Dệt (BR-89); Gia công nhuộm -> Tổng chi phí = Chi phí nhuộm (BR-90); cả 2 loại Thanh lý B/C = 0) | - |
 | BR-28 | **Lợi nhuận:** Giá bán (đ/m) = sell_price_input × tỷ giá nếu USD. GP = Giá bán − Giá vốn; GP% = GP ÷ Giá bán. S&A = Giá vốn × sa_rate. OP = GP − S&A − commission − freight_insurance − interest_cost; OP% = OP ÷ Giá bán. Giá có VAT = Giá bán × (1 + vat_rate). Cảnh báo (không chặn, tô màu cho người duyệt) khi GP% < gp_threshold hoặc OP% < op_threshold | GP% (<x>%) thấp hơn ngưỡng <y>%. / OP% (<x>%) thấp hơn ngưỡng <y>%. |
 | BR-29 | **F&I theo loại giá:** CIF, CIP -> freight_insurance bắt buộc > 0 (F&I); CPT -> bắt buộc > 0 (phí vận chuyển); FOB, EXW, FCA -> freight_insurance = 0 và ô bị ẩn | Loại giá <loại> cần nhập chi phí vận chuyển (và bảo hiểm). |
-| BR-30 | **Trạng thái:** Nháp -> Chờ duyệt (UC-20) -> Đã duyệt (UC-21) / Trả lại (UC-22); Trả lại -> Nháp (UC-17) hoặc -> Chờ duyệt (UC-20); Đã duyệt -> Đã chốt đơn (UC-24); Nháp / Chờ duyệt / Trả lại / Đã duyệt -> Hủy (UC-25); Đã duyệt / Đã chốt đơn -> Đã thay thế (khi phiên bản sau được duyệt). Chuyển khác bị từ chối | Không thể chuyển costsheet từ "<trạng thái>" sang "<trạng thái>". |
+| BR-30 | **Trạng thái:** Nháp -> Chờ duyệt (UC-20) -> Đã duyệt (UC-21) / Trả lại (UC-22); Trả lại -> Nháp (UC-17) hoặc -> Chờ duyệt (UC-20); Đã duyệt -> Đã chốt đơn (UC-24); Nháp / Chờ duyệt / Trả lại / Đã duyệt -> Hủy (UC-25); Đã duyệt / Đã chốt đơn -> Đã thay thế (khi phiên bản sau được duyệt). Chờ duyệt -> Nháp khi chủ phiếu / SO rút lại (UC-49, BR-104) (sửa 2026-11-30: trước đây Chờ duyệt chỉ đi tới Đã duyệt / Trả lại / Hủy). Chuyển khác bị từ chối | Không thể chuyển costsheet từ "<trạng thái>" sang "<trạng thái>". |
 | BR-31 | Chỉ phiếu Nháp / Trả lại sửa được, và chỉ chủ phiếu hoặc người có vai trò SO sửa (sửa 2026-11-23: thêm SO) | Costsheet đang ở trạng thái <trạng thái>, không sửa được. |
 | BR-32 | Duyệt chỉ khi Chờ duyệt | Costsheet không ở trạng thái Chờ duyệt. |
 | BR-33 | Trả lại bắt buộc lý do (≥ 5 ký tự) | Vui lòng nhập lý do trả lại. |
@@ -1173,7 +1197,7 @@ Thông số lấy theo BR-75.
 | BR-96 | Số phiếu gia công `GC-<mã KH>-YYYY-NNNNN`, NNNNN tăng dần trong năm, chung mọi khách hàng | - |
 | BR-97 | **Dòng hợp lệ khi lưu** (thêm 2026-11-25): mã hàng ≤ 40 ký tự, không để trống nếu dòng có số liệu; g/m, g/m2, số lượng, đơn giá ≥ 0; độ co và % B/C trong 0..< 100%; số lần xử lý thêm 0..9; tối đa 30 dòng | Dòng <n>: <tên ô> không hợp lệ. / Phiếu gia công tối đa 30 dòng. |
 | BR-98 | **Đủ dữ liệu khi gửi duyệt** (thêm 2026-11-25): khách hàng, ngày tính giá, ≥ 1 dòng; mỗi dòng có mã hàng, g/m > 0, g/m2 > 0, số lượng > 0, đơn giá nhận GC > 0, và (nguyên liệu + cấp màu, hoặc ít nhất 1 công đoạn / tính năng, hoặc báo giá riêng) | Chưa đủ dữ liệu để gửi duyệt: <danh sách mục thiếu>. |
-| BR-99 | **Quyền và trạng thái** (thêm 2026-11-25): phiếu gia công nhuộm dùng cùng trạng thái (Nháp, Chờ duyệt, Đã duyệt, Trả lại, Hủy) và cùng quyền xem / sửa / duyệt như costsheet (BR-30 phần Nháp -> Chờ duyệt -> Đã duyệt / Trả lại, Hủy; BR-31..BR-34, BR-52, BR-53, BR-85); không có phiên bản, OC, chốt đơn. Phiếu đã duyệt chỉ xem, xuất Excel và sao chép | Phiếu gia công đang ở trạng thái <trạng thái>, không sửa được. |
+| BR-99 | **Quyền và trạng thái** (thêm 2026-11-25): phiếu gia công nhuộm dùng cùng trạng thái (Nháp, Chờ duyệt, Đã duyệt, Trả lại, Hủy) và cùng quyền xem / sửa / duyệt như costsheet (BR-30 phần Nháp -> Chờ duyệt -> Đã duyệt / Trả lại, Hủy; BR-31..BR-34, BR-52, BR-53, BR-85); không có phiên bản, OC, chốt đơn. Phiếu đã duyệt chỉ xem, xuất Excel và sao chép. Chờ duyệt -> Nháp khi chủ phiếu / SO rút lại (UC-50, BR-104) (sửa 2026-11-30) | Phiếu gia công đang ở trạng thái <trạng thái>, không sửa được. |
 | BR-50 | **Khách hàng:** tên chuẩn hóa (bỏ dấu, in hoa, bỏ ký tự không phải chữ / số, gộp khoảng trắng) không được trùng; mã KH 2-8 ký tự chữ in hoa / số, không trùng. Mã KH tự tạo = 4 chữ cái đầu của tên chuẩn hóa (bỏ khoảng trắng), trùng thì thêm số 2, 3, … (ví dụ ICHI, ICHI2). Gợi ý tên tương tự: các tên có độ giống ≥ 60% hoặc chứa nhau sau chuẩn hóa, tối đa 10 | Khách hàng <tên> đã có. / Mã khách hàng <mã> đã dùng cho <tên>. |
 | BR-51 | **Vai trò** (quản trị viên cấp trên `/admin`): SALES, TRUONG_TEAM, TRUONG_DON_VI, SO, PD; team FS1, FS2. Người có SALES hoặc TRUONG_TEAM (và không có SO) phải có đúng 1 team mới tạo được costsheet. Người có SO tạo được costsheet không cần team; có cả SO và 1 team FS1 / FS2 thì phiếu thuộc team đó, chỉ có SO thì phiếu thuộc team "SO" (sửa 2026-11-23: thêm SO) | Tài khoản của bạn chưa được gán team FS1 / FS2. Liên hệ quản trị viên. |
 | BR-52 | **Quyền xem:** SALES, TRUONG_TEAM xem phiếu của team mình; TRUONG_DON_VI, SO xem tất cả (kể cả phiếu team "SO"); chỉ PD thì không xem costsheet. Chủ phiếu và SO sửa được (BR-31) (sửa 2026-11-23: trước đây SO không sửa) | Bạn không có quyền xem costsheet này. |
@@ -1199,6 +1223,7 @@ Thông số lấy theo BR-75.
 | BR-101 | **Cần chú ý** (thêm 2026-11-27, Màn hình 3): mỗi phiếu chờ duyệt có 1 ô chữ ngắn, các mục nối bằng " · ", không có mục nào thì để trống. Costsheet: "GP dưới ngưỡng <y>%" khi GP% < gp_threshold; "OP dưới ngưỡng <y>%" khi OP% < op_threshold; "Độ co <x>%" khi độ co ≤ 5% (BR-14) hoặc có lý do ngoại lệ độ co; "Sửa <n> tham số" khi sales sửa n tham số (4.18); "Sửa thông số vải" khi fabric_overridden; "Sửa chi phí phát sinh" khi phiếu có chi phí phát sinh do ngành báo giá. Phiếu gia công nhuộm: "%GP phiếu dưới ngưỡng <y>%"; "<n> dòng %GP dưới ngưỡng"; "<n> dòng báo giá riêng". GP% / OP% (và %GP) dưới ngưỡng tô đỏ trong bảng | - |
 | BR-102 | **Duyệt nhiều phiếu** (thêm 2026-11-27): mỗi phiếu được kiểm tra riêng như khi duyệt một phiếu (đang Chờ duyệt, người duyệt có quyền theo BR-53 / BR-99); phiếu không đạt thì không duyệt và báo lý do, không làm hỏng việc duyệt các phiếu khác. Phiếu có "Cần chú ý" vẫn duyệt được, chỉ được liệt kê riêng trong hộp xác nhận | Không duyệt được <số>: Costsheet không ở trạng thái Chờ duyệt. / Không duyệt được <số>: Bạn không có quyền duyệt costsheet này. |
 | BR-103 | **So với phiên bản đã duyệt** (thêm 2026-11-27, Màn hình 3): costsheet phiên bản n ≥ 2 hiện "Giá bán trước → nay" và "GP% trước → nay", "trước" = phiên bản gần nhất có trạng thái Đã duyệt, Đã chốt đơn hoặc Đã thay thế; không có phiên bản như vậy (v1, hoặc chưa bản nào được duyệt) thì 2 ô để trống | - |
+| BR-104 | **Rút lại** (thêm 2026-11-30, UC-49, UC-50): chỉ khi phiếu đang Chờ duyệt; chỉ chủ phiếu hoặc người có vai trò SO; phiếu chuyển Nháp, giữ số phiếu, phiên bản, mọi ô và lý do trả lại cũ (nếu có); lý do rút lại không bắt buộc (≤ 300 ký tự). Phiếu đã được duyệt / trả lại / hủy trước khi bấm thì không rút được, phiếu giữ nguyên. Không có "gỡ duyệt": phiếu đã duyệt muốn sửa thì Tạo phiên bản mới (UC-23) | Costsheet không ở trạng thái Chờ duyệt, không rút lại được. / Phiếu gia công không ở trạng thái Chờ duyệt, không rút lại được. / Chỉ người lập phiếu hoặc Phòng SO được rút lại. |
 | BR-84 | **Spandex** (thêm 2026-11-23): "SP m" phải có trong bảng 4.5.13 của bộ định mức dùng cho phiếu | Chưa có số cộng thêm cho spandex SP <m>. Liên hệ SO bổ sung. |
 
 ## 8. Screens (Màn hình)
@@ -1377,6 +1402,11 @@ Quyền màn hình và vai trò do quản trị viên cấp (giống ứng dụn
 | SO | SO | 1, 2 (chỉ xem), 3, 4, 5, 6, 7 |
 | PD | PD | 3, 4 |
 
+Nút "Rút lại" (2026-11-30, UC-49 / UC-50): nút phụ biểu tượng ↩ đứng đầu thanh nút khi phiếu Chờ duyệt (chỉ chủ phiếu /
+SO thấy) ở Màn hình 2 và Màn hình 8; hộp xác nhận "Rút lại costsheet" / "Rút lại phiếu gia công" với câu "Rút … về Nháp để
+sửa?", Màn hình 2 có ô "Lý do rút lại (không bắt buộc)", nút "Rút lại" / "Không"; rút xong phiếu mở lại ở Nháp với thông
+báo xanh.
+
 ### Screen 1: Danh sách costsheet (landing page)
 - **Purpose:** xem, lọc mọi costsheet được phép xem (UC-27); tạo mới; xuất Excel.
 - **Bộ lọc:**
@@ -1451,6 +1481,8 @@ Quyền màn hình và vai trò do quản trị viên cấp (giống ứng dụn
     đang nhập trong bảng. Ô lẻ vẫn tự tính.)
   - "Thêm khách hàng" (UC-18), "Sao chép" (UC-19), "Sửa thông số vải" (UC-14).
   - "Duyệt" (UC-21), "Trả lại" (UC-22).
+  - "Rút lại" (UC-49, thêm 2026-11-30): chỉ hiện với chủ phiếu / SO khi phiếu Chờ duyệt; hộp xác nhận có ô "Lý do rút
+    lại" (không bắt buộc).
   - "Tạo phiên bản mới" (UC-23), "Lưu OC" / "Chốt đơn" (UC-24).
   - "Hủy" (UC-25), "In nhãn" (UC-26).
   - "Xác nhận giá sợi hôm nay" (UC-16 với BR-44).
@@ -1544,7 +1576,8 @@ Quyền màn hình và vai trò do quản trị viên cấp (giống ứng dụn
     đặc biệt + giá, tỷ trọng (Blended), 2 tính năng đặc biệt, báo giá riêng 7 khoản mục (HCM: các lựa chọn 4.15); bảng
     các dòng chi phí của dòng đó (7 khoản mục, hệ số h);
   - tự tính khi đổi ô, "Có thay đổi chưa lưu"; cảnh báo hiện ngay trên bảng dòng;
-  - nút: "Lưu nháp", "Gửi duyệt", "Duyệt", "Trả lại", "Hủy", "Sao chép", "Xuất Excel" (hiện theo quyền / trạng thái).
+  - nút: "Lưu nháp", "Gửi duyệt", "Duyệt", "Trả lại", "Hủy", "Sao chép", "Xuất Excel" (hiện theo quyền / trạng thái);
+    "Rút lại" (UC-50, thêm 2026-11-30) với chủ phiếu / SO khi phiếu Chờ duyệt.
 - **Màn hình 5 (sửa 2026-11-25):** thẻ con "Nhuộm TCDN" của Tham số chung có thêm bảng "Hệ số vận hành công đoạn" (4.24),
   sửa trong ô.
 - **Màn hình 3 Việc chờ tôi (sửa 2026-11-25):** người duyệt thấy thêm phiếu gia công Chờ duyệt; sales thấy phiếu gia
@@ -1776,6 +1809,22 @@ Quyền màn hình và vai trò do quản trị viên cấp (giống ứng dụn
 - [ ] AC-100 (UC-48, hồi quy): Tick 2 phiếu gia công Chờ duyệt và duyệt thì cả 2 Đã duyệt; Sales (không có quyền duyệt)
   không thấy nhóm Chờ tôi duyệt; các nhóm Bị trả lại, Đã duyệt chưa có OC, Giá sợi hết hiệu lực, Mã vải thiếu sợi vẫn như
   cũ; duyệt từng phiếu trong Màn hình 2 vẫn chạy.
+- [ ] AC-101 (BR-20, file EF2551 TEST ROLL, sửa 2026-11-30): Dòng Se Filament "75D + CB", độ săn 400, với dòng "BẤM ĐỐT -
+  CARBON" tốc độ 350, 28 cọc thì định mức Se = 21.765,7 đ/kg (bấm đốt 9,667 phút/kg, không chia hiệu suất); đổi tốc độ
+  thành 300 thì định mức Se = 22.847 đ/kg (lệch ≤ 1 đ); dòng "75D" độ săn 600 (không CB) không có bấm đốt: 22.626 đ/kg.
+- [ ] AC-102 (hồi quy, BR-62): Phiếu có ngày tính giá trước ngày hiệu lực của bộ định mức mới vẫn dùng tốc độ bấm đốt của
+  bộ cũ; 4 costsheet thật của AC-09 với bộ định mức ban đầu (tốc độ 400) cho GP% / OP% lệch file không quá 0,04 điểm
+  (chỉ do bấm đốt).
+- [ ] AC-103 (UC-49, BR-104): Sales gửi duyệt costsheet v1 rồi bấm "Rút lại", ghi lý do "Sửa giá sợi", bấm "Rút lại" ->
+  phiếu thành Nháp, vẫn v1, mọi ô giữ nguyên, sửa được; thẻ Lịch sử có dòng "Rút lại" với lý do đó; Trưởng team không còn
+  thấy phiếu trong "Chờ tôi duyệt"; Sales gửi duyệt lại được.
+- [ ] AC-104 (BR-104): Trưởng team duyệt phiếu trước khi Sales bấm "Rút lại" -> "Costsheet không ở trạng thái Chờ duyệt,
+  không rút lại được.", phiếu vẫn Đã duyệt. Sales khác (không phải người lập) không thấy nút "Rút lại"; gọi thẳng thì
+  "Chỉ người lập phiếu hoặc Phòng SO được rút lại."; SO rút lại được phiếu của người khác.
+- [ ] AC-105 (UC-50): Phiếu gia công nhuộm Chờ duyệt, người lập bấm "Rút lại" -> "Đã rút phiếu gia công <số> về Nháp.",
+  phiếu thành Nháp, sửa được; phiếu đã duyệt không rút được.
+- [ ] AC-106 (hồi quy): Rút lại không bắt buộc lý do; Duyệt, Trả lại, Hủy, Tạo phiên bản mới, Lưu OC vẫn như cũ; phiếu
+  phiên bản 2 rút lại rồi gửi lại vẫn được duyệt tự động khi giá không đổi (BR-35).
 - [ ] AC-51 (hồi quy): 4 costsheet thật của AC-09 cho cùng GP% / OP% như trước; phiếu đã lưu trước mở rộng hiển thị
   không đổi; Cone chi số "150D" cho cùng định mức như trước.
 - [ ] AC-38 (UC-28): Xuất Excel theo bộ lọc, file có đúng số dòng và các cột của Màn hình 1.
@@ -1812,7 +1861,8 @@ Quyền màn hình và vai trò do quản trị viên cấp (giống ứng dụn
   (round(33 × số cọc ÷ tổng cọc)), không chia thêm số ca; làm theo câu chữ tài liệu thì lệch nặng so với 4 file thật.
 - Giả định (triển khai): BR-20 bấm đốt carbon có tính phí (tốc độ 400, 28 cọc theo bảng định mức). Trong 4 file Excel
   thật phần này bị lỗi công thức nên bằng 0; vì vậy mã có sợi "+ CB" cho GP% thấp hơn file cũ 0,01–0,03 điểm %. Bài
-  kiểm tra AC-09 đặt phí bấm đốt = 0 để so đúng với file.
+  kiểm tra AC-09 đặt phí bấm đốt = 0 để so đúng với file. (sửa 2026-11-30: thay bằng giả định của mở rộng 2026-11-30
+  bên dưới)
 - Giả định (triển khai): BR-25 mọi chi phí hóa chất công đoạn ngoài quy trình TCDN chia (1 − tiêu hao) như tài liệu;
   dòng "Kiểm trung gian" Excel tự thêm khi có WR không làm vì tài liệu không nêu.
 - Giả định (triển khai): BR-27 Vải Nhuộm dùng cùng công thức thanh lý B/C cho cả HCM và TCDN.
@@ -1865,6 +1915,18 @@ Quyền màn hình và vai trò do quản trị viên cấp (giống ứng dụn
   AC-95..AC-100. Không có khung xem nhanh (người dùng chọn 6b). Không đổi dữ liệu đã lưu.
 - Giả định (mở rộng 2026-11-27, duyệt hàng loạt): "Ngày gửi duyệt" lấy từ lần "Gửi duyệt" gần nhất trong lịch sử phiếu;
   phiếu duyệt tự động không vào bảng này vì không qua Chờ duyệt.
+- Mở rộng 2026-11-30 (bấm đốt): BR-20 sửa câu chữ - thời gian bấm đốt không chia hiệu suất, tốc độ và số cọc lấy từ dòng
+  "BẤM ĐỐT - CARBON" của bộ định mức theo ngày tính giá (người dùng chọn 1a, 2a); cách tính và kết quả không đổi; phiếu
+  đã lưu giữ nguyên số; AC-101, AC-102.
+- Giả định (mở rộng 2026-11-30): Bấm đốt carbon tính theo tốc độ, số cọc của dòng BẤM ĐỐT - CARBON trong bộ định mức
+  (trên dữ liệu dev: 400 trước 30/11/2026, 350 ngày 30/11/2026, 300 từ 01/12/2026; 28 cọc). File Excel mới (EF2551) có
+  tính bấm đốt, tốc độ 350 gõ thẳng trong công thức ô AT3 sheet "DM Se 2025" (bảng "DM 2025" ô G27 ghi 400); 4 file cũ thì
+  không, vì lỗi công thức.
+- Mở rộng 2026-11-30 (rút lại): chủ phiếu / SO rút costsheet và phiếu gia công đang Chờ duyệt về Nháp (UC-49, UC-50,
+  BR-104; BR-30, BR-99 sửa), lý do không bắt buộc, lịch sử costsheet ghi "Rút lại"; không thêm "gỡ duyệt" (người dùng
+  chọn 8a: phiếu đã duyệt muốn sửa thì Tạo phiên bản mới); AC-103..AC-106. Không đổi dữ liệu đã lưu.
+- Giả định (mở rộng 2026-11-30, rút lại): phiếu gia công nhuộm không có lịch sử thao tác nên hộp xác nhận không có ô lý
+  do; người duyệt không được báo riêng (ứng dụng không gửi email), phiếu chỉ biến khỏi bảng "Chờ tôi duyệt".
 - Giả định (triển khai, mở rộng 2026-11-23): Chi số "34/2 + CB" trong danh sách là 333 (đã làm tròn), công thức ra 332,71;
   vì số trong danh sách được ưu tiên nên kết quả không đổi.
 - Giả định (triển khai, mở rộng 2026-11-23): Người có SO và cả 2 team, hoặc chỉ có SO, lập phiếu thuộc team "SO". Khách
@@ -1983,6 +2045,8 @@ Quyền màn hình và vai trò do quản trị viên cấp (giống ứng dụn
 | Mở rộng 2026-11-26 (bảng cone): 4.14a, BR-100 (thay BR-87), BR-22 sửa phần Cone, UC-16, Screen 2 thẻ Ngành Dệt; AC-84..AC-88 (AC-60 thay thế) | `models/costsheet_input.py` (ConeLine, WeavingInput.cone_lines…), `models/costsheet.py` (Costsheet.cone_rows / cone_live: chuyển ô cone 1 / cone 2 cũ khi đọc), `business/cone_business.py` (ConeBusiness: suggest_lines, merge_lines, suggest_cone, check_warnings), `business/costsheet_business.py` (suggested_inputs), `business/weaving_business.py` (Cone 1..n), `dto/costsheet_dto.py` (ConeLineDTO), `builders/costsheet_response_builder.py`; `frontend/features/woven_costing/components/costsheet_weaving.py` (_cone_lines); test `tests/test_cone_split_20261125.py`, `tests/test_fix5_20261123.py` (AC-60 theo BR-100) |
 | Đổi giao diện Màn hình 2 (2026-11-27): Thông tin đơn ô chính + "Thông tin thêm", thẻ Chuỗi nhu cầu, ✏️, dải "Nhập liệu" / "Chỉ xem", dòng hướng dẫn, bảng nhập liền + "Áp dụng & tính" (UC-16 sửa); AC-89..AC-94 | `frontend/features/woven_costing/components/marks.py` (heading, tab_label, guide, apply_table), `components/costsheet_order.py`, `components/costsheet_chain.py` (demand_chain_tab), `pages/costsheet_page.py`, `components/costsheet_price.py`, `costsheet_tabs.py`, `costsheet_weaving.py`, `costsheet_dyeing.py`; chỉ đổi màn hình nên kiểm bằng trình duyệt; hồi quy: toàn bộ test cũ (506) |
 | Mở rộng 2026-11-27 (duyệt hàng loạt): UC-47, UC-48, UC-30 sửa, BR-101..BR-103, Screen 3; AC-95..AC-100 | `business/approval_business.py` (ApprovalBusiness: attention, job_attention, previous_approved, approved_sheet / approved_job, approve_history; UC-21 / UC-43 dùng chung), `builders/task_row_builder.py` (TaskRowBuilder, JobTaskRowBuilder), `dto/list_dto.py` (TaskRowDTO thêm cột, BulkApproveRequest / Response), `services/approve_costsheets_service.py`, `services/approve_dyeing_jobs_service.py`, `services/list_my_tasks_service.py`, `services/approve_costsheet_service.py`, `services/approve_dyeing_job_service.py`, controller `approve_costsheets` / `approve_dyeing_jobs`; `frontend/features/woven_costing/pages/my_tasks_page.py`; test `tests/test_bulk_approve_20261127.py` |
+| Mở rộng 2026-11-30 (bấm đốt): BR-20 sửa câu chữ (không chia hiệu suất; tốc độ, số cọc từ bộ định mức); AC-101, AC-102 | `business/twist_business.py::TwistBusiness.singeing` (không đổi), `business/costsheet_business.py::norm_set_on` (không đổi); test `tests/test_singeing_20261130.py` |
+| Mở rộng 2026-11-30 (rút lại): UC-49, UC-50, BR-104, BR-30 / BR-99 sửa, 4.19 "Rút lại", Screen 2, Screen 8; AC-103..AC-106 | `models/enums.py` (HistoryAction.RECALL, CostsheetAction.RECALL), `models/access.py` (UC-49, UC-50), `business/workflow_business.py` (TRANSITIONS Chờ duyệt -> Nháp, RecallStatusRule, RecallOwnerRule, ensure_recall, recall_reason), `business/costsheet_business.py` / `business/dyeing_job_business.py` (allowed_actions RECALL), `services/recall_costsheet_service.py`, `services/recall_dyeing_job_service.py`, controller `recall_costsheet` / `recall_dyeing_job`; `frontend/features/woven_costing/components/costsheet_toolbar.py`, `frontend/features/woven_costing/pages/dyeing_job_page.py`; test `tests/test_recall_20261130.py` |
 | Screen 1 | `frontend/features/woven_costing/pages/costsheet_list_page.py` |
 | Screen 2 | `pages/costsheet_page.py` + `components/costsheet_*.py` |
 | Screen 3 | `pages/my_tasks_page.py` |
