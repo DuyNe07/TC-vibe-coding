@@ -98,6 +98,8 @@ from backend.features.woven_costing.services.preview_customer_import_service imp
 from backend.features.woven_costing.services.preview_fabric_import_service import PreviewFabricImportService
 from backend.features.woven_costing.services.preview_norm_set_service import PreviewNormSetService
 from backend.features.woven_costing.services.print_label_service import PrintLabelService
+from backend.features.woven_costing.services.recall_costsheet_service import RecallCostsheetService
+from backend.features.woven_costing.services.recall_dyeing_job_service import RecallDyeingJobService
 from backend.features.woven_costing.services.return_costsheet_service import ReturnCostsheetService
 from backend.features.woven_costing.services.return_dyeing_job_service import ReturnDyeingJobService
 from backend.features.woven_costing.services.save_customer_import_service import SaveCustomerImportService
@@ -215,6 +217,10 @@ class WovenCostingController(BaseController):
         """UC-22 Trả lại costsheet."""
         return ReturnCostsheetService().handle(request)
 
+    def recall_costsheet(self, request: CostsheetActionRequest) -> CostsheetResponse:
+        """UC-49 Rút lại costsheet đang chờ duyệt về Nháp (2026-11-30)."""
+        return RecallCostsheetService().handle(request)
+
     def new_version(self, request: CostsheetActionRequest) -> CostsheetResponse:
         """UC-23 Tạo phiên bản mới."""
         return NewVersionService().handle(request)
@@ -313,6 +319,10 @@ class WovenCostingController(BaseController):
     def return_dyeing_job(self, request: DyeingJobActionRequest) -> DyeingJobResponse:
         """UC-43 Trả lại phiếu gia công nhuộm."""
         return ReturnDyeingJobService().handle(request)
+
+    def recall_dyeing_job(self, request: DyeingJobActionRequest) -> DyeingJobResponse:
+        """UC-50 Rút lại phiếu gia công nhuộm đang chờ duyệt về Nháp (2026-11-30)."""
+        return RecallDyeingJobService().handle(request)
 
     def cancel_dyeing_job(self, request: DyeingJobActionRequest) -> DyeingJobResponse:
         """UC-43 Hủy phiếu gia công nhuộm."""
