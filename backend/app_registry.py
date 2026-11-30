@@ -12,9 +12,6 @@ One line per app, so branches never conflict. `scripts/new_feature.py` adds the 
 APPS: tuple[tuple[str, str], ...] = (
     ("aiteam", "sample_product_import"),
     ("soteam", "yarn_costing"),
-<<<<<<< HEAD
     ("soteam", "woven_costing"),
-=======
     ("thynguyen", "sewing_productivity"),
->>>>>>> 5b948c1 (feat(sewing_productivity): Tạo app Năng suất xưởng may (đợt 1))
 )
