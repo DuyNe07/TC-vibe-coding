@@ -29,7 +29,8 @@ alembic==1.20.0            # Database migrations, one chain per feature (backend
 pandas==3.0.6              # Tabular data manipulation
 
 # ---- Excel files ------------------------------------------------------------
-openpyxl==3.1.5            # Read/write .xlsx
+openpyxl==3.1.5            # Write .xlsx (reading goes through python-calamine)
+python-calamine==0.10.0    # Read .xlsx/.xlsm fast (pandas engine "calamine", ~3x openpyxl on big sheets)
 xlrd==2.0.2                # Read legacy .xls
 
 # ---- Word files -------------------------------------------------------------

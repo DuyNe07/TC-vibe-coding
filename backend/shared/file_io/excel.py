@@ -46,7 +46,8 @@ class ExcelReader(BaseFileReader[Rows]):
         if extension == ".csv":
             frame = pd.read_csv(stream, header=self.header_row, dtype=object, encoding="utf-8-sig", nrows=limit)
         else:
-            engine = "xlrd" if extension == ".xls" else "openpyxl"
+            # calamine (Rust) reads a big sheet ~3x faster than openpyxl, with the same values and types
+            engine = "xlrd" if extension == ".xls" else "calamine"
             frame = pd.read_excel(
                 stream, sheet_name=self.sheet_name, header=self.header_row, dtype=object, engine=engine, nrows=limit
             )
