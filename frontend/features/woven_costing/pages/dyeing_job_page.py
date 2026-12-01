@@ -1,6 +1,7 @@
 """Screen 8 - Gia công nhuộm (2026-11-25): job orders with many item / OC lines, like the NGC file (UC-40..UC-46)."""
 
 import hashlib
+from collections.abc import Callable
 from datetime import date, timedelta
 from typing import Any
 
@@ -21,7 +22,7 @@ from backend.features.woven_costing.dto.dyeing_job_dto import (
     GetDyeingJobRequest,
     ListDyeingJobsRequest,
 )
-from backend.features.woven_costing.dto.list_dto import CostsheetOptionsResponse
+from backend.features.woven_costing.dto.list_dto import CostsheetOptionsResponse, StandardProcessRequest
 from frontend.core.base_page import BasePage
 from frontend.core.components import data_table, download_button, editable_table, panel, section_title, stat_row
 from frontend.core.formatting import format_number
@@ -30,6 +31,7 @@ from frontend.features.woven_costing.components.dialogs import confirm_dialog
 from frontend.features.woven_costing.components.errors import attempt
 from frontend.features.woven_costing.components.flash import set_flash, show_flash
 from frontend.features.woven_costing.components.labels import dec, from_pct, index_of, num, pct_text, to_pct
+from frontend.features.woven_costing.components.process_reference import ProcessRefView, process_ref_view
 
 OPEN, WORKING, REV, DIRTY, BASE = "gc.open", "gc.working", "gc.rev", "gc.dirty", "gc.base"
 PLANTS = [p.value for p in DyePlant]
@@ -70,7 +72,15 @@ class DyeingJobPage(BasePage):
         if working is None:
             return
         sfx = f"{working.id}.{self.state.get(REV, 0)}"
-        typed = self._editor(working, options, sfx)
+        # UC-51 (2026-11-30): standard dyeing chains of the job's norm set (BR-105)
+        processes = feature.get_standard_processes(StandardProcessRequest(norm_set_code=working.norm_set_code))
+
+        # UC-54 / UC-55 (2026-11-30): the plant's process of each line's item code / OC
+        def reference(line: DyeingJobLineDTO) -> ProcessRefView:
+            return process_ref_view(feature, line.item_code, line.oc_no, job=True,
+                                    norm_set_code=working.norm_set_code, editable=working.editable)  # fmt: skip
+
+        typed = self._editor(working, options, sfx, processes.processes, reference)
         self._results(working)
         self._toolbar(feature, working, typed)
         if typed is not None:
@@ -184,7 +194,14 @@ class DyeingJobPage(BasePage):
         return loaded
 
     # ---- header + lines (UC-41) ------------------------------------------------------------------------------------
-    def _editor(self, w: DyeingJobResponse, options: CostsheetOptionsResponse, sfx: str) -> DyeingJobInputDTO | None:
+    def _editor(
+        self,
+        w: DyeingJobResponse,
+        options: CostsheetOptionsResponse,
+        sfx: str,
+        processes: dict[str, str] | None = None,
+        reference: Callable[[DyeingJobLineDTO], ProcessRefView] | None = None,
+    ) -> DyeingJobInputDTO | None:
         data, off = w.input, not w.editable
         badge = " · :orange-badge[Có thay đổi chưa lưu]" if self.state.get(DIRTY) else ""
         st.subheader(f"{w.job_no} · {w.status.value}{badge}")
@@ -222,7 +239,7 @@ class DyeingJobPage(BasePage):
         section_title("Dòng mã hàng")
         lines = self._lines_table(w, sfx)
         plant_value = plant or data.dye_plant.value
-        lines = self._line_detail(w, lines, options, sfx, plant_value)
+        lines = self._line_detail(w, lines, options, sfx, plant_value, processes, reference)
         if off:
             return None
         return DyeingJobInputDTO(contract_no=contract or "", customer_name=customer or "", note=note or "",
@@ -284,7 +301,9 @@ class DyeingJobPage(BasePage):
         return lines
 
     def _line_detail(self, w: DyeingJobResponse, lines: list[DyeingJobLineDTO], options: CostsheetOptionsResponse,
-                     sfx: str, plant: str) -> list[DyeingJobLineDTO]:  # fmt: skip
+                     sfx: str, plant: str, processes: dict[str, str] | None = None,
+                     reference: Callable[[DyeingJobLineDTO], ProcessRefView] | None = None,
+                     ) -> list[DyeingJobLineDTO]:  # fmt: skip
         if not lines:
             return lines
         with panel("Chi tiết dòng", icon="🧪", description="Công đoạn, tính năng, báo giá riêng của 1 dòng."):
@@ -293,7 +312,8 @@ class DyeingJobPage(BasePage):
             index = int(chosen or 0) if chosen is not None and chosen < len(lines) else 0
             line = lines[index]
             dsfx = f"{sfx}.{index}.{plant}"
-            dyeing = job_line_dyeing(self, line, w.editable, options, dsfx, plant)
+            view = reference(line) if reference is not None and plant == DyePlant.TCDN.value else None
+            dyeing = job_line_dyeing(self, line, w.editable, options, dsfx, plant, processes, view)
             quoted = self._quoted(line, w.editable, dsfx)
             if index < len(w.lines):
                 self._cost_lines(w, index)

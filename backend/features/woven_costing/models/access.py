@@ -56,6 +56,10 @@ USE_CASE_ROLES: Final = {
     # 2026-11-30 recall a costsheet / dyeing job order waiting for approval (owner or SO, BR-104)
     "UC-49": CREATORS,
     "UC-50": CREATORS,
+    # 2026-11-30 dyeing process reference of the plant (file by SO; later the TCDN dyeing plant)
+    "UC-52": (_SO,),
+    "UC-53": (_SO,),
+    "UC-55": CREATORS,
 }
 USE_CASE_NAMES: Final = {
     "UC-01": "Kiểm tra dữ liệu vải",
@@ -90,4 +94,7 @@ USE_CASE_NAMES: Final = {
     "UC-45": "Sao chép phiếu gia công",
     "UC-49": "Rút lại costsheet",
     "UC-50": "Rút lại phiếu gia công",
+    "UC-52": "Kiểm tra file quy trình ngành",
+    "UC-53": "Lưu file quy trình ngành",
+    "UC-55": "Lấy công đoạn từ Process reference",
 }

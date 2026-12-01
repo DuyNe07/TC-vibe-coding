@@ -18,7 +18,11 @@ from backend.features.woven_costing.dto.common_dto import (
     WarningSection,
 )
 from backend.features.woven_costing.dto.costsheet_dto import CostsheetResponse, GetCostsheetRequest
-from backend.features.woven_costing.dto.list_dto import CostsheetOptionsResponse, ListCostsheetsRequest
+from backend.features.woven_costing.dto.list_dto import (
+    CostsheetOptionsResponse,
+    ListCostsheetsRequest,
+    StandardProcessRequest,
+)
 from frontend.core.base_page import BasePage
 from frontend.core.formatting import format_datetime, format_number
 from frontend.features.woven_costing.components.costsheet_chain import (
@@ -43,6 +47,7 @@ from frontend.features.woven_costing.components.errors import attempt, show_erro
 from frontend.features.woven_costing.components.flash import show_flash
 from frontend.features.woven_costing.components.labels import pct_text, status_badge, text
 from frontend.features.woven_costing.components.marks import guide, tab_label
+from frontend.features.woven_costing.components.process_reference import ProcessRefView, process_ref_view
 from frontend.features.woven_costing.components.working import (
     OPEN_ID,
     REV,
@@ -88,7 +93,12 @@ class CostsheetPage(BasePage):
         self._summary(working)
         guide(working.editable)  # UI change 2026-11-27
         values: dict[str, Any] = {"order": order_block(self, feature, working, options, sfx)}
-        values |= self._tabs(working, options, sfx, values["order"])
+        # UC-51 (2026-11-30): standard dyeing chains of the costsheet's norm set (BR-105)
+        processes = feature.get_standard_processes(StandardProcessRequest(norm_set_code=working.norm_set_code))
+        # UC-54 / UC-55 (2026-11-30): the plant's process of the fabric code / OC
+        reference = process_ref_view(feature, working.input.tcfno, working.input.oc_no, job=False,
+                                     norm_set_code=working.norm_set_code, editable=working.editable)  # fmt: skip
+        values |= self._tabs(working, options, sfx, values["order"], processes.processes, reference)
         st.space("small")
         if not toolbar(self, feature, working, values):
             self._auto_calculate(feature, working, values)
@@ -222,7 +232,13 @@ class CostsheetPage(BasePage):
 
     # ---- tabs ---------------------------------------------------------------------------------------------------
     def _tabs(
-        self, w: CostsheetResponse, options: CostsheetOptionsResponse, sfx: str, order: dict[str, Any]
+        self,
+        w: CostsheetResponse,
+        options: CostsheetOptionsResponse,
+        sfx: str,
+        order: dict[str, Any],
+        processes: dict[str, str] | None = None,
+        reference: ProcessRefView | None = None,
     ) -> dict[str, Any]:
         """Every tab is drawn on each run (not lazy) so edited cells survive tab switches and the action bar reads all.
 
@@ -258,7 +274,9 @@ class CostsheetPage(BasePage):
         if with_dyeing:
             with tabs[DYEING]:
                 show_warnings(own[DYEING])
-                values["hcm_dyeing"], values["tcdn_dyeing"] = dyeing_tab(self, w, options, sfx, order.get("dye_plant"))
+                values["hcm_dyeing"], values["tcdn_dyeing"] = dyeing_tab(
+                    self, w, options, sfx, order.get("dye_plant"), processes, reference
+                )
         if with_weaving:
             with tabs[WEAVING]:
                 show_warnings(own[WEAVING])
