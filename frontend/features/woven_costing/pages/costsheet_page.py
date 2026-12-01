@@ -47,7 +47,7 @@ from frontend.features.woven_costing.components.errors import attempt, show_erro
 from frontend.features.woven_costing.components.flash import show_flash
 from frontend.features.woven_costing.components.labels import pct_text, status_badge, text
 from frontend.features.woven_costing.components.marks import guide, tab_label
-from frontend.features.woven_costing.components.process_reference import ProcessRefView, process_ref_view
+from frontend.features.woven_costing.components.process_reference import FORCE_CALC, ProcessRefView, process_ref_view
 from frontend.features.woven_costing.components.working import (
     OPEN_ID,
     REV,
@@ -70,6 +70,7 @@ WARNINGS = "Cảnh báo"
 HISTORY = "Lịch sử"
 CHAIN = "Chuỗi nhu cầu"  # a tab since 2026-11-27 (before: a block above the tabs)
 INPUT_TABS = (PRICE, DYEING, WEAVING, YARN, PARAMS)  # tabs with cells to type in: ✏️ on an editable costsheet
+TAB_CHOICE = "cs.tab"  # + costsheet id: name of the open tab (fix 2026-12-01)
 
 
 class CostsheetPage(BasePage):
@@ -111,7 +112,8 @@ class CostsheetPage(BasePage):
             return
         request = build_input_request(w, values)
         fingerprint = hashlib.sha256(request.model_dump_json().encode()).hexdigest()
-        if not needs_calculation(self.state, w.id, fingerprint):
+        forced = bool(self.state.pop(FORCE_CALC, False))  # fix 2026-12-01: UC-55 rows always drawn again
+        if not needs_calculation(self.state, w.id, fingerprint) and not forced:
             return
         response = attempt(lambda: feature.calculate_costsheet(request))
         if response is not None:
@@ -261,7 +263,14 @@ class CostsheetPage(BasePage):
             tab_label(name, editable=w.editable and name in INPUT_TABS, warnings=len(own[name])) for name in names
         ]
         layout = f"{int(with_dyeing)}{int(with_weaving)}"
-        tabs = dict(zip(names, st.tabs(labels, key=self.key(f"tabs.{w.id}.{layout}")), strict=True))
+        # fix 2026-12-01: the open tab is remembered by its name, so a label whose warning count changes (Nhuộm ->
+        # Nhuộm (1) after a calculation) keeps it open instead of going back to the first tab
+        key = self.key(f"tabs.{w.id}.{layout}")
+        chosen = self.state.get(f"{TAB_CHOICE}.{w.id}")
+        default = labels[names.index(chosen)] if chosen in names else None
+        tabs = dict(zip(names, st.tabs(labels, key=key, default=default, on_change="rerun"), strict=True))
+        if st.session_state.get(key) in labels:
+            self.state.set(f"{TAB_CHOICE}.{w.id}", names[labels.index(st.session_state[key])])
         values: dict[str, Any] = {}
         with tabs[PRICE]:
             show_warnings(own[PRICE])

@@ -20,6 +20,9 @@ from frontend.features.woven_costing.components.flash import set_flash
 
 LABEL = "Process reference"
 BUTTON = "Lấy công đoạn từ Process reference"
+# fix 2026-12-01: set when the button added rows; the page then recalculates even when the rows equal those of the
+# current results (rows deleted by hand and taken again), so the tables are drawn again with the added rows
+FORCE_CALC = "pr.force_calc"
 
 
 @dataclass
@@ -94,6 +97,7 @@ def apply_suggestion(page: BasePage, view: ProcessRefView, values: dict[str, Any
         st.info(answer.message, icon="ℹ️")
         return values
     set_flash(page.state, answer.message)
+    page.state.set(FORCE_CALC, True)
     tables = {
         "extra_stages": [s.model_dump() for s in answer.extra_stages],
         "special_features": [f.model_dump() for f in answer.special_features],

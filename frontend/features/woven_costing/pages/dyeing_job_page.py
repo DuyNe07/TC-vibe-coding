@@ -31,7 +31,7 @@ from frontend.features.woven_costing.components.dialogs import confirm_dialog
 from frontend.features.woven_costing.components.errors import attempt
 from frontend.features.woven_costing.components.flash import set_flash, show_flash
 from frontend.features.woven_costing.components.labels import dec, from_pct, index_of, num, pct_text, to_pct
-from frontend.features.woven_costing.components.process_reference import ProcessRefView, process_ref_view
+from frontend.features.woven_costing.components.process_reference import FORCE_CALC, ProcessRefView, process_ref_view
 
 OPEN, WORKING, REV, DIRTY, BASE = "gc.open", "gc.working", "gc.rev", "gc.dirty", "gc.base"
 PLANTS = [p.value for p in DyePlant]
@@ -467,10 +467,12 @@ class DyeingJobPage(BasePage):
         fingerprint = hashlib.sha256(typed.model_dump_json().encode()).hexdigest()
         seen = (w.id, int(self.state.get(REV, 0)))
         base = self.state.get(BASE)
+        forced = bool(self.state.pop(FORCE_CALC, False))  # fix 2026-12-01: UC-55 rows always drawn again
         if base is None or tuple(base[0]) != seen:
             self.state.set(BASE, (seen, fingerprint))
-            return
-        if base[1] == fingerprint:
+            if not forced:
+                return
+        elif base[1] == fingerprint and not forced:
             return
         response = attempt(lambda: feature.calculate_dyeing_job(DyeingJobInputRequest(job_id=w.id,
                                                                                        **typed.model_dump())))  # fmt: skip

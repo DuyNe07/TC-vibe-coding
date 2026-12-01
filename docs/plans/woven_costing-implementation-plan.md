@@ -180,3 +180,13 @@ Status is ticked by the lead after verification.
   để rỗng | test_fix_job_lines_20261125.py (3 test) | ALL CHECKS PASSED (479), APP IS HEALTHY; trình duyệt (tab riêng,
   không lưu): GC-CONG84 gõ g/m 245 giữ dòng, chọn D.W/R hiện dòng "Kiểm trước WR"; CS-ICHI-2026-00001 chọn W/R (C6):
   có dòng "Kiểm trước WR", tiêu hao nhuộm giữ 4%.
+- 2026-12-01 | (1) Costsheet / phiếu gia công: xoá các dòng app đã thêm từ Process reference rồi bấm lại "Lấy công đoạn
+  từ Process reference" -> bảng vẫn trống (app có tính ra 3 công đoạn); (2) costsheet: sau khi bấm nút (hoặc khi số cảnh
+  báo của thẻ đổi) trang nhảy về thẻ "Giá bán & lợi nhuận" | (1) các dòng mới giống hệt các dòng của kết quả đang có ->
+  trang coi như không đổi, không vẽ lại bảng, bảng vẫn giữ thao tác xoá; (2) tên thẻ kèm số cảnh báo ("Nhuộm" ->
+  "Nhuộm (1)"), tên đổi thì thẻ đang mở bị mất | (1) nút đã thêm dòng -> luôn tính lại và vẽ lại bảng
+  (`components/process_reference.py` FORCE_CALC, `pages/costsheet_page.py`, `pages/dyeing_job_page.py`); (2) app nhớ thẻ
+  đang mở theo tên thẻ và mở lại đúng thẻ khi tên đổi (`pages/costsheet_page.py` TAB_CHOICE) | chỉ phần màn hình:
+  test_pages_render + trình duyệt | ALL CHECKS PASSED (788), APP IS HEALTHY; trình duyệt (không lưu): CS-ASTY-2026-00012
+  thẻ Nhuộm, Số lượng 1000, bấm nút -> thẻ vẫn "Nhuộm (1)", "Đã thêm 3 công đoạn…"; xoá 3 dòng, bấm lại -> 3 dòng trở lại;
+  GC-SONE-2026-00001 dòng 1 xoá Coating, Cire, bấm lại -> "Đã thêm 2 công đoạn…: Coating, Cire".
