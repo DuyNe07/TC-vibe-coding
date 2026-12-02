@@ -1,5 +1,5 @@
-"""Screen 5 - Định mức và tham số: bộ định mức, tham số chung, hệ số theo mã hàng, ngày lễ
-(UC-06..UC-11, UC-32..UC-34, UC-37)."""
+"""Screen 5 - Định mức và tham số: bộ định mức, tham số chung, hệ số theo mã hàng, ngày lễ, quy trình ngành
+(UC-06..UC-11, UC-32..UC-34, UC-37; UC-52, UC-53 added 2026-11-30)."""
 
 from datetime import date
 
@@ -18,8 +18,10 @@ from backend.features.woven_costing.dto.master_dto import (
     SaveNormSetRequest,
     ViewNormSetRequest,
 )
+from backend.features.woven_costing.dto.process_ref_dto import ProcessRefImportRequest
 from frontend.core.base_page import BasePage
-from frontend.core.components import data_table, download_button, empty_state, file_upload, panel
+from frontend.core.components import data_table, download_button, empty_state, file_upload, panel, stat_row
+from frontend.core.formatting import format_number
 from frontend.features.woven_costing.components.dialogs import confirm_dialog
 from frontend.features.woven_costing.components.errors import attempt
 from frontend.features.woven_costing.components.flash import set_flash, show_flash
@@ -29,6 +31,7 @@ from frontend.features.woven_costing.components.roles import has_any
 
 NORM_CODE = "norm.code"
 NORM_PREVIEW = "norm.preview"
+PROCESS_PREVIEW = "process.preview"  # (file name, UC-52 answer) of the process reference file being checked
 # Screen 5 sub-tabs of the norm tables (2026-11-23), same names as the backend groups
 NORM_GROUPS = ("Dệt", "Nhuộm HCM", "Nhuộm TCDN", "Danh mục chọn")
 
@@ -45,9 +48,12 @@ class NormParameterPage(BasePage):
         feature = gateway.open(WovenCostingController)
         is_so = has_any(RoleCode.SO.value)
         tabs = st.tabs(
-            ["Bộ định mức", "Tham số chung", "Hệ số theo mã hàng", "Ngày lễ"], key=self.key("tabs"), on_change="rerun"
+            ["Bộ định mức", "Tham số chung", "Hệ số theo mã hàng", "Ngày lễ", "Quy trình ngành"],
+            key=self.key("tabs"),
+            on_change="rerun",
         )
-        for tab, draw in zip(tabs, (self._norms, self._parameters, self._factors, self._holidays), strict=True):
+        draws = (self._norms, self._parameters, self._factors, self._holidays, self._process_refs)
+        for tab, draw in zip(tabs, draws, strict=True):
             with tab:
                 if tab.open:
                     draw(feature, is_so)
@@ -323,4 +329,71 @@ class NormParameterPage(BasePage):
                 )
                 if saved is not None:
                     set_flash(self.state, saved.message or "Đã xóa ngày lễ.")
+                    st.rerun()
+
+    # ---- Quy trình ngành (2026-11-30, UC-52 / UC-53, F-10) -------------------------------------------------------
+    def _process_refs(self, feature: WovenCostingController, is_so: bool) -> None:
+        uploads = feature.list_process_ref_uploads(EmptyRequest()).uploads
+        with panel("Các lần tải quy trình ngành", icon="🧾",
+                   description="Quy trình theo mã hàng / OC do ngành cung cấp; app dùng lần tải mới nhất."):  # fmt: skip
+            data_table(
+                [
+                    {"Tên file": u.file_name, "Người tải": u.uploaded_by, "Lúc tải": u.uploaded_at,
+                     "Số dòng": u.row_count, "Bỏ qua": u.skipped_count, "Số mã hàng": u.article_count,
+                     "Đang dùng": i == 0}
+                    for i, u in enumerate(uploads)
+                ],
+                column_config={
+                    "Lúc tải": st.column_config.DatetimeColumn("Lúc tải", format="DD/MM/YYYY HH:mm"),
+                    "Đang dùng": st.column_config.CheckboxColumn("Đang dùng"),
+                },
+                empty_message="Chưa tải file quy trình ngành nào.",
+            )  # fmt: skip
+        if not is_so:
+            return
+        with panel("Tải file quy trình ngành", icon="⬆️"):
+            file = file_upload(
+                "File quy trình ngành (.xlsx)",
+                types=[".xlsx", ".xls"],
+                key=self.key("process.file"),
+                help="Mọi sheet có cột ArticleName và Proces; các cột Ngày, Buyer, OCNo, JobOrderNo, Color, Cấp màu "
+                "không bắt buộc.",
+            )
+            preview = self.state.get(PROCESS_PREVIEW)
+            if preview is not None and (file is None or preview[0] != file.filename):
+                self.state.pop(PROCESS_PREVIEW)
+                preview = None
+            if st.button(
+                "Kiểm tra", icon=":material/fact_check:", disabled=file is None, key=self.key("process.check")
+            ):
+                result = attempt(lambda: feature.preview_process_ref(ProcessRefImportRequest(file=file)))
+                if result is not None:
+                    preview = (file.filename, result)
+                    self.state.set(PROCESS_PREVIEW, preview)
+            if preview is None or file is None:
+                return
+            p = preview[1]
+            stat_row([
+                ("Số dòng", format_number(p.row_count)), ("Bỏ qua", format_number(p.skipped_count)),
+                ("Số mã hàng", format_number(p.article_count)), ("Số OC", format_number(p.oc_count)),
+            ])  # fmt: skip
+            st.caption(f"Sheet đọc được: {', '.join(p.sheets)}.")
+            if p.unmapped:
+                st.warning(f"Tên công đoạn chưa ghép được (chỉ để xem): {', '.join(p.unmapped)}.", icon="⚠️")
+            data_table(
+                [
+                    {"Sheet": r.sheet, "Ngày": r.process_date, "Buyer": r.buyer, "OC": r.oc_no, "Mã hàng": r.article,
+                     "Cấp màu": r.color_level, "Quy trình": r.process}
+                    for r in p.rows
+                ],
+                column_config={"Ngày": st.column_config.DatetimeColumn("Ngày", format="DD/MM/YYYY")},
+                empty_message="File không có dòng nào.",
+            )  # fmt: skip
+            st.caption("20 dòng đầu của file.")
+            if st.button("Lưu quy trình ngành", type="primary", icon=":material/save:",
+                         disabled=p.row_count == 0, key=self.key("process.save")):  # fmt: skip
+                saved = attempt(lambda: feature.save_process_ref(ProcessRefImportRequest(file=file)))
+                if saved is not None:
+                    self.state.pop(PROCESS_PREVIEW)
+                    set_flash(self.state, saved.message)
                     st.rerun()

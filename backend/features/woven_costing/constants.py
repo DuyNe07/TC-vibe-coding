@@ -182,6 +182,9 @@ CONTACT_TCDN: Final = "liên hệ TCDN"
 TCDN_PRICED_STAGES: Final = ("Coating", "Bonding", "Santa", "Soaping")
 TCDN_AUX_WORKSHOP: Final = "Phụ trợ"
 TCDN_STANDARD_PREFIX: Final = "Nhuộm tiêu chuẩn"
+TCDN_YARN_DYED: Final = "Yarn dyed"
+# BR-105 (2026-11-30): shown for Yarn dyed while the norm set leaves its "Quy trình chuẩn" cell empty
+YARN_DYED_STANDARD_PROCESS: Final = "Chuẩn Bị-Suse 1-Dyeing-Xếp Vải-Dry-Kiểm Hàng-Đóng Gói"
 TCDN_CPB: Final = "CPB"
 TCDN_SUSE: Final = "Suse"
 TCDN_MERCERIZING: Final = "Mercerzing"
@@ -230,3 +233,67 @@ LIST_TCDN_STAGES: Final = "Tên công đoạn TCDN"
 LIST_WR: Final = "Hóa chất WR"
 LIST_SPECIAL_DYES: Final = "Phẩm nhuộm đặc biệt"
 LIST_SIZE_MATERIALS: Final = "Nguyên liệu hồ"
+
+# ---- F-10 dyeing process reference (extension 2026-11-30, 4.25 / 4.26, BR-106..BR-109) ----------------------------
+COL_PR_DATE: Final = "Ngày"
+COL_PR_BUYER: Final = "Buyer"
+COL_PR_OC: Final = "OCNo"
+COL_PR_JOB: Final = "JobOrderNo"
+COL_PR_ARTICLE: Final = "ArticleName"
+COL_PR_COLOR: Final = "Color"
+COL_PR_COLOR_LEVEL: Final = "Cấp màu"  # the sample file writes "Câp màu": same key once accents are removed
+COL_PR_PROCESS: Final = ("Proces", "Process")
+MAX_PROCESS_REFERENCES: Final = 5  # BR-107: distinct processes shown for one article
+ARTICLE_PREFIX_LENGTH: Final = 10  # BR-107: a fabric code = the first 10 characters of the article name
+# BR-108: plant stage name (lower case, without its trailing number) -> stage name in the app. Source: sheet
+# "Tên Công Đoạn" of the TCDN costsheet file (Stage -> Công đoạn QTSX) + the spellings of F-10 confirmed 2026-11-30.
+PROCESS_STAGE_NAMES: Final = {
+    "pretreatment": "Chuẩn Bị",
+    "singeing": "Singeing",
+    "enzyming": "Enzyming",
+    "enzym": "Enzyming",
+    "cpb": "CPB",
+    "mercerizing": "Mercerzing",
+    "mercerzing": "Mercerzing",
+    "mezering": "Mercerzing",
+    "peach": "Peach",
+    "peaching": "Peach",
+    "kuster": "Kuster",
+    "kuster dyeing": "Kuster",
+    "high pressure dyeing": "Dyeing",
+    "low pressure dyeing": "Dyeing",
+    "rapid": "Dyeing",
+    "towel dyeing": "Nhuộm Khăn",
+    "l-box": "L-Box",
+    "dehydrator": "Vắt khô",
+    "squeezing": "Vắt khô",
+    "scutchar": "Xếp Vải",
+    "open cutting": "Mở khổ",
+    "dry": "Dry",
+    "drying": "Dry",
+    "mid-inspection": "Kiểm Trung Gian",
+    "tenter": "Dry",  # fix 2026-12-01 (user): Tenter = the "Dry" step of the standard chain
+    "pre-setting": "Setting",
+    "w/r": "WR",
+    "wr": "WR",
+    "dwr": "WR",
+    "curing": "Curing",
+    "curring": "Curing",
+    "shearing": "Shearing",
+    "cire": "Cire",
+    "bonding": "Bonding",
+    "raising": "Raising",
+    "raising (kimo)": "Raising",
+    "kimo": "Raising",
+    "brush": "Brush",
+    "brushing": "Brush",
+    "buffing": "Buffing",
+    "print": "In Truyền Nhiệt",
+    "coating": "Coating",
+    "santa": "Santa",
+    "soaping": "Soaping",
+    "inspection, packing": "Kiểm Hàng-Đóng Gói",
+}
+PROCESS_NUMBERED_STAGES: Final = {"suse": "Suse", "ageing": "Ageing room", "ageing room": "Ageing room"}
+PROCESS_FEATURES: Final = {"wicking": "Wicking"}
+PROCESS_OUTSOURCING: Final = {"laminating": "Laminating"}

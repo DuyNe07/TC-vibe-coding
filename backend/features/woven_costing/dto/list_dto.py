@@ -175,6 +175,18 @@ class CostsheetOptionsResponse(BaseResponseDTO):
     my_team: str | None = None
 
 
+class StandardProcessRequest(BaseRequestDTO):
+    """UC-51 (2026-11-30): the norm set of the costsheet / dyeing job order; empty = the set in force today."""
+
+    norm_set_code: str = ""
+
+
+class StandardProcessResponse(BaseResponseDTO):
+    """BR-105: dyeing material (TCDN) -> standard process chain."""
+
+    processes: dict[str, str] = Field(default_factory=dict)
+
+
 class AddCustomerRequest(BaseRequestDTO):
     name: str
     customer_code: str | None = None

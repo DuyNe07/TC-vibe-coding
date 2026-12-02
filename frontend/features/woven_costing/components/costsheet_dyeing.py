@@ -25,9 +25,17 @@ from frontend.features.woven_costing.components.labels import (
     with_value,
 )
 from frontend.features.woven_costing.components.marks import apply_table, heading
+from frontend.features.woven_costing.components.process_reference import (
+    ProcessRefView,
+    apply_suggestion,
+    process_ref_lines,
+    suggest_button,
+)
 
 BLENDED = "Blended"
 REPEAT = "Số lần xử lý thêm"
+STANDARD_PROCESS = "Quy trình chuẩn"
+NO_PROCESS = "—"
 HCM_BLEND_LABELS = ["Trắng (%)", "Nhạt (%)", "Trung bình (%)", "Đậm (%)", "Đặc biệt (%)"]
 TCDN_BLEND_LABELS = ["White (%)", "Light (%)", "Medium (%)", "Dark (%)", "Special (%)"]
 WIDTH_LABELS = {1: "Khổ đơn", 2: "Khổ đôi", 3: "Khổ ba"}
@@ -148,6 +156,11 @@ def _extra_cost(
     return (values if has_data else None), (new_reason or "").strip()
 
 
+def standard_process_line(chain: str | None) -> None:
+    """BR-105 (2026-11-30): one line under the dyeing material / color, like cell D90 of the TCDN costsheet file."""
+    st.markdown(f"**{STANDARD_PROCESS}:** {chain or NO_PROCESS}")
+
+
 def _hcm(page: BasePage, w: Any, options: CostsheetOptionsResponse, sfx: str) -> dict[str, Any] | None:
     data = w.input.hcm_dyeing
     off = not w.editable
@@ -170,6 +183,7 @@ def _hcm(page: BasePage, w: Any, options: CostsheetOptionsResponse, sfx: str) ->
         "Tiêu hao quy trình nhuộm (%)", min_value=0.0, max_value=99.99, value=to_pct(data.dye_loss_rate),
         format="%.2f", key=key("loss"), disabled=off,
     )  # fmt: skip
+    standard_process_line(None)  # BR-105: the HCM norms have no chain, the label stays empty
     blend = _blend(HCM_BLEND_LABELS, data.blend_ratios, key, off) if color == BLENDED else list(data.blend_ratios)
     stages = _list_table("Công đoạn đặc biệt (tối đa 7)", key("stages"), data.special_stages, "Công đoạn",
                          options.hcm_special_stages, off)  # fmt: skip
@@ -199,9 +213,16 @@ def _hcm(page: BasePage, w: Any, options: CostsheetOptionsResponse, sfx: str) ->
 
 
 def _tcdn(
-    page: BasePage, w: Any, options: CostsheetOptionsResponse, sfx: str, job: bool = False
+    page: BasePage,
+    w: Any,
+    options: CostsheetOptionsResponse,
+    sfx: str,
+    job: bool = False,
+    processes: dict[str, str] | None = None,
+    reference: ProcessRefView | None = None,
 ) -> dict[str, Any] | None:
-    """``job`` (2026-11-25, dyeing job order): + "Số lần xử lý thêm", no extra cost / outside processing."""
+    """``job`` (2026-11-25, dyeing job order): + "Số lần xử lý thêm", no extra cost / outside processing.
+    ``reference`` (2026-11-30): the plant's process of the article (BR-107) + the button of UC-55."""
     data = w.input.tcdn_dyeing
     off = not w.editable
     key = _key_maker(page, "tcdn", sfx)
@@ -222,6 +243,11 @@ def _tcdn(
                 key=key("special_price"), disabled=off,
             )
         )  # fmt: skip
+    if material:  # BR-105: not shown before a dyeing material is chosen
+        standard_process_line((processes or {}).get(material))
+    if reference is not None:
+        process_ref_lines(reference)
+    take = suggest_button(reference, key("process_ref"), ready=bool(material) and not off)
     blend = _blend(TCDN_BLEND_LABELS, data.blend_ratios, key, off) if color == BLENDED else list(data.blend_ratios)
     heading("Công đoạn ngoài quy trình (tối đa 13)", editable=not off)
     stage_rows = [{"Công đoạn": s.name, "Giá hóa chất (đ/m)": num(s.chemical_price), REPEAT: s.repeat_count}
@@ -260,9 +286,10 @@ def _tcdn(
     if job:
         if off:
             return None
-        return {"dye_material": material, "color_level": color, "blend_ratios": blend, "special_dye": special_dye,
+        line = {"dye_material": material, "color_level": color, "blend_ratios": blend, "special_dye": special_dye,
                 "special_dye_chemical_price": special_price, "wr_chemical": wr, "extra_stages": stages or [],
                 "special_features": features or []}  # fmt: skip
+        return apply_suggestion(page, reference, line) if take and reference is not None else line
     with st.expander("Chi phí phát sinh do ngành báo giá", expanded=data.extra_cost is not None, key=key("extra")):
         types = enum_values(ExtraCostType)
         extra_type = st.segmented_control(
@@ -277,7 +304,7 @@ def _tcdn(
                               {"Tên": "name", "Đơn giá (đ/m)": "amount", "Tiêu hao (%)": "loss_rate"}, off)  # fmt: skip
     if off:
         return None
-    return {
+    values = {
         "dye_material": material,
         "color_level": color,
         "blend_ratios": blend,
@@ -292,6 +319,7 @@ def _tcdn(
         "extra_cost_reason": reason,
         "outsourcing_lines": outsourcing or [],
     }
+    return apply_suggestion(page, reference, values) if take and reference is not None else values
 
 
 def _result(w: CostsheetResponse, plant: str) -> None:
@@ -329,12 +357,18 @@ def _result(w: CostsheetResponse, plant: str) -> None:
 
 
 def dyeing_tab(
-    page: BasePage, w: CostsheetResponse, options: CostsheetOptionsResponse, sfx: str, plant: str | None
+    page: BasePage,
+    w: CostsheetResponse,
+    options: CostsheetOptionsResponse,
+    sfx: str,
+    plant: str | None,
+    processes: dict[str, str] | None = None,
+    reference: ProcessRefView | None = None,
 ) -> tuple[dict[str, Any] | None, dict[str, Any] | None]:
     """Draws the plant chosen in block A. Returns (hcm, tcdn) inputs; None = keep the stored values."""
     if plant == DyePlant.TCDN.value:
         st.caption("Nhà máy nhuộm TCDN (theo khối Thông tin đơn).")
-        tcdn = _tcdn(page, w, options, sfx)
+        tcdn = _tcdn(page, w, options, sfx, processes=processes, reference=reference)
         _result(w, DyePlant.TCDN.value)
         return None, tcdn
     st.caption("Nhà máy nhuộm HCM (theo khối Thông tin đơn).")
@@ -344,11 +378,18 @@ def dyeing_tab(
 
 
 def job_line_dyeing(
-    page: BasePage, line: Any, editable: bool, options: CostsheetOptionsResponse, sfx: str, plant: str
+    page: BasePage,
+    line: Any,
+    editable: bool,
+    options: CostsheetOptionsResponse,
+    sfx: str,
+    plant: str,
+    processes: dict[str, str] | None = None,
+    reference: ProcessRefView | None = None,
 ) -> dict[str, Any] | None:
     """Screen 8 "Chi tiết dòng" (2026-11-25): the TCDN (4.16) or HCM (4.15) inputs of one job line; None = read only."""
     holder = SimpleNamespace(input=SimpleNamespace(tcdn_dyeing=line.tcdn_dyeing, hcm_dyeing=line.hcm_dyeing),
                              editable=editable)  # fmt: skip
     if plant == DyePlant.TCDN.value:
-        return _tcdn(page, holder, options, sfx, job=True)
+        return _tcdn(page, holder, options, sfx, job=True, processes=processes, reference=reference)
     return _hcm(page, holder, options, sfx)

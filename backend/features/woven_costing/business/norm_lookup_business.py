@@ -6,7 +6,13 @@ from decimal import Decimal
 from backend.core.base import BaseBusiness
 from backend.features.woven_costing.business.count_business import CountBusiness
 from backend.features.woven_costing.business.numbers import same_text
-from backend.features.woven_costing.constants import TCDN_CPB
+from backend.features.woven_costing.constants import (
+    TCDN_CPB,
+    TCDN_MATERIALS,
+    TCDN_STANDARD_PREFIX,
+    TCDN_YARN_DYED,
+    YARN_DYED_STANDARD_PROCESS,
+)
 from backend.features.woven_costing.models.cost_items import CostItems
 from backend.features.woven_costing.models.enums import CostItem, FactorStage
 from backend.features.woven_costing.models.master import FabricFactor
@@ -77,6 +83,26 @@ class NormLookupBusiness(BaseBusiness[NormTables]):
         if same_text(code, TCDN_CPB):
             return next((p for p in rows if same_text(p.material, material)), None)
         return rows[0] if rows else None
+
+    def tcdn_standard_processes(self) -> dict[str, str]:
+        """BR-105: dyeing material -> "Quy trình chuẩn" of its first "Nhuộm tiêu chuẩn-<material>-<color>" row with a
+        text (the chain depends on the material only); Yarn dyed with an empty cell -> the confirmed default."""
+        found: dict[str, str] = {}
+        for material in TCDN_MATERIALS:
+            prefix = f"{TCDN_STANDARD_PREFIX}-{material}-".lower()
+            chain = next(
+                (
+                    p.process.strip()
+                    for p in self.tables.tcdn_processes
+                    if p.code.strip().lower().startswith(prefix) and (p.process or "").strip()
+                ),
+                "",
+            )
+            if not chain and same_text(material, TCDN_YARN_DYED):
+                chain = YARN_DYED_STANDARD_PROCESS
+            if chain:
+                found[material] = chain
+        return found
 
     def tcdn_chemical(self, key: str, weight_group: str = "") -> TcdnChemical | None:
         return next(

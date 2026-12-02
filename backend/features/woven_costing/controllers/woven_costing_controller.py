@@ -42,6 +42,8 @@ from backend.features.woven_costing.dto.list_dto import (
     CostsheetOptionsResponse,
     ListCostsheetsRequest,
     MyTasksResponse,
+    StandardProcessRequest,
+    StandardProcessResponse,
 )
 from backend.features.woven_costing.dto.master_dto import (
     CustomerImportRequest,
@@ -64,6 +66,15 @@ from backend.features.woven_costing.dto.master_dto import (
     ViewNormSetRequest,
 )
 from backend.features.woven_costing.dto.ping_dto import PingRequest, PingResponse
+from backend.features.woven_costing.dto.process_ref_dto import (
+    ProcessRefImportRequest,
+    ProcessRefImportResponse,
+    ProcessRefRequest,
+    ProcessRefResponse,
+    ProcessRefUploadsResponse,
+    SuggestStagesRequest,
+    SuggestStagesResponse,
+)
 from backend.features.woven_costing.services.add_customer_service import AddCustomerService
 from backend.features.woven_costing.services.approve_costsheet_service import ApproveCostsheetService
 from backend.features.woven_costing.services.approve_costsheets_service import ApproveCostsheetsService
@@ -83,6 +94,8 @@ from backend.features.woven_costing.services.export_dyeing_job_service import Ex
 from backend.features.woven_costing.services.get_costsheet_options_service import GetCostsheetOptionsService
 from backend.features.woven_costing.services.get_costsheet_service import GetCostsheetService
 from backend.features.woven_costing.services.get_dyeing_job_service import GetDyeingJobService
+from backend.features.woven_costing.services.get_process_ref_service import GetProcessRefService
+from backend.features.woven_costing.services.get_standard_processes_service import GetStandardProcessesService
 from backend.features.woven_costing.services.list_costsheets_service import ListCostsheetsService
 from backend.features.woven_costing.services.list_customers_service import ListCustomersService
 from backend.features.woven_costing.services.list_dyeing_jobs_service import ListDyeingJobsService
@@ -92,11 +105,13 @@ from backend.features.woven_costing.services.list_fabric_imports_service import 
 from backend.features.woven_costing.services.list_holidays_service import ListHolidaysService
 from backend.features.woven_costing.services.list_my_tasks_service import ListMyTasksService
 from backend.features.woven_costing.services.list_parameter_sets_service import ListParameterSetsService
+from backend.features.woven_costing.services.list_process_ref_uploads_service import ListProcessRefUploadsService
 from backend.features.woven_costing.services.new_version_service import NewVersionService
 from backend.features.woven_costing.services.ping_service import PingService
 from backend.features.woven_costing.services.preview_customer_import_service import PreviewCustomerImportService
 from backend.features.woven_costing.services.preview_fabric_import_service import PreviewFabricImportService
 from backend.features.woven_costing.services.preview_norm_set_service import PreviewNormSetService
+from backend.features.woven_costing.services.preview_process_ref_service import PreviewProcessRefService
 from backend.features.woven_costing.services.print_label_service import PrintLabelService
 from backend.features.woven_costing.services.recall_costsheet_service import RecallCostsheetService
 from backend.features.woven_costing.services.recall_dyeing_job_service import RecallDyeingJobService
@@ -113,9 +128,11 @@ from backend.features.woven_costing.services.save_holiday_service import SaveHol
 from backend.features.woven_costing.services.save_norm_set_service import SaveNormSetService
 from backend.features.woven_costing.services.save_oc_service import SaveOcService
 from backend.features.woven_costing.services.save_parameter_set_service import SaveParameterSetService
+from backend.features.woven_costing.services.save_process_ref_service import SaveProcessRefService
 from backend.features.woven_costing.services.search_fabrics_service import SearchFabricsService
 from backend.features.woven_costing.services.submit_costsheet_service import SubmitCostsheetService
 from backend.features.woven_costing.services.submit_dyeing_job_service import SubmitDyeingJobService
+from backend.features.woven_costing.services.suggest_process_stages_service import SuggestProcessStagesService
 from backend.features.woven_costing.services.update_customer_service import UpdateCustomerService
 from backend.features.woven_costing.services.update_fabric_override_service import UpdateFabricOverrideService
 from backend.features.woven_costing.services.view_norm_set_service import ViewNormSetService
@@ -289,6 +306,34 @@ class WovenCostingController(BaseController):
     def get_costsheet_options(self, request: EmptyRequest) -> CostsheetOptionsResponse:
         """UC-38 Lấy danh mục cho costsheet."""
         return GetCostsheetOptionsService().handle(request)
+
+    @cached_query
+    def get_standard_processes(self, request: StandardProcessRequest) -> StandardProcessResponse:
+        """UC-51 Lấy quy trình nhuộm chuẩn theo bộ định mức (BR-105)."""
+        return GetStandardProcessesService().handle(request)
+
+    # ---- 2026-11-30 dyeing process reference of the plant ("quy trình ngành") ---------------------------------------
+    def preview_process_ref(self, request: ProcessRefImportRequest) -> ProcessRefImportResponse:
+        """UC-52 Kiểm tra file quy trình ngành (chưa lưu)."""
+        return PreviewProcessRefService().handle(request)
+
+    def save_process_ref(self, request: ProcessRefImportRequest) -> ProcessRefImportResponse:
+        """UC-53 Lưu file quy trình ngành."""
+        return SaveProcessRefService().handle(request)
+
+    @cached_query
+    def list_process_ref_uploads(self, request: EmptyRequest) -> ProcessRefUploadsResponse:
+        """UC-53 Các lần tải quy trình ngành (Màn hình 5)."""
+        return ListProcessRefUploadsService().handle(request)
+
+    @cached_query
+    def get_process_reference(self, request: ProcessRefRequest) -> ProcessRefResponse:
+        """UC-54 Xem Process reference của mã hàng (BR-107)."""
+        return GetProcessRefService().handle(request)
+
+    def suggest_process_stages(self, request: SuggestStagesRequest) -> SuggestStagesResponse:
+        """UC-55 Lấy công đoạn từ Process reference (BR-109, chưa lưu)."""
+        return SuggestProcessStagesService().handle(request)
 
     @cached_query
     def list_fabric_imports(self, request: EmptyRequest) -> FabricImportLogResponse:

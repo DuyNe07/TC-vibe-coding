@@ -533,6 +533,7 @@ Danh sách các dòng gợi ý sales đã xóa được nhớ để không tạo
 | extra_cost_name + 7 khoản mục đ/m | | No | Chi phí phát sinh do ngành báo giá | |
 | extra_cost_reason | text | Có khi sales sửa số so với giá ngành báo | | |
 | outsourcing_lines | tối đa 2 dòng: tên + đ/m + tiêu hao % | No | Gia công ngoài | |
+| (chỉ xem) quy trình chuẩn | text, không lưu riêng | - | Chuỗi công đoạn của quy trình nhuộm tiêu chuẩn theo nguyên liệu nhuộm, lấy từ bộ định mức của phiếu (BR-105) (thêm 2026-11-30) | Chuẩn Bị-CPB-Ageing room 1-Suse 1-Dyeing-Xếp Vải-Dry-Kiểm Hàng-Đóng Gói |
 
 ### 4.17 Giá bán (Costsheet price)
 | Field | Type | Required | Description | Example |
@@ -613,6 +614,29 @@ Bảng trong bộ tham số (4.6), SO sửa trên Màn hình 5, có ngày hiệu
 Shearing 0,3; Coating 0,6; Cire 0,7; Heavy Cire 0,7; Kiểm Trung Gian 1; Peach 0,3. Bộ tham số đã lưu chưa có bảng này
 thì dùng giá trị ban đầu. Chỉ dùng cho phiếu gia công nhuộm (BR-93); costsheet thường không đổi.
 
+### 4.25 Quy trình ngành theo mã hàng / OC (Dyeing process reference) (thêm 2026-11-30)
+Mỗi dòng của file F-10, lưu theo lần tải (4.26); app chỉ dùng lần tải mới nhất, các lần cũ giữ lại để tra.
+| Field | Type | Required | Description | Example |
+|---|---|---|---|---|
+| upload_id | id lần tải (4.26) | Có | | |
+| sheet | text | Có | Tên sheet | GC+VẢI 2026 |
+| process_date | ngày giờ | No | Cột "Ngày" | 03/01/2026 07:45 |
+| buyer | text | No | Khách hàng | CÔNG TY TNHH HATENKO VIỆT NAM |
+| oc_no | text | No | OCNo | KDV20-SX-LO-1225-6999.1 |
+| job_order_no | text | No | JobOrderNo | 2512-1040 |
+| article | text | Có | ArticleName (mã hàng) | EF33290225 |
+| color | text | No | Màu | #DARK BROWN |
+| color_level | text | No | Cấp màu (Blended, Middle, Dark…) | Blended |
+| process | text | Có | Proces – chuỗi công đoạn tiếng Anh, ngăn cách " - " | Pretreatment - CPB - Ageing - Suse - … |
+
+### 4.26 Lần tải quy trình ngành (Process reference upload) (thêm 2026-11-30)
+| Field | Type | Required | Description | Example |
+|---|---|---|---|---|
+| file_name | text | Có | Tên file | KHĂN -VẢI-GC 2026.xlsx |
+| uploaded_by / uploaded_at | người, ngày giờ | Có | | xuanttt, 30/11/2026 |
+| row_count / skipped_count | số | Có | Số dòng lưu / bỏ qua | 2740 / 0 |
+| article_count | số | Có | Số mã hàng khác nhau | 283 |
+
 ## 5. Input / output files (File nhập / xuất)
 
 Giới hạn chung cho mọi file nhập:
@@ -631,6 +655,7 @@ Giới hạn chung cho mọi file nhập:
 | F-06 | Danh sách khách hàng | in | .xlsx, sheet đầu tiên | `Team`, `Customer` (bắt buộc); `Mã KH` (không bắt buộc, thiếu thì app tự tạo theo BR-50); cột khác bỏ qua; chỉ lấy dòng Team = FS1 hoặc FS2 |
 | F-07 | Nhãn thông số vải | out | .docx | Xem bảng F-07 bên dưới |
 | F-08 | Danh sách costsheet | out | .xlsx, sheet `Costsheet` | Đúng các cột của bảng ở Màn hình 1, theo bộ lọc đang chọn |
+| F-10 | Quy trình ngành theo mã hàng / OC (thêm 2026-11-30) | in | .xlsx, mọi sheet có đủ cột | `ArticleName`, `Proces` (hoặc `Process`) bắt buộc; `Ngày`, `Buyer`, `OCNo`, `JobOrderNo`, `Color`, `Cấp màu` (hoặc `Câp màu`) không bắt buộc; dòng 1 là tiêu đề; sheet thiếu cột bắt buộc thì bỏ qua sheet đó (BR-106). Mẫu: `D:\Vibe Coding\Woven-fabric\Format\KHĂN -VẢI-GC 2026.xlsx` (sheet KHĂN 2026, GC+VẢI 2026) |
 | F-09 | Bảng giá gia công nhuộm (thêm 2026-11-25) | out | .xlsx, sheet `Thông tin` + sheet `Output` | Sheet `Thông tin`: đầu phiếu (Số phiếu, Số hợp đồng, Khách hàng, Đơn vị gia công, Tỷ giá, Hình thức gia công "NHẬN GIA CÔNG", Ngày tính giá, Trạng thái). Sheet `Output`: dòng TỔNG CỘNG + mỗi dòng: STT, % Thành phẩm B C, Mã vải, Tên vải / Style, Số OC, ODNO, Nguyên liệu nhuộm, Cấp màu, Tổng các quy trình, Số lượng, Tổng định mức, Tổng định mức – TP, Đơn giá nhận GC, Thành tiền (chi phí), Thành tiền (giá GC), GP, %GP, 7 khoản mục (như sheet Output file NGC) |
 
 **F-01 / F-03 – Weaving control**
@@ -991,7 +1016,7 @@ Thông số lấy theo BR-75.
 ### UC-29: Xem costsheet
 - **Actor:** mọi vai trò (theo BR-52)
 - **Output:** toàn bộ costsheet (chỉ đọc nếu không được sửa), các phiên bản, lịch sử 4.19, các ô tô màu.
-- **Rules applied:** BR-14, BR-28, BR-38, BR-39, BR-46, BR-52
+- **Rules applied:** BR-14, BR-28, BR-38, BR-39, BR-46, BR-52, BR-105 (thêm 2026-11-30: dòng Quy trình chuẩn ở thẻ Nhuộm)
 
 ### UC-30: Việc chờ tôi
 - **Actor:** mọi vai trò
@@ -1062,7 +1087,8 @@ Thông số lấy theo BR-75.
 - **Main flow:** lấy tỷ giá, bộ định mức, bộ tham số theo ngày tính giá; tính từng dòng theo BR-92..BR-94; tính tổng
   BR-95; lập cảnh báo.
 - **Output:** kết quả 4.23 (chưa lưu, hiện "Có thay đổi chưa lưu").
-- **Rules applied:** BR-25, BR-26, BR-61, BR-62, BR-92, BR-93, BR-94, BR-95
+- **Rules applied:** BR-25, BR-26, BR-61, BR-62, BR-92, BR-93, BR-94, BR-95, BR-105 (thêm 2026-11-30: dòng Quy trình
+  chuẩn ở Chi tiết dòng)
 
 ### UC-42: Lưu nháp phiếu gia công nhuộm (thêm 2026-11-25)
 - **Actor:** chủ phiếu, SO
@@ -1135,6 +1161,43 @@ Thông số lấy theo BR-75.
 - **Output:** "Đã rút phiếu gia công <số> về Nháp."
 - **Errors:** BR-104.
 - **Rules applied:** BR-99, BR-104
+
+### UC-51: Lấy quy trình nhuộm chuẩn theo bộ định mức (thêm 2026-11-30)
+- **Actor:** mọi vai trò xem được costsheet / phiếu gia công nhuộm (như UC-29)
+- **Trigger:** mở thẻ Nhuộm (Màn hình 2) hoặc Phiếu gia công nhuộm (Màn hình 8).
+- **Input:** mã bộ định mức của phiếu (trống hoặc không tìm thấy = bộ đang có hiệu lực hôm nay).
+- **Output:** nguyên liệu nhuộm TCDN -> chuỗi Quy trình chuẩn (BR-105). Chỉ xem, không ghi gì.
+- **Rules applied:** BR-62, BR-105
+
+### UC-52: Kiểm tra file quy trình ngành (chưa lưu) (thêm 2026-11-30)
+- **Actor:** SO (sau này: ngành Nhuộm TCDN – xem Giả định)
+- **Input:** file F-10.
+- **Main flow:** đọc mọi sheet có đủ cột (BR-106); đếm dòng lưu được, dòng bỏ qua (thiếu mã hàng hoặc quy trình), số mã
+  hàng, số OC; ghép tên công đoạn (BR-108) và liệt kê các tên chưa ghép được.
+- **Output:** bản xem trước (các con số trên, 20 dòng đầu, tên chưa ghép được). Không lưu gì.
+- **Errors:** BR-70, BR-106.
+- **Rules applied:** BR-70, BR-106, BR-108
+
+### UC-53: Lưu file quy trình ngành (thêm 2026-11-30)
+- **Actor:** SO
+- **Main flow:** chạy lại UC-52; lưu lần tải 4.26 và các dòng 4.25. Lần tải mới thành lần đang dùng; lần cũ giữ lại.
+- **Output:** "Đã lưu quy trình ngành: <n> dòng, <m> mã hàng."
+- **Rules applied:** BR-106
+
+### UC-54: Xem Process reference của mã hàng (thêm 2026-11-30)
+- **Actor:** mọi vai trò xem được costsheet / phiếu gia công (như UC-29)
+- **Trigger:** mở thẻ Nhuộm (Màn hình 2) hoặc Chi tiết dòng (Màn hình 8) của nhà máy TCDN.
+- **Input:** mã vải (costsheet) hoặc mã hàng (dòng phiếu gia công), Số OC (nếu có).
+- **Output:** các quy trình của ngành cho mã đó (BR-107). Chỉ xem.
+- **Rules applied:** BR-107, BR-108
+
+### UC-55: Lấy công đoạn từ Process reference (thêm 2026-11-30)
+- **Actor:** Sales, Trưởng team, SO (người đang sửa được phiếu)
+- **Trigger:** bấm "Lấy công đoạn từ Process reference" ở thẻ Nhuộm / Chi tiết dòng.
+- **Main flow:** lấy quy trình hiện đầu tiên của UC-54; ghép tên (BR-108); trừ các công đoạn đã có trong quy trình chuẩn
+  của nguyên liệu (BR-105); thêm phần còn lại vào bảng Công đoạn ngoài quy trình và Tính năng đặc biệt (BR-109).
+- **Output:** bảng đã điền (chưa lưu, "Có thay đổi chưa lưu") + thông báo BR-109.
+- **Rules applied:** BR-105, BR-107, BR-108, BR-109
 
 ## 7. Business rules (Quy tắc nghiệp vụ)
 | ID | Rule | Error message shown to user (VI) |
@@ -1225,6 +1288,11 @@ Thông số lấy theo BR-75.
 | BR-103 | **So với phiên bản đã duyệt** (thêm 2026-11-27, Màn hình 3): costsheet phiên bản n ≥ 2 hiện "Giá bán trước → nay" và "GP% trước → nay", "trước" = phiên bản gần nhất có trạng thái Đã duyệt, Đã chốt đơn hoặc Đã thay thế; không có phiên bản như vậy (v1, hoặc chưa bản nào được duyệt) thì 2 ô để trống | - |
 | BR-104 | **Rút lại** (thêm 2026-11-30, UC-49, UC-50): chỉ khi phiếu đang Chờ duyệt; chỉ chủ phiếu hoặc người có vai trò SO; phiếu chuyển Nháp, giữ số phiếu, phiên bản, mọi ô và lý do trả lại cũ (nếu có); lý do rút lại không bắt buộc (≤ 300 ký tự). Phiếu đã được duyệt / trả lại / hủy trước khi bấm thì không rút được, phiếu giữ nguyên. Không có "gỡ duyệt": phiếu đã duyệt muốn sửa thì Tạo phiên bản mới (UC-23) | Costsheet không ở trạng thái Chờ duyệt, không rút lại được. / Phiếu gia công không ở trạng thái Chờ duyệt, không rút lại được. / Chỉ người lập phiếu hoặc Phòng SO được rút lại. |
 | BR-84 | **Spandex** (thêm 2026-11-23): "SP m" phải có trong bảng 4.5.13 của bộ định mức dùng cho phiếu | Chưa có số cộng thêm cho spandex SP <m>. Liên hệ SO bổ sung. |
+| BR-105 | **Quy trình chuẩn hiển thị** (thêm 2026-11-30, UC-29, UC-41, UC-51, chỉ xem, không đổi số tiền): nhà máy TCDN, đã chọn Nguyên liệu nhuộm -> hiện cột "Quy trình chuẩn" (4.5.10) của dòng `Nhuộm tiêu chuẩn-<nguyên liệu>-<cấp màu>` trong bộ định mức của phiếu (BR-62), giữ nguyên chữ như file; chuỗi chỉ phụ thuộc nguyên liệu nên Blended / mọi cấp màu hiện **một dòng** (lấy dòng đầu tiên có chữ của nguyên liệu đó). Ô trong bộ định mức trống mà nguyên liệu là Yarn dyed -> "Chuẩn Bị-Suse 1-Dyeing-Xếp Vải-Dry-Kiểm Hàng-Đóng Gói". Chưa chọn nguyên liệu -> không hiện. Nhà máy HCM -> hiện nhãn "Quy trình chuẩn" với giá trị trống ("—"). Không cảnh báo khi công đoạn ngoài quy trình trùng một công đoạn trong chuỗi | - |
+| BR-106 | **File quy trình ngành** (thêm 2026-11-30, UC-52, UC-53): đọc mọi sheet có cột `ArticleName` và `Proces` / `Process` (so tên cột như mục 5); dòng thiếu mã hàng hoặc quy trình bị bỏ qua và đếm; giữ nguyên chữ quy trình (bỏ khoảng trắng thừa). Không sheet nào đủ cột thì từ chối cả file | File quy trình ngành không có sheet nào đủ cột ArticleName và Proces. |
+| BR-107 | **Tìm Process reference** (thêm 2026-11-30, UC-54): chỉ nhà máy TCDN; dùng lần tải mới nhất. Costsheet: mã vải = ArticleName, hoặc mã vải = 10 ký tự đầu của ArticleName. Phiếu gia công: Mã hàng của dòng = ArticleName. So không phân biệt hoa thường, bỏ khoảng trắng. Phiếu / dòng có Số OC trùng OCNo của mã đó -> chỉ hiện quy trình của OC đó (dòng mới nhất). Không có OC trùng -> hiện các quy trình khác nhau của mã, mới nhất trước, tối đa 5, mỗi quy trình kèm số lần dùng, OC và ngày gần nhất. Không tìm thấy -> "Chưa có quy trình của ngành cho mã này." | Chưa có quy trình của ngành cho mã này. |
+| BR-108 | **Đổi tên công đoạn của ngành sang tên trong app** (thêm 2026-11-30): theo sheet "Tên Công Đoạn" của file TCDN (cột Stage -> cột Công đoạn QTSX): Pretreatment -> Chuẩn Bị; Singeing; Enzyming / Enzym -> Enzyming; CPB; Ageing -> Ageing room, Ageing 2 -> Ageing room 2; Suse -> Suse 1, Suse 2 / Suse 3 giữ số; Mercerizing / Mercerzing -> Mercerzing; Peach / Peaching -> Peach; Kuster / Kuster dyeing -> Kuster; High Pressure Dyeing / Low pressure dyeing / Rapid (máy nhuộm cao áp nói chung) -> Dyeing; Towel dyeing -> Nhuộm Khăn; L-Box; Dehydrator / Squeezing -> Vắt khô; Scutchar -> Xếp Vải; Open cutting -> Mở khổ; Dry / Drying -> Dry; Mid-inspection -> Kiểm Trung Gian; Tenter -> Dry (bước Dry của Quy trình chuẩn; sửa 2026-12-01: trước đây Tenter -> Setting); Pre-Setting -> Setting; W/R, WR, DWR -> WR; Curing / Curring -> Curing; Shearing; Cire; Bonding; Raising / Kimo -> Raising; Brush / Brushing -> Brush; Buffing; Print -> In Truyền Nhiệt; Coating; Santa; Soaping; Inspection, Packing -> Kiểm Hàng-Đóng Gói. Số ở cuối các công đoạn khác (Coating 2, Cire 3, Scutchar 2) = làm thêm lần nữa. Wicking -> tính năng đặc biệt "Wicking". Laminating -> gia công ngoài "Laminating". Tên khác giữ nguyên và ghi "chưa ghép được" | - |
+| BR-109 | **Lấy công đoạn từ Process reference** (thêm 2026-11-30, UC-55): chỉ khi phiếu sửa được, nhà máy TCDN, đã chọn Nguyên liệu nhuộm và có Process reference. Lấy quy trình hiện đầu tiên (BR-107), đổi tên (BR-108), trừ từng công đoạn có trong Quy trình chuẩn của nguyên liệu (mỗi lần có trong chuỗi chuẩn trừ một lần). Phần còn lại: công đoạn có dòng riêng trong 4.5.10 (danh sách chọn của bảng Công đoạn ngoài quy trình) được thêm vào bảng nếu bảng chưa đủ số lần đó (costsheet: mỗi lần một dòng; phiếu gia công: một dòng, lần thứ hai trở đi tăng "Số lần xử lý thêm"); Wicking thêm vào Tính năng đặc biệt nếu chưa có; Laminating thêm một dòng "Laminating" vào bảng Gia công ngoài (đơn giá, tiêu hao để trống cho Sales nhập; phiếu gia công không có bảng này nên chỉ liệt kê trong thông báo) nếu chưa có; tối đa 13 công đoạn / 6 tính năng, phần vượt bỏ và báo. Công đoạn không có định mức riêng (Dyeing, Kuster, Ageing room…) và tên chưa ghép được chỉ liệt kê trong thông báo; riêng một bước của Quy trình chuẩn lặp lại mà không có định mức riêng (ví dụ Drying và Tenter cùng là Dry) thì bỏ qua, không báo. Không xóa dòng Sales đã nhập; không tự lưu | Đã thêm <n> công đoạn từ Process reference: <tên>. Kiểm tra lại trước khi lưu. / Không có công đoạn nào cần thêm. / Không thêm được (không có định mức riêng hoặc chưa ghép được tên): <tên>. |
 
 ## 8. Screens (Màn hình)
 
@@ -1402,6 +1470,16 @@ Quyền màn hình và vai trò do quản trị viên cấp (giống ứng dụn
 | SO | SO | 1, 2 (chỉ xem), 3, 4, 5, 6, 7 |
 | PD | PD | 3, 4 |
 
+Process reference (2026-11-30, UC-54 / UC-55): ngay dưới dòng "Quy trình chuẩn" (chỉ TCDN) chữ đậm "Process reference:"
+kèm quy trình tiếng Anh như file ngành, dòng xám "(OC …, ngày …, n lần)"; nhiều quy trình thì danh sách, mới nhất trước; nút
+phụ "Lấy công đoạn từ Process reference" (biểu tượng thêm danh sách) khi phiếu sửa được và đã chọn nguyên liệu; thông báo
+xanh sau khi thêm, thông báo xanh dương khi không có gì để thêm. Màn hình 5 có thẻ "Quy trình ngành" (bảng các lần tải, ô
+tải file, "Kiểm tra", 4 ô số, 20 dòng đầu, "Lưu quy trình ngành").
+
+Dòng "Quy trình chuẩn" (2026-11-30, BR-105): chữ đậm "Quy trình chuẩn:" kèm chuỗi công đoạn, một dòng ngay dưới các ô
+chọn Nguyên liệu nhuộm / Cấp màu ở thẻ Nhuộm (Màn hình 2) và mục Chi tiết dòng (Màn hình 8); HCM hiện "—"; TCDN chưa chọn
+nguyên liệu thì không hiện.
+
 Nút "Rút lại" (2026-11-30, UC-49 / UC-50): nút phụ biểu tượng ↩ đứng đầu thanh nút khi phiếu Chờ duyệt (chỉ chủ phiếu /
 SO thấy) ở Màn hình 2 và Màn hình 8; hộp xác nhận "Rút lại costsheet" / "Rút lại phiếu gia công" với câu "Rút … về Nháp để
 sửa?", Màn hình 2 có ô "Lý do rút lại (không bắt buộc)", nút "Rút lại" / "Không"; rút xong phiếu mở lại ở Nháp với thông
@@ -1461,6 +1539,9 @@ báo xanh.
   - các dòng, định mức, hệ số, tiêu hao;
   - chi phí/kg, chi phí/m;
   - tổng chi phí nhuộm.
+  - dòng chữ "Quy trình chuẩn: …" ngay dưới các ô chọn Nguyên liệu nhuộm / Cấp màu (BR-105, thêm 2026-11-30).
+  - ngay dưới đó (TCDN): "Process reference: …" (BR-107, chữ tiếng Anh như file ngành, mỗi quy trình một dòng kèm "(OC …,
+    ngày …, <n> lần)"), và nút "Lấy công đoạn từ Process reference" khi phiếu sửa được (UC-55) (thêm 2026-11-30).
   - Hình thức bán = Mộc: khối này ẩn. (sửa 2026-11-25: Gia công dệt cũng ẩn.)
 - **Khối F – Giá bán và lợi nhuận:**
   - đơn vị và giá bán; chi phí vào giá vốn;
@@ -1545,6 +1626,9 @@ báo xanh.
   - "Lưu bộ tham số mới" (UC-09).
 - **Hệ số theo mã hàng:** bảng 4.7; "Thêm" / "Sửa" / "Ngừng dùng" (UC-10).
 - **Ngày lễ:** bảng; "Thêm" / "Xóa" (UC-11).
+- **Quy trình ngành** (thêm 2026-11-30): ô tải file F-10 -> xem trước (số dòng lưu / bỏ qua, số mã hàng, số OC, 20 dòng
+  đầu, tên công đoạn chưa ghép được) (UC-52) -> "Lưu quy trình ngành" (UC-53); bảng các lần tải (tên file, người tải, ngày,
+  số dòng, số mã hàng).
 
 ### Screen 6: Tỷ giá
 - **Purpose:** UC-05.
@@ -1578,6 +1662,9 @@ báo xanh.
   - tự tính khi đổi ô, "Có thay đổi chưa lưu"; cảnh báo hiện ngay trên bảng dòng;
   - nút: "Lưu nháp", "Gửi duyệt", "Duyệt", "Trả lại", "Hủy", "Sao chép", "Xuất Excel" (hiện theo quyền / trạng thái);
     "Rút lại" (UC-50, thêm 2026-11-30) với chủ phiếu / SO khi phiếu Chờ duyệt.
+  - "Chi tiết dòng" có thêm dòng chữ "Quy trình chuẩn: …" ngay dưới ô Nguyên liệu nhuộm / Cấp màu (BR-105, thêm 2026-11-30).
+  - "Chi tiết dòng" (TCDN): dòng "Process reference: …" theo Mã hàng / Số OC của dòng và nút "Lấy công đoạn từ Process
+    reference" (UC-54, UC-55, thêm 2026-11-30).
 - **Màn hình 5 (sửa 2026-11-25):** thẻ con "Nhuộm TCDN" của Tham số chung có thêm bảng "Hệ số vận hành công đoạn" (4.24),
   sửa trong ô.
 - **Màn hình 3 Việc chờ tôi (sửa 2026-11-25):** người duyệt thấy thêm phiếu gia công Chờ duyệt; sales thấy phiếu gia
@@ -1825,6 +1912,29 @@ báo xanh.
   phiếu thành Nháp, sửa được; phiếu đã duyệt không rút được.
 - [ ] AC-106 (hồi quy): Rút lại không bắt buộc lý do; Duyệt, Trả lại, Hủy, Tạo phiên bản mới, Lưu OC vẫn như cũ; phiếu
   phiên bản 2 rút lại rồi gửi lại vẫn được duyệt tự động khi giá không đổi (BR-35).
+- [ ] AC-107 (BR-105): Costsheet TCDN, chọn Nguyên liệu nhuộm Poly, cấp màu White -> thẻ Nhuộm hiện "Quy trình chuẩn:
+  Chuẩn Bị-CPB-Ageing room 1-Suse 1-Dyeing-Xếp Vải-Dry-Kiểm Hàng-Đóng Gói"; đổi sang Cotton/Poly -> dòng đổi thành chuỗi
+  có Kuster - Ageing room 3 - Suse 3; chọn Blended -> vẫn một dòng.
+- [ ] AC-108 (BR-105): Yarn dyed (ô bộ định mức trống) -> "Chuẩn Bị-Suse 1-Dyeing-Xếp Vải-Dry-Kiểm Hàng-Đóng Gói"; chưa chọn nguyên liệu -> không có dòng; nhà máy HCM ->
+  nhãn "Quy trình chuẩn" giá trị "—"; phiếu gia công nhuộm TCDN, Chi tiết dòng Nylon -> hiện chuỗi của Nylon.
+- [ ] AC-109 (hồi quy): Chi phí nhuộm, GP%, OP% của costsheet và phiếu gia công không đổi so với trước mở rộng; phiếu cũ
+  mở lại tự hiện dòng Quy trình chuẩn.
+- [ ] AC-110 (UC-52, UC-53, BR-106): SO tải file KHĂN -VẢI-GC 2026.xlsx -> xem trước 2 sheet, ~2.740 dòng, 283 mã hàng,
+  không có tên công đoạn chưa ghép được; bấm "Lưu quy trình ngành" -> "Đã lưu quy trình ngành: …"; file không có
+  cột ArticleName -> "File quy trình ngành không có sheet nào đủ cột ArticleName và Proces.", không lưu gì.
+- [ ] AC-111 (BR-107): costsheet TCDN mã vải EF33290225 -> Process reference hiện chuỗi "Pretreatment - CPB - … - Tenter -
+  Inspection, Packing"; mã vải EF34330025 (file ghi EF34330025YU194BS) cũng tìm thấy; Số OC KDV20-SX-LO-1225-6999.1 -> chỉ
+  quy trình của OC đó; mã không có trong file -> "Chưa có quy trình của ngành cho mã này."; nhà máy HCM -> không có dòng.
+- [ ] AC-112 (BR-107): mã SQ00010024SQ21S không có OC -> 2 quy trình (Rapid / High Pressure Dyeing), mới nhất trước, mỗi
+  dòng có số lần, OC và ngày gần nhất.
+- [ ] AC-113 (UC-55, BR-108, BR-109): costsheet Poly, Process reference "Pretreatment - CPB - Ageing - Suse - High Pressure
+  Dyeing - Scutchar - Drying - Tenter - Coating - Cire - Inspection, Packing" -> bấm nút: bảng Công đoạn ngoài quy trình
+  thêm Coating, Cire (Drying và Tenter đều là bước Dry của Quy trình chuẩn); thông báo "Đã thêm 2 công đoạn…"; bấm lần nữa -> "Không có công đoạn nào cần thêm."; dòng
+  Sales nhập trước vẫn còn; chưa lưu cho tới khi bấm Lưu nháp.
+- [ ] AC-114 (BR-109, Màn hình 8): dòng phiếu gia công mã TL2063-HM, quy trình có "Coating - Coating 2" -> một dòng Coating
+  với Số lần xử lý thêm 1; quy trình có Wicking -> Tính năng đặc biệt thêm "Wicking".
+- [ ] AC-115 (hồi quy): chưa tải file nào -> thẻ Nhuộm như trước (dòng Process reference ghi "Chưa có quy trình của ngành
+  cho mã này."); chi phí nhuộm, GP%, OP% của mọi phiếu không đổi khi chưa bấm nút; người chỉ xem không thấy nút.
 - [ ] AC-51 (hồi quy): 4 costsheet thật của AC-09 cho cùng GP% / OP% như trước; phiếu đã lưu trước mở rộng hiển thị
   không đổi; Cone chi số "150D" cho cùng định mức như trước.
 - [ ] AC-38 (UC-28): Xuất Excel theo bộ lọc, file có đúng số dòng và các cột của Màn hình 1.
@@ -1925,6 +2035,20 @@ báo xanh.
 - Mở rộng 2026-11-30 (rút lại): chủ phiếu / SO rút costsheet và phiếu gia công đang Chờ duyệt về Nháp (UC-49, UC-50,
   BR-104; BR-30, BR-99 sửa), lý do không bắt buộc, lịch sử costsheet ghi "Rút lại"; không thêm "gỡ duyệt" (người dùng
   chọn 8a: phiếu đã duyệt muốn sửa thì Tạo phiên bản mới); AC-103..AC-106. Không đổi dữ liệu đã lưu.
+- Mở rộng 2026-11-30 (quy trình chuẩn): thẻ Nhuộm (Màn hình 2) và Chi tiết dòng (Màn hình 8) hiện dòng "Quy trình chuẩn"
+  như ô D90 sheet CostSheet file TCDN (UC-51, BR-105, AC-107..AC-109); chỉ xem, không đổi cách tính, không đổi dữ liệu đã lưu.
+- Mở rộng 2026-11-30 (Process reference): SO tải file quy trình ngành theo mã hàng / OC (F-10, 4.25, 4.26, UC-52, UC-53);
+  thẻ Nhuộm và Chi tiết dòng hiện "Process reference" (UC-54, BR-107) và nút lấy công đoạn ngoài quy trình (UC-55, BR-108,
+  BR-109); AC-110..AC-115. Không đổi cách tính, không đổi dữ liệu đã lưu (chỉ thêm bảng mới).
+- Giả định (mở rộng 2026-11-30, Process reference): người tải file bây giờ là SO; sau này giao cho ngành Nhuộm TCDN (cần
+  vai trò mới, làm cùng phần "duyệt giá ngành" – đợt sau). Bảng đổi tên BR-108 lấy từ sheet "Tên Công Đoạn" file TCDN, các
+  tên ngành viết khác (Squeezing, Drying, Pre-Setting, Curring, Peaching, Enzym, Brushing, Kimo, DWR) do AI ghép
+  theo nghĩa, người dùng xác nhận; Rapid = máy nhuộm cao áp nói chung -> Dyeing (người dùng); Wicking = tính năng, Laminating = gia công ngoài (người dùng). Bảng đổi tên cố định
+  trong app; muốn sửa thì làm mở rộng.
+- Để sau (người dùng chọn 2026-11-30): phần duyệt giá ngành so quy trình thật của OC với công đoạn Sales đã nhập và báo
+  ngành kiểm tra.
+- Giả định (mở rộng 2026-11-30, quy trình chuẩn): người dùng chốt chuỗi Yarn dyed "Chuẩn Bị-Suse 1-Dyeing-Xếp Vải-Dry-Kiểm Hàng-Đóng Gói" khi bộ định mức để trống ô này;
+  khi Phòng SO điền ô đó ở bộ định mức mới thì app dùng chữ trong bộ định mức. HCM hiện nhãn với giá trị trống theo yêu cầu.
 - Giả định (mở rộng 2026-11-30, rút lại): phiếu gia công nhuộm không có lịch sử thao tác nên hộp xác nhận không có ô lý
   do; người duyệt không được báo riêng (ứng dụng không gửi email), phiếu chỉ biến khỏi bảng "Chờ tôi duyệt".
 - Giả định (triển khai, mở rộng 2026-11-23): Chi số "34/2 + CB" trong danh sách là 333 (đã làm tròn), công thức ra 332,71;
@@ -2047,6 +2171,8 @@ báo xanh.
 | Mở rộng 2026-11-27 (duyệt hàng loạt): UC-47, UC-48, UC-30 sửa, BR-101..BR-103, Screen 3; AC-95..AC-100 | `business/approval_business.py` (ApprovalBusiness: attention, job_attention, previous_approved, approved_sheet / approved_job, approve_history; UC-21 / UC-43 dùng chung), `builders/task_row_builder.py` (TaskRowBuilder, JobTaskRowBuilder), `dto/list_dto.py` (TaskRowDTO thêm cột, BulkApproveRequest / Response), `services/approve_costsheets_service.py`, `services/approve_dyeing_jobs_service.py`, `services/list_my_tasks_service.py`, `services/approve_costsheet_service.py`, `services/approve_dyeing_job_service.py`, controller `approve_costsheets` / `approve_dyeing_jobs`; `frontend/features/woven_costing/pages/my_tasks_page.py`; test `tests/test_bulk_approve_20261127.py` |
 | Mở rộng 2026-11-30 (bấm đốt): BR-20 sửa câu chữ (không chia hiệu suất; tốc độ, số cọc từ bộ định mức); AC-101, AC-102 | `business/twist_business.py::TwistBusiness.singeing` (không đổi), `business/costsheet_business.py::norm_set_on` (không đổi); test `tests/test_singeing_20261130.py` |
 | Mở rộng 2026-11-30 (rút lại): UC-49, UC-50, BR-104, BR-30 / BR-99 sửa, 4.19 "Rút lại", Screen 2, Screen 8; AC-103..AC-106 | `models/enums.py` (HistoryAction.RECALL, CostsheetAction.RECALL), `models/access.py` (UC-49, UC-50), `business/workflow_business.py` (TRANSITIONS Chờ duyệt -> Nháp, RecallStatusRule, RecallOwnerRule, ensure_recall, recall_reason), `business/costsheet_business.py` / `business/dyeing_job_business.py` (allowed_actions RECALL), `services/recall_costsheet_service.py`, `services/recall_dyeing_job_service.py`, controller `recall_costsheet` / `recall_dyeing_job`; `frontend/features/woven_costing/components/costsheet_toolbar.py`, `frontend/features/woven_costing/pages/dyeing_job_page.py`; test `tests/test_recall_20261130.py` |
+| Mở rộng 2026-11-30 (quy trình chuẩn): UC-51, BR-105, 4.16, Screen 2, Screen 8; AC-107..AC-109 | `constants.py` (TCDN_YARN_DYED, YARN_DYED_STANDARD_PROCESS), `business/norm_lookup_business.py` (tcdn_standard_processes), `dto/list_dto.py` (StandardProcessRequest / Response), `services/get_standard_processes_service.py`, controller `get_standard_processes` (@cached_query); `frontend/features/woven_costing/components/costsheet_dyeing.py` (standard_process_line), `frontend/features/woven_costing/pages/costsheet_page.py`, `frontend/features/woven_costing/pages/dyeing_job_page.py`; test `tests/test_standard_process_20261130.py` |
+| Mở rộng 2026-11-30 (Process reference): 4.25, 4.26, F-10, UC-52..UC-55, BR-106..BR-109, Screen 5, Screen 2, Screen 8; AC-110..AC-115 | `models/process_reference.py`, `constants.py` (COL_PR_*, PROCESS_STAGE_NAMES…), `builders/file_readers.py` (ProcessRefFileReaderBuilder), `builders/process_ref_builders.py`, `business/process_ref_business.py`, `repositories/process_ref_repository.py`, migration `migrations/0002_process_reference_tables_quy_trinh_nganh.py`, `dto/process_ref_dto.py`, services `preview_process_ref_service.py`, `save_process_ref_service.py`, `list_process_ref_uploads_service.py`, `get_process_ref_service.py`, `suggest_process_stages_service.py`, controller `preview_process_ref` / `save_process_ref` / `list_process_ref_uploads` / `get_process_reference` / `suggest_process_stages`, `models/access.py` (UC-52, UC-53, UC-55); `frontend/features/woven_costing/components/process_reference.py`, `components/costsheet_dyeing.py`, `pages/costsheet_page.py`, `pages/dyeing_job_page.py`, `pages/norm_parameter_page.py` (thẻ Quy trình ngành); test `tests/test_process_ref_20261130.py` |
 | Screen 1 | `frontend/features/woven_costing/pages/costsheet_list_page.py` |
 | Screen 2 | `pages/costsheet_page.py` + `components/costsheet_*.py` |
 | Screen 3 | `pages/my_tasks_page.py` |

@@ -1,4 +1,5 @@
-"""Uploaded Excel files -> models: F-01..F-04 fabric files, F-06 customers (no business decision here)."""
+"""Uploaded Excel files -> models: F-01..F-04 fabric files, F-06 customers, F-10 dyeing process reference (no
+business decision here)."""
 
 import re
 from datetime import date, datetime
@@ -13,6 +14,14 @@ from backend.features.woven_costing.constants import (
     COL_CUSTOMER,
     COL_CUSTOMER_CODE,
     COL_FABRIC,
+    COL_PR_ARTICLE,
+    COL_PR_BUYER,
+    COL_PR_COLOR,
+    COL_PR_COLOR_LEVEL,
+    COL_PR_DATE,
+    COL_PR_JOB,
+    COL_PR_OC,
+    COL_PR_PROCESS,
     COL_TCFNO,
     COL_TCFNO_INST,
     COL_TEAM,
@@ -29,6 +38,7 @@ from backend.features.woven_costing.models.customer_import import CustomerFileCo
 from backend.features.woven_costing.models.enums import FabricSource
 from backend.features.woven_costing.models.fabric import FabricSpecs
 from backend.features.woven_costing.models.fabric_import import FabricFileContent, WeavingRecord, YarnRecord
+from backend.features.woven_costing.models.process_reference import ProcessRefFileContent, ProcessRefRecord
 from backend.shared.file_io import ExcelReader
 from backend.shared.utils import normalize_key, parse_decimal
 
@@ -208,3 +218,69 @@ class CustomerFileReaderBuilder(BaseBuilder[CustomerFileContent]):
                 )
             )
         return CustomerFileContent(file_name=self.file.filename, rows=records)
+
+
+def _when(value: Any) -> datetime | None:
+    """A date cell (datetime / pandas Timestamp); anything else -> None."""
+    if isinstance(value, datetime):
+        return value
+    to_python = getattr(value, "to_pydatetime", None)
+    return to_python() if callable(to_python) else None
+
+
+def _cell_reader(index: dict[str, int]) -> Any:
+    def cell(row: list[Any], column: str) -> Any:
+        i = index.get(normalize_key(column))
+        return row[i] if i is not None and i < len(row) else None
+
+    return cell
+
+
+class ProcessRefFileReaderBuilder(BaseBuilder[ProcessRefFileContent]):
+    """F-10 (2026-11-30): every sheet having ArticleName and Proces / Process; row 1 = header. Rows without an article
+    or a process are counted as skipped (BR-106)."""
+
+    def __init__(self, file: UploadedFileDTO) -> None:
+        self.file = file
+
+    def build(self) -> ProcessRefFileContent:
+        try:
+            names = ExcelReader().sheet_names(self.file)  # type: ignore[arg-type]
+        except Exception as exc:  # noqa: BLE001 - any unreadable workbook gets the same message
+            raise WovenFileError(
+                f"File {self.file.filename} không đọc được. Hãy kiểm tra đúng file Excel (.xlsx / .xls)."
+            ) from exc
+        sheets: list[str] = []
+        records: list[ProcessRefRecord] = []
+        skipped = 0
+        for name in names:
+            rows = read_raw_rows(self.file, name)
+            index = _index(rows[0] if rows else [])
+            article_i = index.get(normalize_key(COL_PR_ARTICLE))
+            process_i = next((index[normalize_key(c)] for c in COL_PR_PROCESS if normalize_key(c) in index), None)
+            if article_i is None or process_i is None:
+                continue
+            sheets.append(name)
+
+            cell = _cell_reader(index)
+
+            for row in rows[1:]:
+                article = text(row[article_i]) if article_i < len(row) else ""
+                process = " ".join(text(row[process_i]).split()) if process_i < len(row) else ""
+                if not article or not process:
+                    skipped += 1
+                    continue
+                records.append(
+                    ProcessRefRecord(
+                        sheet=name,
+                        process_date=_when(cell(row, COL_PR_DATE)),
+                        buyer=text(cell(row, COL_PR_BUYER)),
+                        oc_no=text(cell(row, COL_PR_OC)),
+                        job_order_no=text(cell(row, COL_PR_JOB)),
+                        article=article,
+                        color=text(cell(row, COL_PR_COLOR)),
+                        color_level=text(cell(row, COL_PR_COLOR_LEVEL)),
+                        process=process,
+                    )
+                )
+        return ProcessRefFileContent(file_name=self.file.filename, sheets=sheets, rows=records, skipped=skipped)
