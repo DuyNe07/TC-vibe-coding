@@ -4,15 +4,20 @@ A page reload (F5) opens a new Streamlit session: the user is then restored from
 token points to a ``LoginSession`` in the database (expires after ``APP_SESSION_HOURS``; logout deletes it).
 """
 
+from dataclasses import replace
+from urllib.parse import urlsplit
+
 import streamlit as st
+from streamlit.runtime.scriptrunner import get_script_run_ctx
 
 from backend.core.access import AccessManager
 from backend.core.config import get_settings
-from backend.core.current_user import CurrentUser, set_current_user
+from backend.core.current_user import CurrentUser, set_current_user, set_session_user_source
 from frontend.core.warm_up import start_warm_up
 
 COOKIE_NAME = "tc_session"
 _USER_KEY = "_tc_username"
+_CURRENT_KEY = "_tc_current_user"  # the CurrentUser of the last full run (read by dialogs / fragments)
 _TOKEN_KEY = "_tc_session_token"
 _COOKIE_JS_KEY = "_tc_cookie_js"  # cookie change to send to the browser on the next run
 
@@ -30,14 +35,30 @@ def require_login() -> CurrentUser:
             st.session_state[_USER_KEY], st.session_state[_TOKEN_KEY] = user.username, token
     if user is None:
         st.session_state.pop(_USER_KEY, None)
+        st.session_state.pop(_CURRENT_KEY, None)
         set_current_user(None)
         _send_cookie_change()
         access.ensure_admin()  # first start: create u-admin
         _login_form(access)
         st.stop()
     _send_cookie_change()
+    address = urlsplit(st.context.url or "")
+    if address.scheme and address.netloc:
+        user = replace(user, origin=f"{address.scheme}://{address.netloc}")
+    st.session_state[_CURRENT_KEY] = user
     set_current_user(user)
     return user
+
+
+def _session_user() -> CurrentUser | None:
+    """The user of this browser session, for runs that did not pass ``require_login``: a dialog or fragment reruns
+    alone on a new thread (rights as of the last full run of the page)."""
+    if get_script_run_ctx(suppress_warning=True) is None:
+        return None  # not a Streamlit run: tests, scripts, background threads
+    return st.session_state.get(_CURRENT_KEY)
+
+
+set_session_user_source(_session_user)
 
 
 def logout() -> None:

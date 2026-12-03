@@ -34,7 +34,8 @@ Rules:
 2. Before adding a library, check it is not already covered: Excel (pandas, openpyxl, xlrd), Word
    (python-docx, docxtpl), PDF (pypdf), public web pages (requests, lxml - via `backend/shared/web`), database
    (sqlalchemy async + asyncpg/aiosqlite - via `SqlRepository`),
-   charts (plotly; matplotlib + seaborn via `pyplot_chart`), validation (pydantic). What the app can do with them:
+   charts (plotly; matplotlib + seaborn via `pyplot_chart`), validation (pydantic), e-mail (stdlib `smtplib` +
+   cryptography for the stored passwords - via `self.mailer`, `backend/core/mail`). What the app can do with them:
    `docs/capabilities.md`.
 3. After adding one, run `run.ps1` again (it auto-installs) or `.venv/Scripts/python.exe -m pip install -r requirements.txt`.
 
@@ -57,6 +58,13 @@ writes `packaging/RELEASE` (version, branch, commit, built_at; git-ignored), `de
   when set; never reset afterwards). Volume caps: `APP_DB_WARN_ROWS`, `APP_EXCEL_MAX_ROWS`, `APP_TABLE_MAX_ROWS`,
   `APP_SELECT_MAX_ROWS`, `APP_EDIT_MAX_ROWS`, `APP_CHART_MAX_POINTS`, `APP_CHART_MAX_CATEGORIES`
   (`backend/core/config.py`).
+- Mail (`backend/core/mail`, rules 02 "Mail"): `APP_MAIL_HOST` (empty = sending is refused with a clear message),
+  `APP_MAIL_PORT` (587), `APP_MAIL_SECURITY` (`starttls` / `ssl` / `none`), `APP_MAIL_VERIFY_CERTIFICATE` (false only
+  for an internal server with a self-signed certificate), `APP_MAIL_TIMEOUT_SECONDS`, `APP_MAIL_MAX_RECIPIENTS`,
+  `APP_MAIL_MAX_ATTACHMENT_MB`, `APP_MAIL_ALLOWED_DOMAINS`, `APP_MAIL_SECRET_KEY` (encrypts stored mailbox passwords;
+  empty = key file `data/mail.key`, never committed, never deleted), `APP_PUBLIC_URL` (address in the link at the end
+  of every mail; empty = the address in the sender's browser). Mailbox passwords are never in `.env`: users and
+  administrators enter them in the app.
 - Read settings with `get_settings()` (`backend/core/config.py`). New settings go there with a default.
 - Streamlit options: `.streamlit/config.toml`.
 

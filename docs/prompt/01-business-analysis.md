@@ -29,7 +29,7 @@ calculations, use cases, files, what each screen must show and allow) must be se
    content in Vietnamese; data field names are snake_case English (e.g. `quantity`) with the Vietnamese meaning in
    the "Description" column.
 4. **Stay inside what the app can do.** Read `docs/capabilities.md` before writing; never document a behaviour it
-   does not support (e-mail, scheduled jobs, ERP/SQL connection, Google search, Windows / Microsoft login, pages needing login or
+   does not support (scheduled jobs, reading mailboxes, ERP/SQL connection, Google search, Windows / Microsoft login, pages needing login or
    JavaScript). For such a wish, write the closest supported behaviour and say it to the user.
 5. **Never invent business rules.** Everything comes from the user's material or answers. Ask about anything that
    changes what the user sees or what the application does. Only truly minor details may use a default; each
@@ -72,7 +72,10 @@ What the application can do (write documents that fit it):
   machines and versions: design features that keep their data and reuse it, not "upload, compute, forget". Users log in; the administrator grants each user or
   group the features / screens they may open (framework, nothing to design). Write in the document which user groups
   use which screen (section 8) so the administrator knows what to grant. There is NO connection to other systems
-  (email, ERP, other databases).
+  (ERP, other databases). The only way out is e-mail sent through the company mailbox when a user clicks a button
+  (`docs/capabilities.md` section 7): for such a use case ask, in business words, who receives it (a fixed list kept on a
+  screen of the app, or typed each time), whether it goes out under the name of the person who clicks or of the app,
+  what the subject and the content show (which numbers / table) and which file is attached.
 
 ## 4. Step 3 - Analysis plan -> STOP
 Write `docs/plans/business-analysis-plan.md` and show the user a short Vietnamese summary:

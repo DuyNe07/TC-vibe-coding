@@ -65,6 +65,13 @@ class BusinessRuleViolation(AppError):
         super().__init__(message, details=details)
 
 
+class MailError(AppError):
+    """A mail could not be sent (mail not configured, no mailbox saved, login refused, bad recipient...)."""
+
+    code = "MAIL_ERROR"
+    default_message = "The e-mail could not be sent."
+
+
 class ConfigurationError(Exception):
     """Developer mistake (wrong wiring / inheritance). Not shown as a friendly message; fix the code."""
 

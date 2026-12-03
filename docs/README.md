@@ -77,6 +77,7 @@ rule A.0 of [rules/00-golden-rules.md](rules/00-golden-rules.md).
 | Call the backend from a page | `gateway.open(XxxController).method(XxxRequest(...))` - the controller of the SAME feature |
 | Read/write Excel, Word, PDF | `backend/shared/file_io` (ExcelReader/ExcelWriter, WordReader/WordWriter/WordTemplateRenderer, PdfTextReader) |
 | Take data from a public web page | `backend/shared/web` (`fetch_page(url).tables()`, `fetch_file(url)`) - from builders/services only |
+| Send an e-mail (report, notice) | `self.mailer.send(MailMessage(to=[...], subject=..., content=MailContent()...))` in a service - rules 02 "Mail" |
 | Build the UI | `frontend/core/components` (panel, stat_row, data_table, file_upload, download_button, ...) |
 | Restrict who sees a feature / page | Nothing to code: the admin grants it on `/admin` (rules 02 "Users and permissions") |
 | Group pages in the app's menu | `menu_group = "..."` on the page class (rules 04 #9) |

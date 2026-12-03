@@ -60,6 +60,42 @@ A layer only calls the layers below it. Errors (`AppError`) bubble up; the gatew
 | `web` | `fetch_page(url)` -> `WebPage` (`.text()`, `.tables()`, `.links()`, `.find_texts(xpath)`), `fetch_file(url)` -> `(bytes, filename)`, `WebFetchError`. Public pages only (no login, no JavaScript); call it from `builders/` or `services/`, never from a page |
 | `utils` | `strip_accents`, `normalize_key`, `parse_decimal` |
 
+## Mail (`backend/core/mail/`) - the ONLY way to send e-mail
+```python
+from backend.core.mail import MailContent, MailMessage  # in a service (never in a page, a builder or business/)
+
+content = MailContent().add_heading("Báo cáo sản xuất 03/12").add_paragraph("Kính gửi anh chị,").add_table(rows)
+self.mailer.send(MailMessage(to=addresses, subject="Báo cáo sản xuất 03/12", content=content, attachments=[excel]))
+```
+- Two layers. Infrastructure `SmtpMailSender`: one mail -> the company mail server over SMTP (`APP_MAIL_HOST`,
+  `APP_MAIL_PORT`, `APP_MAIL_SECURITY` in `.env`), checks recipients and sizes, and ends EVERY mail with the line
+  "Email tự động từ app <link of the app>". Application `AppMailer` (= `self.mailer` of a service, already bound to the
+  service's app): picks the mailbox and the app's link. Features use only `self.mailer`, `MailMessage`, `MailContent`,
+  `SendAs`; never `smtplib`, never `SmtpMailSender`, never a mailbox or password of their own (no mail login form, no
+  password field, no `.env` entry in a feature).
+- **Which mailbox** (`self.mailer.send(message, send_as=SendAs.AUTO)`): `AUTO` (default) = the app's mailbox when an
+  administrator saved one on `/admin`, tab "Email ứng dụng" (app on the server: it sends in its own name), otherwise
+  the mailbox of the logged-in user, entered by themselves in "Email của tôi" in the sidebar (local app: the report
+  goes out under their name). `SendAs.USER` / `SendAs.APP` force one when the business document says so. No mailbox
+  -> `MailError` telling the user where to enter it: let it reach the page (or catch it for the feature's own wording).
+- **Content:** `content` is a `str` (plain text) or a `MailContent` built from parts taken from the data:
+  `add_heading`, `add_paragraph`, `add_table(rows)` (list of dicts; at most `MAIL_TABLE_MAX_ROWS` = 200 rows are
+  written and the mail says how many were left out - attach the full data as Excel), `add_link(label, url)`. Values
+  are escaped; never write HTML by hand. Attachments are `FileDownloadDTO`s (the same objects a download button gets).
+  The builder layer prepares `rows` / the content; the service sends.
+- **Recipients** come from the feature: typed on the screen or kept in the feature's own table (a "Người nhận" screen).
+  Limits: `APP_MAIL_MAX_RECIPIENTS` (100) per mail, `APP_MAIL_MAX_ATTACHMENT_MB` (20), optional
+  `APP_MAIL_ALLOWED_DOMAINS` (only these recipient domains).
+- **When:** a mail is sent inside a use case a user triggers (a button), never on page render and never by a timer
+  (there is no scheduler). A use case that sends is not `@cached_query`. Log who it was sent to (count), not the body.
+- **Tests** of a feature inject a fake: `AppMailer(key, sender=SmtpMailSender(fake_server))` is how `tests/core/
+  test_mail.py` does it; a service takes `mailer: AppMailer | None = None` and uses `mailer or self.mailer`.
+- Stored mailboxes (`core__mail_account`): passwords encrypted with the key of the installation
+  (`APP_MAIL_SECRET_KEY`, else the generated file `data/mail.key`); an installation reads only the mailboxes saved on
+  it, so a mailbox entered on a laptop is entered again on the server. The table has its own migration chain
+  `core_mail`: a later framework module never adds a revision to the `core` chain (it would stop every older checkout
+  sharing the database).
+
 ## Allowed imports inside a feature (enforced by `tests/architecture/test_imports.py`)
 `backend.core.*` and `backend.shared.*` are always allowed.
 
@@ -171,6 +207,9 @@ JSON document in table `<developer>__<feature_key>__item` (created automatically
 - Administrators grant rights on the page "Người dùng & phân quyền", opened by typing the URL `/admin` (it is not in
   the menu; non-admins get no such page): pick an app, tick the screens per user / group in one grid, save.
   Accounts and groups (members) are managed in the other two tabs.
+- The logged-in user is also known inside a dialog or fragment (`@st.dialog`, `@st.fragment`), which reruns alone:
+  the UI keeps the `CurrentUser` of the last full run in the browser session and the backend reads it when the run
+  set none (`set_session_user_source`, `frontend/core/auth.py`). A feature does nothing for this.
 - `self.current_user` (services and pages) is the logged-in `CurrentUser` (`None` in tests): use it to record
   "who did it", never to re-implement access checks. Finer rules (e.g. "Sales only edits its own requests") are
   business rules BR-xx in `business/`, written in the business document.

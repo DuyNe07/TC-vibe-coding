@@ -82,10 +82,21 @@ Chưa làm được, và cách đi đường khác:
 - **Mạng công ty chặn ra ngoài (proxy):** nếu máy có proxy, đặt biến `HTTP_PROXY` / `HTTPS_PROXY` trong `.env`.
 - Chỉ lấy dữ liệu công khai và đúng điều khoản của trang; không tải hàng loạt gây nghẽn trang của người khác.
 
-## 7. Những việc ứng dụng không làm (đừng hứa với người dùng)
+## 7. Gửi email qua hộp thư công ty (Outlook)
+| Làm được | Ở đâu |
+|---|---|
+| Gửi email khi người dùng bấm nút: tiêu đề, nội dung ghép từ nhiều phần (tiêu đề mục, đoạn văn, **bảng số liệu**, đường dẫn), gửi tới nhiều người (To / Cc / Bcc), đính kèm file Excel / Word / PDF do ứng dụng tạo | `self.mailer.send(MailMessage(...))` trong một service, nội dung bằng `MailContent` (`backend.core.mail`) |
+| Gửi **dưới tên người đang đăng nhập**: mỗi người tự điền địa chỉ email công ty và mật khẩu email một lần ở "Email của tôi" (menu trái, dưới tên mình), có nút gửi thử | có sẵn trong khung sườn |
+| Gửi **dưới tên ứng dụng** (ứng dụng trên máy chủ đứng giữa tổng hợp rồi gửi): quản trị viên điền hộp thư của ứng dụng ở `/admin`, thẻ "Email ứng dụng". Có hộp thư ứng dụng thì dùng nó, chưa có thì dùng hộp thư của người đang đăng nhập | có sẵn trong khung sườn (`SendAs`) |
+| Mọi email tự có dòng cuối "Email tự động từ app <đường dẫn ứng dụng>"; mật khẩu email được mã hoá khi lưu | có sẵn trong khung sườn |
+| Danh sách người nhận lưu trong ứng dụng (ví dụ màn hình "Người nhận báo cáo") | bảng dữ liệu của chính chức năng (`SqlRepository`) |
+| Giới hạn an toàn: tối đa 100 người nhận và 20 MB file đính kèm mỗi email, bảng trong email tối đa 200 dòng (nhiều hơn thì đính kèm Excel) | `APP_MAIL_MAX_RECIPIENTS`, `APP_MAIL_MAX_ATTACHMENT_MB`, `MAIL_TABLE_MAX_ROWS` |
+| Không làm được: tự gửi theo giờ (phải có người bấm nút), đọc hộp thư đến, gửi Zalo / Teams, gửi bằng dịch vụ email ngoài công ty | - |
+
+## 8. Những việc ứng dụng không làm (đừng hứa với người dùng)
 | Việc | Vì sao / thay thế |
 |---|---|
-| Gửi email, gửi Zalo/Teams tự động | Không có. Thay bằng: xuất file rồi người dùng tự gửi |
+| Gửi Zalo/Teams tự động, đọc email đến | Không có. Gửi email đi thì được (mục 7) |
 | Chạy tự động theo giờ (job định kỳ) | Ứng dụng chỉ chạy khi có người mở. Thay bằng: người dùng bấm nút khi cần |
 | Nối trực tiếp vào ERP / SQL / Google Sheets | Chưa có. Thay bằng: xuất file từ hệ thống kia rồi tải lên đây |
 | Dùng cho hàng triệu dòng dữ liệu | Mỗi bản ghi lưu dạng một tài liệu JSON trong PostgreSQL, lọc trong Python; phù hợp đến khoảng 200 nghìn dòng mỗi bảng. Có giới hạn an toàn: file Excel tối đa 200 nghìn dòng, bảng hiển thị tối đa 200 nghìn dòng (bảng chọn dòng 10 nghìn, bảng sửa trực tiếp 5 nghìn), biểu đồ tự rút gọn |
