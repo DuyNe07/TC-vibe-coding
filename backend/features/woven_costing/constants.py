@@ -244,6 +244,30 @@ COL_PR_COLOR: Final = "Color"
 COL_PR_COLOR_LEVEL: Final = "Cấp màu"  # the sample file writes "Câp màu": same key once accents are removed
 COL_PR_PROCESS: Final = ("Proces", "Process")
 MAX_PROCESS_REFERENCES: Final = 5  # BR-107: distinct processes shown for one article
+# F-11 (2026-12-02) OC file of a dyeing department: column names accepted (accents / case / spaces ignored)
+COL_OC_OC: Final = ("OC", "OCNo", "Số OC")
+COL_OC_ITEM: Final = ("Mã hàng", "ArticleName")
+COL_OC_MATERIAL: Final = ("Nguyên liệu", "Nguyên liệu nhuộm")
+COL_OC_COLOR: Final = ("Cấp màu",)
+COL_OC_PROCESS: Final = ("Quy trình", "Proces", "Process")
+COL_OC_DATE: Final = ("Ngày",)
+COL_OC_BUYER: Final = ("Buyer", "Khách hàng")
+# F-13 (2026-12-02) monthly volume file of a department (BR-120)
+COL_VOL_OC: Final = ("OC", "OCNo", "Số OC", "Số PO")
+COL_VOL_METERS: Final = ("Sản lượng", "Số met", "Số mét", "Sản lượng (m)")
+COL_VOL_KG: Final = ("Số kg",)
+COL_VOL_ITEM: Final = ("Mã hàng", "Mặt hàng", "ArticleName")
+COL_VOL_KIND: Final = ("Loại hàng",)
+COL_VOL_CUSTOMER: Final = ("Khách hàng", "Buyer")
+COL_VOL_PROCESS: Final = ("Quy trình", "Proces", "Process")
+COL_VOL_MATERIAL: Final = ("Nguyên liệu",)
+COL_VOL_COLOR: Final = ("Cấp màu",)
+# the 8 đ/m columns of the plant reports -> UnitCosts fields
+COL_VOL_COSTS: Final = {
+    "labor": ("Nhân công",), "depreciation": ("Khấu hao",), "power": ("Điện",), "material": ("Vật tư",),
+    "overhead": ("CPQL", "Quản lý NN", "Quản lý"), "chemical": ("Hóa chất", "HCTN"), "fuel": ("Nhiên liệu",),
+    "outsourcing": ("GC ngoài",),
+}  # fmt: skip
 ARTICLE_PREFIX_LENGTH: Final = 10  # BR-107: a fabric code = the first 10 characters of the article name
 # BR-108: plant stage name (lower case, without its trailing number) -> stage name in the app. Source: sheet
 # "Tên Công Đoạn" of the TCDN costsheet file (Stage -> Công đoạn QTSX) + the spellings of F-10 confirmed 2026-11-30.

@@ -18,6 +18,8 @@ from backend.features.woven_costing.dto.common_dto import (
     WarningSection,
 )
 from backend.features.woven_costing.dto.costsheet_dto import CostsheetResponse, GetCostsheetRequest
+from backend.features.woven_costing.dto.costsheet_import_dto import CostsheetImportRequest
+from backend.features.woven_costing.dto.department_dto import DocReviewRequest, ReviewDocType
 from backend.features.woven_costing.dto.list_dto import (
     CostsheetOptionsResponse,
     ListCostsheetsRequest,
@@ -44,6 +46,7 @@ from frontend.features.woven_costing.components.costsheet_tabs import (
 from frontend.features.woven_costing.components.costsheet_toolbar import toolbar
 from frontend.features.woven_costing.components.costsheet_weaving import weaving_tab
 from frontend.features.woven_costing.components.errors import attempt, show_error_list
+from frontend.features.woven_costing.components.excel_import import anomaly_table, compare_table
 from frontend.features.woven_costing.components.flash import show_flash
 from frontend.features.woven_costing.components.labels import pct_text, status_badge, text
 from frontend.features.woven_costing.components.marks import guide, tab_label
@@ -91,6 +94,11 @@ class CostsheetPage(BasePage):
             return
         sfx = f"{working.id}.{self.state.get(REV, 0)}"
         self._header(working)
+        if working.id:  # 2026-12-02 (Screen 2): line "Kiểm của ngành"
+            for line in feature.get_doc_review(
+                DocReviewRequest(doc_type=ReviewDocType.COSTSHEET, doc_id=working.id)
+            ).lines:
+                st.caption(f"🔎 Kiểm của ngành: {line}")
         self._summary(working)
         guide(working.editable)  # UI change 2026-11-27
         values: dict[str, Any] = {"order": order_block(self, feature, working, options, sfx)}
@@ -233,6 +241,22 @@ class CostsheetPage(BasePage):
             )
 
     # ---- tabs ---------------------------------------------------------------------------------------------------
+    def _excel_comparison(self, w: CostsheetResponse) -> None:
+        """UC-71 (2026-12-02): costsheet created from a sales Excel file -> the comparison and anomalies of that time."""
+        if not w.id:
+            return
+        feature = gateway.open(WovenCostingController)
+        view = attempt(lambda: feature.get_costsheet_import(CostsheetImportRequest(costsheet_id=w.id)))
+        if view is None or not view.found:
+            return
+        with st.container(border=True):
+            at = format_datetime(view.uploaded_at) if view.uploaded_at else ""
+            st.markdown(f"**📥 So sánh với file Excel** · file {view.file_name} · {view.uploaded_by_name} · {at}")
+            st.caption("Số lúc tạo phiếu từ file (không tính lại khi phiếu sửa sau đó).")
+            compare_table(view.compare_rows, self.key(f"xl_compare.{w.id}"))
+            st.markdown("**Điểm bất thường**")
+            anomaly_table(view.anomalies, self.key(f"xl_anomalies.{w.id}"))
+
     def _tabs(
         self,
         w: CostsheetResponse,
@@ -275,6 +299,7 @@ class CostsheetPage(BasePage):
         with tabs[PRICE]:
             show_warnings(own[PRICE])
             values["price"] = price_tab(self, w, sfx, order.get("price_type"))
+            self._excel_comparison(w)
         with tabs[CHAIN]:
             demand_chain_tab(w)
         with tabs[FABRIC]:

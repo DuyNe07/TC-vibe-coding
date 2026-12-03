@@ -1,24 +1,14 @@
-"""UC-54 Xem Process reference của mã hàng (extension 2026-11-30, BR-107)."""
+"""UC-54 Xem Process reference của mã hàng (extension 2026-11-30, BR-107; 2026-12-02: + OC files of TCDN)."""
 
 from backend.core.base import BaseService
 from backend.features.woven_costing.business.process_ref_business import NO_REFERENCE, ProcessRefBusiness
 from backend.features.woven_costing.dto.process_ref_dto import ProcessRefDTO, ProcessRefRequest, ProcessRefResponse
-from backend.features.woven_costing.repositories.process_ref_repository import (
-    ProcessRefRowRepository,
-    ProcessRefUploadRepository,
-)
+from backend.features.woven_costing.repositories.department_data import reference_rows
 
 
 class GetProcessRefService(BaseService[ProcessRefRequest, ProcessRefResponse]):
-    def __init__(
-        self, uploads: ProcessRefUploadRepository | None = None, rows: ProcessRefRowRepository | None = None
-    ) -> None:
-        self.uploads = uploads or ProcessRefUploadRepository()
-        self.rows = rows or ProcessRefRowRepository()
-
     def execute(self, request: ProcessRefRequest) -> ProcessRefResponse:
-        current = self.uploads.current()  # BR-107: the latest upload is the one in use
-        rows = self.rows.of_upload(current.id) if current is not None else []
+        rows = reference_rows()  # BR-107: the latest plant file + the OC files of the TCDN dyeing department
         found = ProcessRefBusiness().find(rows, request.code, request.oc_no, request.by_prefix)
         self.logger.info("UC-54 %s (OC %s): %s processes", request.code, request.oc_no or "-", len(found))
         return ProcessRefResponse(

@@ -5,11 +5,14 @@ from frontend.core.feature_manifest import FeatureManifest
 from frontend.features.woven_costing.pages.costsheet_list_page import CostsheetListPage
 from frontend.features.woven_costing.pages.costsheet_page import CostsheetPage
 from frontend.features.woven_costing.pages.customer_page import CustomerPage
+from frontend.features.woven_costing.pages.department_review_page import DepartmentReviewPage
 from frontend.features.woven_costing.pages.dyeing_job_page import DyeingJobPage
 from frontend.features.woven_costing.pages.exchange_rate_page import ExchangeRatePage
 from frontend.features.woven_costing.pages.fabric_data_page import FabricDataPage
 from frontend.features.woven_costing.pages.my_tasks_page import MyTasksPage
 from frontend.features.woven_costing.pages.norm_parameter_page import NormParameterPage
+from frontend.features.woven_costing.pages.revenue_report_page import RevenueReportPage
+from frontend.features.woven_costing.pages.sales_request_page import SalesRequestPage
 
 FEATURE = FeatureManifest(
     key="woven_costing",
@@ -29,6 +32,10 @@ FEATURE = FeatureManifest(
         NormParameterPage,
         ExchangeRatePage,
         CustomerPage,
+        # nhóm Ngành (2026-12-02)
+        DepartmentReviewPage,
+        SalesRequestPage,
+        RevenueReportPage,
     ),
     # Vai trò của ứng dụng (BR-51): quản trị viên tích cho từng tài khoản / nhóm ở trang /admin.
     roles=tuple((code.value, ROLE_LABELS[code]) for code in RoleCode),

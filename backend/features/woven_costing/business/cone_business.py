@@ -87,9 +87,9 @@ class ConeBusiness(BaseBusiness[Costsheet]):
         return abs(main[2] * minor_count / main_count - minor[2])
 
     def minor_part(self, count: str, kind: str) -> str:
-        """BR-100 d: the part a minor yarn adds to the cone count: "CB" (carbon with CB), "SP m" (spandex), the count."""
-        parts = _parts(count)
-        if kind == CARBON and CARBON_MARK in parts:
+        """BR-100 d: the part a minor yarn adds to the cone count: "CB" (every carbon yarn: fix 2026-12-02, BR1 / WHITE C /
+        BLACK C included; before: only a count holding CB), "SP m" (spandex), the count."""
+        if kind == CARBON:
             return CARBON_MARK
         if kind == SPANDEX:
             number = _NUMBER.search(count)

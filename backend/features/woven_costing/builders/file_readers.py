@@ -14,6 +14,13 @@ from backend.features.woven_costing.constants import (
     COL_CUSTOMER,
     COL_CUSTOMER_CODE,
     COL_FABRIC,
+    COL_OC_BUYER,
+    COL_OC_COLOR,
+    COL_OC_DATE,
+    COL_OC_ITEM,
+    COL_OC_MATERIAL,
+    COL_OC_OC,
+    COL_OC_PROCESS,
     COL_PR_ARTICLE,
     COL_PR_BUYER,
     COL_PR_COLOR,
@@ -26,6 +33,16 @@ from backend.features.woven_costing.constants import (
     COL_TCFNO_INST,
     COL_TEAM,
     COL_TPM,
+    COL_VOL_COLOR,
+    COL_VOL_COSTS,
+    COL_VOL_CUSTOMER,
+    COL_VOL_ITEM,
+    COL_VOL_KG,
+    COL_VOL_KIND,
+    COL_VOL_MATERIAL,
+    COL_VOL_METERS,
+    COL_VOL_OC,
+    COL_VOL_PROCESS,
     COL_YNAME,
     MAX_FILE_MB,
     MAX_FILE_ROWS,
@@ -35,10 +52,12 @@ from backend.features.woven_costing.constants import (
 )
 from backend.features.woven_costing.exceptions import WovenFileError
 from backend.features.woven_costing.models.customer_import import CustomerFileContent, CustomerRecord
+from backend.features.woven_costing.models.department_review import OcFileContent, OcUploadRow
 from backend.features.woven_costing.models.enums import FabricSource
 from backend.features.woven_costing.models.fabric import FabricSpecs
 from backend.features.woven_costing.models.fabric_import import FabricFileContent, WeavingRecord, YarnRecord
 from backend.features.woven_costing.models.process_reference import ProcessRefFileContent, ProcessRefRecord
+from backend.features.woven_costing.models.revenue_report import UnitCosts, VolumeFileContent, VolumeRow
 from backend.shared.file_io import ExcelReader
 from backend.shared.utils import normalize_key, parse_decimal
 
@@ -284,3 +303,90 @@ class ProcessRefFileReaderBuilder(BaseBuilder[ProcessRefFileContent]):
                     )
                 )
         return ProcessRefFileContent(file_name=self.file.filename, sheets=sheets, rows=records, skipped=skipped)
+
+
+class VolumeFileReaderBuilder(BaseBuilder[VolumeFileContent]):
+    """F-13 (2026-12-02): first sheet, row 1 = header; OC and Sản lượng required (BR-120). An OC written twice is summed;
+    the 8 đ/m columns are read only when at least one of them has a number."""
+
+    def __init__(self, file: UploadedFileDTO) -> None:
+        self.file = file
+        self.has_columns = False
+
+    def build(self) -> VolumeFileContent:
+        rows = read_raw_rows(self.file)
+        index = _index(rows[0] if rows else [])
+
+        def column(names: tuple[str, ...]) -> int | None:
+            return next((index[normalize_key(n)] for n in names if normalize_key(n) in index), None)
+
+        def cell(row: list[Any], i: int | None) -> Any:
+            return row[i] if i is not None and i < len(row) else None
+
+        oc_i, meters_i = column(COL_VOL_OC), column(COL_VOL_METERS)
+        self.has_columns = oc_i is not None and meters_i is not None
+        texts = {"item_code": column(COL_VOL_ITEM), "kind": column(COL_VOL_KIND),
+                 "customer": column(COL_VOL_CUSTOMER), "process": column(COL_VOL_PROCESS),
+                 "material": column(COL_VOL_MATERIAL), "color_level": column(COL_VOL_COLOR)}  # fmt: skip
+        kg_i = column(COL_VOL_KG)
+        cost_i = {field: column(names) for field, names in COL_VOL_COSTS.items()}
+        found: dict[str, VolumeRow] = {}
+        errors: list[str] = []
+        for number, row in enumerate(rows[1:] if self.has_columns else [], start=2):
+            oc = " ".join(text(cell(row, oc_i)).split()).rstrip(",")
+            if not oc:
+                continue
+            meters = parse_decimal(cell(row, meters_i))
+            if meters is None or meters <= 0:
+                errors.append(f"Dòng {number}: sản lượng phải là số lớn hơn 0.")
+                continue
+            costs = {f: parse_decimal(cell(row, i)) for f, i in cost_i.items()}
+            unit = UnitCosts(**{f: v or Decimal(0) for f, v in costs.items()}) if any(costs.values()) else None
+            kg = parse_decimal(cell(row, kg_i))
+            key = "".join(oc.upper().split())
+            values = {f: " ".join(text(cell(row, i)).split()) for f, i in texts.items()}
+            if key in found:  # same OC twice: quantities summed, first texts / prices kept
+                old = found[key]
+                found[key] = old.model_copy(update={"meters": old.meters + meters,
+                                                    "kg": (old.kg or 0) + kg if kg is not None else old.kg})  # fmt: skip
+            else:
+                found[key] = VolumeRow(oc_no=oc, meters=meters, kg=kg, unit_costs=unit, **values)
+        return VolumeFileContent(file_name=self.file.filename, rows=list(found.values()), errors=errors)
+
+
+class OcFileReaderBuilder(BaseBuilder[OcFileContent]):
+    """F-11 (2026-12-02): first sheet, row 1 = header; OC required, the other columns optional (BR-116). Rows without OC
+    are skipped; an OC written twice keeps its last row. ``has_oc_column`` tells the service to refuse the file."""
+
+    def __init__(self, file: UploadedFileDTO) -> None:
+        self.file = file
+        self.has_oc_column = False
+
+    def build(self) -> OcFileContent:
+        rows = read_raw_rows(self.file)
+        index = _index(rows[0] if rows else [])
+
+        def column(names: tuple[str, ...]) -> int | None:
+            return next((index[normalize_key(n)] for n in names if normalize_key(n) in index), None)
+
+        positions = {
+            "oc_no": column(COL_OC_OC), "item_code": column(COL_OC_ITEM), "dye_material": column(COL_OC_MATERIAL),
+            "color_level": column(COL_OC_COLOR), "process": column(COL_OC_PROCESS), "buyer": column(COL_OC_BUYER),
+        }  # fmt: skip
+        date_i = column(COL_OC_DATE)
+        self.has_oc_column = positions["oc_no"] is not None
+        found: dict[str, OcUploadRow] = {}
+        skipped = 0
+        for row in rows[1:] if self.has_oc_column else []:
+            values = {
+                field: (" ".join(text(row[i]).split()) if i is not None and i < len(row) else "")
+                for field, i in positions.items()
+            }
+            if not values["oc_no"]:
+                skipped += 1
+                continue
+            when = _when(row[date_i]) if date_i is not None and date_i < len(row) else None
+            key = "".join(values["oc_no"].upper().split())
+            found.pop(key, None)  # an OC written twice keeps its last row, in file order
+            found[key] = OcUploadRow(process_date=when, **values)
+        return OcFileContent(file_name=self.file.filename, rows=list(found.values()), skipped=skipped)

@@ -6,8 +6,10 @@ from collections.abc import Sequence
 from decimal import Decimal
 
 from backend.core.base import BaseBusiness, BaseBusinessRule
+from backend.features.woven_costing.business.cone_business import CARBON, ConeBusiness
 from backend.features.woven_costing.business.count_business import CountBusiness
 from backend.features.woven_costing.constants import (
+    CARBON_MARK,
     FILAMENT_WORDS,
     RATIO_TOLERANCE,
     SIZE_FILAMENT_WORDS,
@@ -132,19 +134,80 @@ class HintBusiness(BaseBusiness[Decimal]):
     def ratio_total(self, lines: list[YarnLine]) -> Decimal:
         return sum((line.ratio for line in lines), Decimal(0))
 
+    def twist_count(self, line: YarnLine) -> str:
+        """BR-86: count read from the yarn name; a spun part without ply ("60") takes the ply of the fabric yarn name
+        ("TR 60/2 ... 800T/M" -> "60/2") like the sales Excel files (fix 2026-12-03, user choice 2a)."""
+        counts = CountBusiness()
+        own = counts.count_from_yarn_name(line.yarn_name or line.source_yarn_name)
+        spec = counts.count_from_yarn_name(line.source_yarn_name)
+        own_parts, spec_parts = own.split(" + "), spec.split(" + ")
+        if not own or len(own_parts) != len(spec_parts):
+            return own
+        parts = [
+            theirs if "/" not in mine and "D" not in mine and theirs.split("/")[0] == mine else mine
+            for mine, theirs in zip(own_parts, spec_parts, strict=True)
+        ]
+        return " + ".join(parts)
+
+    def carbon_partners(
+        self, ticked: list[tuple[YarnLine, str, int | None, Decimal]]
+    ) -> tuple[dict[int, list[int]], set[int]]:
+        """BR-86 (fix 2026-12-03, user choice 1a): a carbon yarn ticked Se (BR-100 a names) is twisted with the main
+        yarn line of the same direction and twist whose length matches best (main kg × carbon count ÷ main count
+        nearest the carbon kg, like BR-100 c). Returns (main index -> carbon indexes, carbon indexes joined)."""
+        cones, counts = ConeBusiness(), CountBusiness()
+
+        def converted(count: str) -> Decimal | None:
+            value = counts.formula(count).value
+            return value if value and value > 0 else None
+
+        carbon = {i for i, (line, *_) in enumerate(ticked)
+                  if cones.minor_kind(f"{line.yarn_name} {line.source_yarn_name}") == CARBON}  # fmt: skip
+        partners: dict[int, list[int]] = {}
+        joined: set[int] = set()
+        for c in sorted(carbon):
+            line, count, twist, qty = ticked[c]
+            mains = [i for i, (other, _, t, _) in enumerate(ticked)
+                     if i not in carbon and other.direction == line.direction and t == twist]  # fmt: skip
+            if not mains:
+                continue
+            mine = converted(count)
+
+            def distance(i: int, mine: Decimal | None = mine, qty: Decimal = qty) -> Decimal:
+                theirs = converted(ticked[i][1])
+                if mine is None or theirs is None:
+                    return Decimal(10**9) - ticked[i][3]  # unreadable count: the biggest main yarn
+                return abs(ticked[i][3] * mine / theirs - qty)
+
+            best = min(mains, key=distance)
+            partners.setdefault(best, []).append(c)
+            joined.add(c)
+        return partners, joined
+
     def suggest_twist_lines(self, lines: list[YarnLine], estimates: dict[tuple[str, int], Decimal]) -> list[TwistLine]:
         """BR-86: one Se line per (direction, count, twist) of the yarn lines ticked Se. Direction Dọc / Ngang, twist =
         number before "T/M", count read from the yarn name ("" when not readable), fiber system by BR-83, quantity =
-        estimated Se output (BR-19) of the yarn lines of the group (``estimates`` by (direction, seq))."""
+        estimated Se output (BR-19) of the yarn lines of the group (``estimates`` by (direction, seq)). A carbon yarn
+        twisted with a main yarn adds its kg to that line, whose count gets " + CB" (fix 2026-12-03)."""
         counts = CountBusiness()
+        ticked = [
+            (line, self.twist_count(line),
+             counts.twist_from_text(line.twist_tpm) or counts.twist_in_name(line.source_yarn_name),
+             estimates.get((line.direction.value, line.seq), Decimal(0)))
+            for line in lines
+            if line.is_twisted
+        ]  # fmt: skip
+        partners, joined = self.carbon_partners(ticked)
         groups: dict[tuple[str, str, int | None], Decimal] = {}
-        for line in lines:
-            if not line.is_twisted:
+        for i, (line, count, twist, qty) in enumerate(ticked):
+            if i in joined:
                 continue
-            count = counts.count_from_yarn_name(line.yarn_name or line.source_yarn_name)
-            twist = counts.twist_from_text(line.twist_tpm) or counts.twist_in_name(line.source_yarn_name)
+            if partners.get(i):
+                qty += sum((ticked[c][3] for c in partners[i]), Decimal(0))
+                if CARBON_MARK not in [p.strip() for p in count.split("+")]:
+                    count = f"{count} + {CARBON_MARK}" if count else CARBON_MARK
             key = (TWIST_DIRECTION[line.direction], count, twist)
-            groups[key] = groups.get(key, Decimal(0)) + estimates.get((line.direction.value, line.seq), Decimal(0))
+            groups[key] = groups.get(key, Decimal(0)) + qty
         return [
             TwistLine(
                 direction=direction,

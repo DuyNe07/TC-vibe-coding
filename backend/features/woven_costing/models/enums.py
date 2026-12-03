@@ -11,6 +11,9 @@ class RoleCode(StrEnum):
     PD = "PD"
     FS1 = "FS1"
     FS2 = "FS2"
+    NGANH_NHUOM_HCM = "NGANH_NHUOM_HCM"  # 2026-12-02 department review (BR-110)
+    NGANH_NHUOM_TCDN = "NGANH_NHUOM_TCDN"
+    NGANH_DET_HCM = "NGANH_DET_HCM"  # 2026-12-02 revenue report of the HCM weaving department (BR-119)
 
 
 class Team(StrEnum):
@@ -229,3 +232,50 @@ class QuantityUnit(StrEnum):
     GREIGE_M = "m mộc"
     FINISHED_KG = "kg TP"
     FINISHED_M = "m TP"
+
+
+# ---- 2026-12-02 department review ("duyệt giá ngành", 4.27..4.29, BR-110..BR-118) ----------------------------------
+class Department(StrEnum):
+    HCM = "Nhuộm HCM"
+    TCDN = "Nhuộm TCDN"
+    WEAVING_HCM = "Dệt HCM"  # BR-125 (2026-12-02)
+
+
+class ReviewStatus(StrEnum):
+    WAITING = "Chờ kiểm"
+    APPROVED = "Đã duyệt"
+    REJECTED = "Từ chối"
+
+
+class ReviewDocType(StrEnum):
+    COSTSHEET = "Costsheet"
+    JOB = "Phiếu gia công"
+
+
+class ReviewSource(StrEnum):
+    LIST = "Danh sách"
+    SEARCH = "Tìm OC"
+    FILE = "File OC"
+
+
+class RequestKind(StrEnum):
+    PRICE_OC = "Tính giá cho OC"
+    ENTER_OC = "Nhập OC cho phiếu"
+
+
+class RequestStatus(StrEnum):
+    WAITING = "Chờ Sales"
+    DONE = "Sales đã hoàn thiện"
+    CLOSED = "Đã đóng"
+
+
+# ---- 2026-12-02 department revenue report ("báo cáo doanh thu ngành", 4.30, BR-119..BR-124) --------------------
+class ReportDepartment(StrEnum):
+    HCM = "Nhuộm HCM"
+    TCDN = "Nhuộm TCDN"
+    WEAVING_HCM = "Dệt HCM"
+
+
+class ReportStatus(StrEnum):
+    DRAFT = "Nháp"
+    LOCKED = "Đã chốt"

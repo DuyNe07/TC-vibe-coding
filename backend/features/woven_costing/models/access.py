@@ -12,11 +12,19 @@ ROLE_LABELS: Final = {
     RoleCode.PD: "PD",
     RoleCode.FS1: "Team FS1",
     RoleCode.FS2: "Team FS2",
+    RoleCode.NGANH_NHUOM_HCM: "Ngành Nhuộm HCM",
+    RoleCode.NGANH_NHUOM_TCDN: "Ngành Nhuộm TCDN",
+    RoleCode.NGANH_DET_HCM: "Ngành Dệt HCM",
 }
 TEAM_ROLES: Final = (RoleCode.FS1.value, RoleCode.FS2.value)
 _S, _T, _D, _SO, _PD = (
     RoleCode.SALES.value, RoleCode.TRUONG_TEAM.value, RoleCode.TRUONG_DON_VI.value, RoleCode.SO.value, RoleCode.PD.value,
 )  # fmt: skip
+_HCM, _TCDN = RoleCode.NGANH_NHUOM_HCM.value, RoleCode.NGANH_NHUOM_TCDN.value
+# 2026-12-02 department review (BR-110): the two dyeing departments, SO does their work too
+DEPARTMENT_ROLES: Final = (_HCM, _TCDN)
+REVIEWERS: Final = (_HCM, _TCDN, RoleCode.NGANH_DET_HCM.value, _SO)  # BR-125: + weaving department
+REPORTERS: Final = (_HCM, _TCDN, RoleCode.NGANH_DET_HCM.value, _SO)  # BR-119 revenue report
 # BR-51 / BR-85: SO creates and works on costsheets like sales (mostly to try the app)
 CREATORS: Final = (_S, _T, _SO)
 SO_TEAM: Final = RoleCode.SO.value  # team of a costsheet made by a user with only the SO role (BR-51)
@@ -57,9 +65,27 @@ USE_CASE_ROLES: Final = {
     "UC-49": CREATORS,
     "UC-50": CREATORS,
     # 2026-11-30 dyeing process reference of the plant (file by SO; later the TCDN dyeing plant)
-    "UC-52": (_SO,),
-    "UC-53": (_SO,),
+    "UC-52": (_SO, _TCDN),  # 2026-12-02: the TCDN dyeing department uploads too
+    "UC-53": (_SO, _TCDN),
     "UC-55": CREATORS,
+    # 2026-12-02 department review (Screens 9, 10)
+    "UC-56": REVIEWERS,
+    "UC-57": REVIEWERS,
+    "UC-58": REVIEWERS,
+    "UC-59": REVIEWERS,
+    "UC-60": REVIEWERS,
+    "UC-61": REVIEWERS,
+    "UC-62": REVIEWERS,
+    "UC-63": REVIEWERS,
+    "UC-64": REVIEWERS,
+    # 2026-12-02 revenue report (Screen 11)
+    "UC-65": REPORTERS,
+    "UC-66": REPORTERS,
+    "UC-67": REPORTERS,
+    "UC-68": REPORTERS,
+    # 2026-12-02 costsheet from the sales Excel file (BR-127..BR-131): like UC-15
+    "UC-69": CREATORS,
+    "UC-70": CREATORS,
 }
 USE_CASE_NAMES: Final = {
     "UC-01": "Kiểm tra dữ liệu vải",
@@ -97,4 +123,19 @@ USE_CASE_NAMES: Final = {
     "UC-52": "Kiểm tra file quy trình ngành",
     "UC-53": "Lưu file quy trình ngành",
     "UC-55": "Lấy công đoạn từ Process reference",
+    "UC-56": "Danh sách chờ ngành kiểm",
+    "UC-57": "Ngành duyệt",
+    "UC-58": "Ngành từ chối",
+    "UC-59": "Tìm phiếu theo Số OC",
+    "UC-60": "Gửi yêu cầu Sales",
+    "UC-61": "Kiểm tra file OC ngành",
+    "UC-62": "Lưu file OC ngành",
+    "UC-63": "Duyệt hàng loạt từ file OC",
+    "UC-64": "Danh sách yêu cầu Sales",
+    "UC-65": "Tính báo cáo doanh thu ngành",
+    "UC-66": "Xem báo cáo doanh thu ngành",
+    "UC-67": "Chốt tháng báo cáo doanh thu",
+    "UC-68": "Xuất Excel báo cáo doanh thu",
+    "UC-69": "Kiểm tra file costsheet Excel",
+    "UC-70": "Tạo costsheet nháp từ file Excel",
 }

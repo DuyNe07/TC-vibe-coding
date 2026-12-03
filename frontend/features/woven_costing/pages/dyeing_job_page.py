@@ -11,6 +11,7 @@ from backend.core.base import EmptyRequest
 from backend.core.gateway import gateway
 from backend.features.woven_costing import WovenCostingController
 from backend.features.woven_costing.dto.common_dto import CostsheetAction, CostsheetStatus, DyePlant
+from backend.features.woven_costing.dto.department_dto import DocReviewRequest, ReviewDocType
 from backend.features.woven_costing.dto.dyeing_job_dto import (
     CostItemsDTO,
     CreateDyeingJobRequest,
@@ -36,6 +37,7 @@ from frontend.features.woven_costing.components.process_reference import FORCE_C
 OPEN, WORKING, REV, DIRTY, BASE = "gc.open", "gc.working", "gc.rev", "gc.dirty", "gc.base"
 PLANTS = [p.value for p in DyePlant]
 IDX = "_i"
+DEPARTMENT_COLUMN = "Ngành"  # 2026-12-02 department check of the line (read only)
 LINE_COLUMNS = {
     "% B/C": "finished_bc_rate",
     "Mã hàng": "item_code",
@@ -62,6 +64,7 @@ class DyeingJobPage(BasePage):
     slug = "gia-cong-nhuom"
     menu_group = "Sales"
     description = "Phiếu tính giá hàng nhận gia công nhuộm: nhiều mã hàng / OC trên một phiếu, duyệt một lần."
+    department_lines: dict[int, str] | None = None  # 2026-12-02: set on each run (job line -> department status)
 
     def render(self) -> None:
         show_flash(self.state)
@@ -72,6 +75,11 @@ class DyeingJobPage(BasePage):
         if working is None:
             return
         sfx = f"{working.id}.{self.state.get(REV, 0)}"
+        # 2026-12-02 (Screen 8): line "Kiểm của ngành" and the column "Ngành" of each item line
+        review = feature.get_doc_review(DocReviewRequest(doc_type=ReviewDocType.JOB, doc_id=working.id))
+        for text_line in review.lines:
+            st.caption(f"🔎 Kiểm của ngành: {text_line}")
+        self.department_lines = review.by_line
         # UC-51 (2026-11-30): standard dyeing chains of the job's norm set (BR-105)
         processes = feature.get_standard_processes(StandardProcessRequest(norm_set_code=working.norm_set_code))
 
@@ -254,6 +262,8 @@ class DyeingJobPage(BasePage):
                 value = getattr(line, field)
                 row[label] = to_pct(value) if label in PCT_COLUMNS else (value or "" if label in TEXT_COLUMNS
                                                                           else num(value))  # fmt: skip
+            if self.department_lines:  # 2026-12-02: department check of each line (Screen 8)
+                row[DEPARTMENT_COLUMN] = self.department_lines.get(index + 1, "")
             row |= {
                 "Định mức (đ/m)": num(res.cost_per_m) if res else None,
                 "Định mức TP (đ/m)": num(res.cost_per_m_finished) if res else None,
@@ -274,12 +284,13 @@ class DyeingJobPage(BasePage):
             "Số lượng (m)": st.column_config.NumberColumn("Số lượng (m)", min_value=0.0, format="localized"),
             "Đơn giá GC (đ/m)": st.column_config.NumberColumn("Đơn giá GC (đ/m)", min_value=0.0, format="%.3f"),
         }
-        order = [*LINE_COLUMNS, *RESULT_COLUMNS]
+        order = [*LINE_COLUMNS, *RESULT_COLUMNS, *([DEPARTMENT_COLUMN] if self.department_lines else [])]
         if not w.editable:
             data_table(rows, column_config=config, column_order=order, empty_message="Chưa có dòng mã hàng.")
             return list(w.input.lines)
         edited = editable_table(rows, key=self.key(f"lines.{sfx}"), columns=[IDX, *order], column_config=config,
-                                column_order=order, disabled=RESULT_COLUMNS, allow_add_delete=True)  # fmt: skip
+                                column_order=order, disabled=[*RESULT_COLUMNS, DEPARTMENT_COLUMN],
+                                allow_add_delete=True)  # fmt: skip
         st.caption("Thêm dòng ở cuối bảng; mỗi dòng 1 mã hàng / 1 OC (tối đa 30). Công đoạn của từng dòng sửa ở "
                    "\"Chi tiết dòng\" bên dưới.")  # fmt: skip
         lines = []

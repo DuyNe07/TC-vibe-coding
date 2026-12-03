@@ -15,9 +15,11 @@ from backend.features.woven_costing.models.access import (
 from backend.features.woven_costing.models.checks import Check
 from backend.features.woven_costing.models.costsheet import Costsheet
 from backend.features.woven_costing.models.dyeing_job import DyeingJob
-from backend.features.woven_costing.models.enums import RoleCode
+from backend.features.woven_costing.models.enums import RoleCode, SaleForm
 
 ALL_ROLES = frozenset(r.value for r in RoleCode)
+DEPARTMENT_PLANTS = {"HCM": RoleCode.NGANH_NHUOM_HCM.value, "TCDN": RoleCode.NGANH_NHUOM_TCDN.value}
+WEAVING_FORMS = (SaleForm.GREIGE, SaleForm.FINISHED, SaleForm.WEAVING_JOB)
 ADMIN_ROLES = frozenset({RoleCode.SO.value, RoleCode.TRUONG_DON_VI.value})
 SYSTEM_TEAM = RoleCode.FS1.value
 
@@ -122,6 +124,12 @@ class AccessBusiness(BaseBusiness[Check]):
         "SO" included); PD alone sees nothing."""
         roles = self.roles(user)
         if roles & ADMIN_ROLES:
+            return True
+        # 2026-12-02 (BR-110): a dyeing department reads the documents of its own plant (never edits them)
+        if DEPARTMENT_PLANTS.get(sheet.dye_plant.value, "") in roles:
+            return True
+        # BR-125: the weaving department reads the costsheets with a weaving part
+        if RoleCode.NGANH_DET_HCM.value in roles and isinstance(sheet, Costsheet) and sheet.sale_form in WEAVING_FORMS:
             return True
         if roles & set(CREATORS):
             own_team = sheet.team in TEAM_ROLES and sheet.team in roles

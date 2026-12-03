@@ -349,7 +349,7 @@ class NormParameterPage(BasePage):
                 },
                 empty_message="Chưa tải file quy trình ngành nào.",
             )  # fmt: skip
-        if not is_so:
+        if not (is_so or has_any(RoleCode.NGANH_NHUOM_TCDN.value)):  # 2026-12-02: the TCDN dyeing department too
             return
         with panel("Tải file quy trình ngành", icon="⬆️"):
             file = file_upload(

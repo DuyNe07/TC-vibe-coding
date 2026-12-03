@@ -1,0 +1,71 @@
+"""UC-60 Gửi yêu cầu Sales (extension 2026-12-02, BR-115, BR-118): one or many (unmatched rows of an OC file)."""
+
+from datetime import date
+
+from backend.core.base import BaseService
+from backend.core.exceptions import AppError
+from backend.features.woven_costing.business.access_business import AccessBusiness
+from backend.features.woven_costing.business.department_review_business import DepartmentReviewBusiness
+from backend.features.woven_costing.dto.department_dto import CreateRequestsRequest, CreateRequestsResponse
+from backend.features.woven_costing.models.department_review import SalesRequest
+from backend.features.woven_costing.models.enums import RequestKind
+from backend.features.woven_costing.repositories.costsheet_repository import CostsheetRepository
+from backend.features.woven_costing.repositories.department_data import live_costsheets
+from backend.features.woven_costing.repositories.department_repository import SalesRequestRepository
+from backend.features.woven_costing.repositories.dyeing_job_repository import DyeingJobRepository
+
+
+class CreateSalesRequestsService(BaseService[CreateRequestsRequest, CreateRequestsResponse]):
+    def __init__(self, today: date | None = None) -> None:
+        self.today = today or date.today()
+
+    def execute(self, request: CreateRequestsRequest) -> CreateRequestsResponse:
+        access = AccessBusiness()
+        user = self.current_user
+        access.ensure_use_case(user, "UC-60")
+        business = DepartmentReviewBusiness()
+        department = request.department
+        business.ensure_department(access.roles(user), department)
+        repository = SalesRequestRepository()
+        names = {s.sales_username: s.sales_name for s in live_costsheets()}
+        names |= {j.sales_username: j.sales_name for j in DyeingJobRepository().list_all()}
+        created: list[str] = []
+        failed: list[str] = []
+        for item in request.items:
+            label = item.oc_no or item.doc_id
+            try:
+                business.ensure_request(bool(item.sales_username), "Vui lòng chọn Sales nhận yêu cầu.")
+                values = {"oc_no": item.oc_no.strip(), "item_code": item.item_code.strip(), "buyer": item.buyer.strip()}
+                if item.kind == RequestKind.PRICE_OC:
+                    business.ensure_request(bool(values["oc_no"]), "Vui lòng nhập Số OC.")
+                    waiting = business.open_request(repository.list_all(), department, values["oc_no"])
+                    business.ensure_request(
+                        waiting is None,
+                        f"OC {values['oc_no']} đã có yêu cầu đang chờ Sales ({waiting.request_no if waiting else ''}).",
+                    )
+                else:
+                    sheet = CostsheetRepository().get(item.doc_id) if item.doc_id else None
+                    business.ensure_request(sheet is not None, "Vui lòng chọn phiếu cần nhập OC.")
+                    if sheet is not None:
+                        label = sheet.label
+                        values |= {"doc_id": sheet.id, "doc_no": sheet.costsheet_no, "version": sheet.version,
+                                   "item_code": sheet.tcfno, "buyer": sheet.customer_name}  # fmt: skip
+                number = business.next_request_no(department, repository.numbers(), self.today.year)
+                repository.add(
+                    SalesRequest(
+                        request_no=number, department=department, kind=item.kind, sales_username=item.sales_username,
+                        sales_name=names.get(item.sales_username, item.sales_username), note=item.note.strip(),
+                        created_by=access.username(user), created_by_name=access.display_name(user), **values,
+                    )
+                )  # fmt: skip
+                created.append(number)
+            except AppError as exc:
+                failed.append(f"{label}: {exc.message}" if label else exc.message)
+        self.logger.info("UC-60 %s: %s created, %s refused", department.value, len(created), len(failed))
+        sales = ", ".join(sorted({names.get(i.sales_username, i.sales_username) for i in request.items
+                                  if i.sales_username}))  # fmt: skip
+        if len(created) == 1 and not failed:
+            message = f"Đã gửi yêu cầu {created[0]} cho {sales}."
+        else:
+            message = f"Đã gửi {len(created)} yêu cầu." + (f" {len(failed)} yêu cầu không gửi được." if failed else "")
+        return CreateRequestsResponse(created=created, failed=failed, message=message)

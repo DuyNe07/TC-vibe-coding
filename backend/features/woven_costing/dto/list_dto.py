@@ -113,6 +113,11 @@ class TaskRowDTO(BaseDTO):
     contract_no: str | None = None
     total_quantity: Decimal | None = None
     total_revenue: Decimal | None = None
+    # 2026-12-02 group "Ngành yêu cầu" (BR-113, BR-115)
+    department: str | None = None
+    request_kind: str | None = None
+    oc_no: str | None = None
+    doc_type: str | None = None  # "Costsheet" / "Phiếu gia công"; None = a request without a document yet
 
 
 class TaskGroupDTO(BaseDTO):

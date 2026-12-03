@@ -237,17 +237,19 @@ def test_ac57_se_lines_suggested_once() -> None:
         created = CreateCostsheetService(today=TODAY).handle(create_request(tcfno="EF35320026"))
     lines = created.input.twist_lines
     assert created.input.twist_lines_suggested
+    # changed 2026-12-03 (BR-86 fix, user choice 1a): the carbon yarn is twisted with the 75D yarn -> one "75D + CB"
+    # line (before: "20D + CB" and "75D" apart)
     assert [(t.direction, t.count, t.twist, t.fiber_system) for t in lines] == [
-        ("Dọc", "20D + CB", 400, FiberSystem.FILAMENT),
-        ("Dọc", "75D", 400, FiberSystem.FILAMENT),
+        ("Dọc", "75D + CB", 400, FiberSystem.FILAMENT),
     ]
     assert abs(sum(t.quantity_kg for t in lines) - created.result.twist_estimated_kg) < D("0.000001")
     assert all(t.quantity_kg > 0 for t in lines)
     assert not [w for w in created.warnings if w.code in ("BR-20", "BR-21", "BR-81")]
+    edited = lines[0].model_copy(update={"count": "75D"})
     with as_user(SALES_FS1):
-        one_left = CalculateCostsheetService(today=TODAY).handle(_request(created, twist_lines=[lines[1]]))
+        kept = CalculateCostsheetService(today=TODAY).handle(_request(created, twist_lines=[edited]))
         none_left = CalculateCostsheetService(today=TODAY).handle(_request(created, twist_lines=[]))
-    assert [t.count for t in one_left.input.twist_lines] == ["75D"]
+    assert [t.count for t in kept.input.twist_lines] == ["75D"]
     assert none_left.input.twist_lines == []
 
 

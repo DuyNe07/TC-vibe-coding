@@ -19,7 +19,7 @@ from frontend.core.formatting import format_number
 from frontend.features.woven_costing.components.dialogs import confirm_dialog
 from frontend.features.woven_costing.components.flash import show_flash
 from frontend.features.woven_costing.components.labels import RED_FLAG, to_pct
-from frontend.features.woven_costing.components.navigation import open_costsheet, open_job
+from frontend.features.woven_costing.components.navigation import open_costsheet, open_job, prefill_costsheet
 from frontend.features.woven_costing.pages.exchange_rate_page import ExchangeRatePage
 from frontend.features.woven_costing.pages.fabric_data_page import FabricDataPage
 
@@ -32,6 +32,7 @@ ICONS = {
     "missing_yarn": "🧶",
     "job_approve": "🎨",
     "job_returned": "↩️",
+    "dept_requests": "🔎",
 }
 
 
@@ -62,6 +63,8 @@ class MyTasksPage(BasePage):
                     self._approve_costsheets(feature, group)
                 elif group.code == "job_approve":
                     self._approve_jobs(feature, group)
+                elif group.kind == "department":
+                    self._department(group)
                 elif group.kind == "dyeing_job":
                     self._jobs(group)
                 elif group.kind == "fabric":
@@ -109,6 +112,34 @@ class MyTasksPage(BasePage):
         )
         if st.button("Mở", icon=":material/folder_open:", key=self.key(f"open.{group.code}"), disabled=not picked):
             open_costsheet(self, str(picked[0]["costsheet_id"]))
+
+    def _department(self, group: TaskGroupDTO) -> None:
+        """2026-12-02 "Ngành yêu cầu": requests of a dyeing department and approved documents it rejected."""
+        rows = group.rows
+        picked = data_table(
+            [{"_i": n, "Ngành": r.department, "Loại": r.request_kind, "Số OC": r.oc_no,
+              "Số phiếu": f"{r.costsheet_no} v{r.version}" if r.version else r.costsheet_no, "Mã hàng": r.tcfno,
+              "Khách hàng": r.customer_name, "Lời nhắn / Lý do": r.reason, "Ngày": r.submitted_at}
+             for n, r in enumerate(rows)],
+            column_config={"Ngày": st.column_config.DatetimeColumn("Ngày", format="DD/MM/YYYY HH:mm")},
+            column_order=["Ngành", "Loại", "Số OC", "Số phiếu", "Mã hàng", "Khách hàng", "Lời nhắn / Lý do", "Ngày"],
+            selection="single",
+            key=self.key(f"grid.{group.code}"),
+        )  # fmt: skip
+        st.caption('Phiếu đã duyệt bị ngành từ chối: mở phiếu và bấm "Tạo phiên bản mới" để sửa.')
+        one = rows[int(picked[0]["_i"])] if picked else None
+        with st.container(horizontal=True, gap="small"):
+            open_ = st.button("Mở", icon=":material/folder_open:", key=self.key("open.dept"),
+                              disabled=one is None or not one.costsheet_id)  # fmt: skip
+            create = st.button("Tạo costsheet", icon=":material/add:", key=self.key("new.dept"),
+                               disabled=one is None or bool(one.costsheet_id))  # fmt: skip
+        if open_ and one is not None and one.costsheet_id:
+            if one.doc_type == "Phiếu gia công":
+                open_job(self, one.costsheet_id)
+            else:
+                open_costsheet(self, one.costsheet_id)
+        if create and one is not None:
+            prefill_costsheet(self, one.customer_name or "", one.tcfno or "", one.oc_no or "")
 
     def _jobs(self, group: TaskGroupDTO) -> None:
         """2026-11-25: dyeing job orders waiting (Screen 8)."""
