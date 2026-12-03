@@ -21,13 +21,19 @@ COMPARE_COLUMNS = {
 }
 
 
+def _number(value: Decimal, digits: int) -> str:
+    """Fix 2026-12-03: a tiny negative gap that rounds to zero (-0,001) is written "0,00", never "-0,00"."""
+    text = format_number(value, digits)
+    return text[1:] if text.startswith("-") and not any(c in "123456789" for c in text) else text
+
+
 def _value(row: CompareRowDTO, value: Decimal | None) -> str:
     """Numbers written like the rest of the app (1.234,56); an empty cell stays empty."""
     if value is None:
         return ""
     if row.is_percent:
-        return f"{format_number(value * 100, 2)}%"
-    return format_number(value, 0 if abs(value) >= 1000 else 2)
+        return f"{_number(value * 100, 2)}%"
+    return _number(value, 0 if abs(value) >= 1000 else 2)
 
 
 def compare_table(rows: Sequence[CompareRowDTO], key: str) -> None:
@@ -40,7 +46,7 @@ def compare_table(rows: Sequence[CompareRowDTO], key: str) -> None:
             "Chênh lệch": _value(r, r.difference),
             "Chênh lệch %": ""
             if r.difference_pct is None
-            else f"{format_number(r.difference_pct, 2)}{' điểm' if r.is_percent else '%'}",
+            else f"{_number(r.difference_pct, 2)}{' điểm' if r.is_percent else '%'}",
             "Ghi chú": FLAG if r.flagged else ("Excel không có số" if r.excel is None else ""),
         }  # fmt: skip
         for r in rows
