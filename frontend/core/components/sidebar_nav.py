@@ -45,6 +45,16 @@ def _user_box(router: "Router") -> None:
         st.markdown(f":material/account_circle: **{router.user.display_name}**  \n:gray[{router.user.username}]")
         if st.button("Đổi mật khẩu", key="tc-change-password", icon=":material/key:", type="tertiary"):
             _change_password_dialog(router.user.username)
+        if st.button("Email của tôi", key="tc-own-mail", icon=":material/mail:", type="tertiary"):
+            from frontend.core.mail_settings import own_mail_dialog
+
+            own_mail_dialog()
+        from frontend.core.job_settings import has_own_jobs, own_jobs_dialog
+
+        if has_own_jobs(router.user) and st.button(
+            "Lịch tự động của tôi", key="tc-own-jobs", icon=":material/schedule:", type="tertiary"
+        ):
+            own_jobs_dialog()
         if st.button("Đăng xuất", key="tc-logout", icon=":material/logout:", type="tertiary"):
             from frontend.core.auth import logout
 

@@ -14,7 +14,7 @@ import logging
 import time
 from abc import ABC, abstractmethod
 from collections.abc import Mapping
-from typing import Any, ClassVar, Generic, TypeVar
+from typing import TYPE_CHECKING, Any, ClassVar, Generic, TypeVar
 
 from pydantic import ValidationError as PydanticValidationError
 
@@ -23,6 +23,10 @@ from backend.core.base.base_dto import BaseRequestDTO, BaseResponseDTO
 from backend.core.current_user import CurrentUser, get_current_user
 from backend.core.exceptions import ConfigurationError, InvalidInputError
 from backend.core.logger import get_logger
+from backend.core.naming import feature_key_from_module
+
+if TYPE_CHECKING:
+    from backend.core.mail import AppMailer
 
 TRequest = TypeVar("TRequest", bound=BaseRequestDTO)
 TResponse = TypeVar("TResponse", bound=BaseResponseDTO)
@@ -56,6 +60,17 @@ class BaseService(ABC, Generic[TRequest, TResponse]):
         """The logged-in user (None in tests and scripts): use it for "who did it" fields, not for access checks
         (the gateway already refuses features the user may not open)."""
         return get_current_user()
+
+    @property
+    def mailer(self) -> "AppMailer":
+        """Send e-mail in the name of THIS app: ``self.mailer.send(MailMessage(to=[...], subject=..., content=...))``
+        (``backend.core.mail``; the framework picks the mailbox and ends the mail with the app's link)."""
+        from backend.core.mail import AppMailer  # imported here: backend.core.mail itself uses the base classes
+
+        feature_key = feature_key_from_module(type(self).__module__)
+        if feature_key is None:
+            raise ConfigurationError(f"{type(self).__name__} is not a service of a feature: it has no app to mail for")
+        return AppMailer(feature_key)
 
     def handle(self, payload: Any = None) -> TResponse:
         """Called by the controller: validate the request -> execute() -> check the response type.

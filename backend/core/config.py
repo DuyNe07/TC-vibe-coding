@@ -38,6 +38,29 @@ class Settings(BaseSettings):
     chart_max_points: int = 5_000  # line / area / scatter charts are thinned to this many points per series
     chart_max_categories: int = 30  # bar / pie charts keep the biggest categories and group the rest as "Khác"
 
+    # Mail (backend/core/mail): the company mail server (Outlook / Exchange, SMTP). Empty host = mail not configured.
+    mail_host: str = ""  # e.g. smtp.office365.com (Microsoft 365) or the company's own Exchange server
+    mail_port: int = 587
+    mail_security: str = "starttls"  # "starttls" (port 587) | "ssl" (port 465) | "none" (internal relay, port 25)
+    mail_verify_certificate: bool = True  # false only for an internal server with a self-signed certificate
+    mail_timeout_seconds: int = 20
+    mail_max_recipients: int = 100  # To + Cc + Bcc of ONE mail
+    mail_max_attachment_mb: int = 20  # all attachments of ONE mail together
+    mail_allowed_domains: str = ""  # "congty.com.vn,abc.vn" = only these recipient domains; empty = any address
+    # Encrypts the mail passwords stored in the database. Empty: a key file data/mail.key is generated on this
+    # installation (passwords saved on another installation must then be entered again here).
+    mail_secret_key: str = ""
+    # Address people open the app with (e.g. http://tc-apps.congty.vn), used for the link at the end of every mail.
+    # Empty: the address in the browser of the user who triggers the mail.
+    public_url: str = ""
+
+    # Scheduled jobs (backend/core/jobs): use cases marked @scheduled run by themselves ONLY where this is true.
+    # Set it in the .env of the production server alone: every checkout shares the database, and a laptop or a
+    # test server with this on would take the runs (and send the mails) of the real one.
+    jobs_enabled: bool = False
+    jobs_utc_offset_hours: float = 7  # the clock schedules are written in (7 = Việt Nam, no summer time)
+    jobs_poll_seconds: int = 30  # how often the clock looks for a job that is due
+
     # Database (backend/core/db.py). APP_DATABASE_URL wins; else PostgreSQL from POSTGRES_*; else data/app.db (SQLite)
     database_url: str = ""
     postgres_ip: str = Field("", validation_alias="POSTGRES_IP")

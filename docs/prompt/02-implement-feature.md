@@ -78,7 +78,7 @@ Otherwise, for every in-scope feature:
      table type (chỉ xem / sửa trong ô / chọn dòng), columns in order, filters, KPI tiles, charts, buttons,
      confirmations.
    - The UI changes only how things are shown and entered, never the business rules. An impossible wish (another
-     library, own colours/logo, login, e-mail...) gets the closest possible option, recorded in section 10 as
+     library, own colours/logo, login, a schedule on a local app...) gets the closest possible option, recorded in section 10 as
      `Giả định (triển khai): ...`.
    - If a UI choice needs an action without a use case (e.g. saving many edited rows at once), add it to section 6 as
      the next `UC-xx` that applies the existing BRs, and note it in section 10.

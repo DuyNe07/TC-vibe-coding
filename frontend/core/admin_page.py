@@ -2,6 +2,8 @@
 
 Tab 1 - rights per app: pick an app, tick which screens each user / group may open (one grid like an Excel sheet).
 Tab 2 - accounts, tab 3 - groups: a list on the left (one click opens it), the details on the right.
+Tab 4 - the mailbox each app sends e-mail from (frontend/core/mail_settings.py).
+Tab 5 - the scheduled jobs of each app: on / off, last run, run now (frontend/core/job_settings.py).
 Effective rights of a user = personal rights + rights of all their groups. Administrators open everything until a
 master account exists; then the master ticks the apps of each administrator and only the master manages them.
 """
@@ -18,6 +20,8 @@ from backend.core.exceptions import AppError, InvalidInputError
 from frontend.core.base_page import BasePage
 from frontend.core.components import editable_table, empty_state, section_title, show_error
 from frontend.core.feature_manifest import FeatureManifest
+from frontend.core.job_settings import render_jobs_tab
+from frontend.core.mail_settings import render_app_mail_tab
 
 WHOLE_APP = "Toàn bộ"
 LONG_LIST = 8  # more items than this: a search box above the list
@@ -36,7 +40,13 @@ class AdminPage(BasePage):
             st.toast(flash, icon=":material/check_circle:")
         access = AccessManager()
         users, groups = access.list_users(), access.list_groups()
-        rights_tab, users_tab, groups_tab = st.tabs(["🔐 Quyền theo ứng dụng", "👤 Tài khoản", "👥 Nhóm"])
+        rights_tab, users_tab, groups_tab, mail_tab, jobs_tab = st.tabs(
+            ["🔐 Quyền theo ứng dụng", "👤 Tài khoản", "👥 Nhóm", "✉️ Email ứng dụng", "⏰ Tác vụ tự động"]
+        )
+        with mail_tab:
+            render_app_mail_tab(self)
+        with jobs_tab:
+            render_jobs_tab(self)
         with rights_tab:
             self._rights_tab(access, users, groups)
         with users_tab:

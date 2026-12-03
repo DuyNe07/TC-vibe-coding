@@ -9,6 +9,7 @@ Permission keys (stored on users and groups):
 ``None`` (no user set) means system code: tests, scripts. The UI never runs a page without a logged-in user.
 """
 
+from collections.abc import Callable
 from contextvars import ContextVar
 from dataclasses import dataclass, field
 
@@ -40,6 +41,7 @@ class CurrentUser:
     permissions: frozenset[str] = field(default_factory=frozenset)  # personal + every group (union)
     is_master: bool = False
     admin_scoped: bool = False
+    origin: str = ""  # where this user opens the app ("http://host:port", set by the UI): links in mails point there
 
     @property
     def all_apps(self) -> bool:
@@ -68,10 +70,22 @@ class CurrentUser:
 
 
 _current: ContextVar[CurrentUser | None] = ContextVar("tc_current_user", default=None)
+_session_source: Callable[[], CurrentUser | None] | None = None
+
+
+def set_session_user_source(source: Callable[[], CurrentUser | None] | None) -> None:
+    """Registered once by the UI (``frontend/core/auth.py``): returns the user of the running browser session.
+    A dialog or fragment reruns alone, on a new thread where ``set_current_user`` was never called; without this
+    its backend calls would run as nobody (system code)."""
+    global _session_source  # one process-wide hook, set when the UI is imported
+    _session_source = source
 
 
 def get_current_user() -> CurrentUser | None:
-    return _current.get()
+    user = _current.get()
+    if user is None and _session_source is not None:
+        return _session_source()
+    return user
 
 
 def set_current_user(user: CurrentUser | None) -> None:

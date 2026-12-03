@@ -15,4 +15,4 @@ USER app
 EXPOSE 8501
 # MIGRATE=1: migrations first (scripts/migrate.py); deploy.sh migrates once and starts the replicas with MIGRATE=0.
 # exec keeps Streamlit as PID 1 for docker stop.
-CMD ["sh", "-c", "[ \"$MIGRATE\" = 0 ] || python scripts/migrate.py || exit 1; exec python -m streamlit run frontend/app.py --server.address=0.0.0.0 --server.port=8501 --server.headless=true --server.runOnSave=false --server.fileWatcherType=none"]
+CMD ["sh", "-c", "[ \"$MIGRATE\" = 0 ] || python scripts/migrate.py || exit 1; exec python -m streamlit run frontend/app.py --server.address=0.0.0.0 --server.port=8501 --server.headless=true --server.runOnSave=false --server.fileWatcherType=none --server.scriptHealthCheckEnabled=true"]

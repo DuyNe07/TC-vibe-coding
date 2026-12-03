@@ -76,7 +76,9 @@ Rules of the gate:
 - Work from `docs/business/<feature_key>.md`. Never invent business rules.
 - Never promise a capability that [docs/capabilities.md](docs/capabilities.md) does not list (Excel/Word/PDF, stored
   data in the app database, login + permissions per feature/screen, Excel-like tables, Python calculations, fetching
-  public web pages; NO e-mail, scheduled jobs, ERP/external SQL connection, Google search).
+  public web pages, sending e-mail through the company mailbox, daily / weekly / monthly scheduled jobs for apps on
+  the server; NO schedules on a local app or more than once a day, reading mailboxes, ERP/external SQL connection,
+  Google search).
 - Create features ONLY with `python scripts/new_feature.py <feature_key> --title "..." --developer <github-username>
   [--prefix <short name>]` (phase 2 only). The shared database prefixes every table of a feature with its `DEVELOPER`.
 - Every app MUST be registered in `backend/app_registry.py` (one line `("<prefix>", "<key>")`, added by the scaffold):
