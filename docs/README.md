@@ -78,6 +78,7 @@ rule A.0 of [rules/00-golden-rules.md](rules/00-golden-rules.md).
 | Read/write Excel, Word, PDF | `backend/shared/file_io` (ExcelReader/ExcelWriter, WordReader/WordWriter/WordTemplateRenderer, PdfTextReader) |
 | Take data from a public web page | `backend/shared/web` (`fetch_page(url).tables()`, `fetch_file(url)`) - from builders/services only |
 | Send an e-mail (report, notice) | `self.mailer.send(MailMessage(to=[...], subject=..., content=MailContent()...))` in a service - rules 02 "Mail" |
+| Run something by itself every day / week / month (server apps) | `@scheduled(at="17:30", ...)` on the controller method - rules 02 "Scheduled jobs" |
 | Build the UI | `frontend/core/components` (panel, stat_row, data_table, file_upload, download_button, ...) |
 | Restrict who sees a feature / page | Nothing to code: the admin grants it on `/admin` (rules 02 "Users and permissions") |
 | Group pages in the app's menu | `menu_group = "..."` on the page class (rules 04 #9) |

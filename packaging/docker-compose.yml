@@ -8,13 +8,16 @@ x-app: &app
     environment:
         MIGRATE: "0" # deploy.sh migrates once (service "migrate") before the replicas start
     restart: unless-stopped
+    # script-health-check RUNS frontend/app.py without a browser: a replica nobody opened yet still starts the clock
+    # of the scheduled jobs (backend/core/jobs, only with APP_JOBS_ENABLED=true in ../.env of THIS server), and a
+    # replica whose app or database is broken is reported unhealthy.
     healthcheck:
         test:
             [
                 "CMD",
                 "python",
                 "-c",
-                "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8501/_stcore/health', timeout=2)",
+                "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8501/_stcore/script-health-check', timeout=4)",
             ]
         interval: 10s
         timeout: 5s

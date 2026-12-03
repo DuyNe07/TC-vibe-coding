@@ -1,5 +1,5 @@
 """What a mail contains: ``MailMessage`` (recipients, subject, content, attachments) and ``MailContent`` (a body
-built from parts - headings, paragraphs, tables of data, links - rendered as plain text AND as HTML for Outlook).
+built from parts - headings, paragraphs, tables of data, charts, links - rendered as plain text AND as HTML for Outlook).
 
     content = MailContent().add_heading("Báo cáo sản xuất 03/12").add_paragraph("Kính gửi...").add_table(rows)
     message = MailMessage(to=["an@congty.vn"], subject="Báo cáo ngày", content=content, attachments=[excel_file])
@@ -43,6 +43,24 @@ class MailContent:
         self.blocks.append(("link", (label, url)))
         return self
 
+    def add_image(self, png: bytes, alt: str = "") -> "MailContent":
+        """A PNG picture shown inside the mail (not as an attachment), e.g. a chart drawn by the app."""
+        self.blocks.append(("image", (f"img{len(self.images) + 1}", png, alt)))
+        return self
+
+    def add_chart(
+        self, rows: Sequence[Mapping[str, Any]], *, x: str, y: str | Sequence[str], kind: str = "bar", title: str = ""
+    ) -> "MailContent":
+        """A bar / line chart of ``rows`` drawn into the mail (``y``: one column or several series)."""
+        from backend.core.mail.chart import chart_png  # matplotlib is loaded only by apps that mail a chart
+
+        return self.add_image(chart_png(rows, x=x, y=y, kind=kind, title=title), alt=title or "Biểu đồ")
+
+    @property
+    def images(self) -> list[tuple[str, bytes]]:
+        """``(content id, png)`` of every picture, in order."""
+        return [(value[0], value[1]) for kind, value in self.blocks if kind == "image"]
+
     def add_table(self, rows: Sequence[Mapping[str, Any]], max_rows: int = MAIL_TABLE_MAX_ROWS) -> "MailContent":
         """A table from rows (list of dicts, columns = keys of the first row). At most ``MAIL_TABLE_MAX_ROWS`` rows
         are written, followed by how many were left out: attach the full data as an Excel file instead."""
@@ -61,6 +79,8 @@ class MailContent:
                 parts.append(str(value))
             elif kind == "link":
                 parts.append(f"{value[0]}: {value[1]}")
+            elif kind == "image":
+                parts.append(f"[Hình: {value[2] or 'biểu đồ'} - xem trong bản HTML của email]")
             else:
                 headers, cells, hidden = value
                 lines = [" | ".join(line) for line in ([headers, *cells] if headers else [])]
@@ -76,6 +96,9 @@ class MailContent:
                 parts.append(f"<p>{escape(str(value)).replace(chr(10), '<br>')}</p>")
             elif kind == "link":
                 parts.append(f'<p><a href="{escape(value[1], quote=True)}">{escape(value[0])}</a></p>')
+            elif kind == "image":
+                alt = escape(value[2], quote=True)
+                parts.append(f'<p><img src="cid:{value[0]}" alt="{alt}" style="max-width:100%"></p>')
             else:
                 headers, cells, hidden = value
                 head = "".join(f'<th style="{_HEAD_STYLE}">{escape(h)}</th>' for h in headers)

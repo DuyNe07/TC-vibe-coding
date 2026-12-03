@@ -54,6 +54,13 @@ class Settings(BaseSettings):
     # Empty: the address in the browser of the user who triggers the mail.
     public_url: str = ""
 
+    # Scheduled jobs (backend/core/jobs): use cases marked @scheduled run by themselves ONLY where this is true.
+    # Set it in the .env of the production server alone: every checkout shares the database, and a laptop or a
+    # test server with this on would take the runs (and send the mails) of the real one.
+    jobs_enabled: bool = False
+    jobs_utc_offset_hours: float = 7  # the clock schedules are written in (7 = Việt Nam, no summer time)
+    jobs_poll_seconds: int = 30  # how often the clock looks for a job that is due
+
     # Database (backend/core/db.py). APP_DATABASE_URL wins; else PostgreSQL from POSTGRES_*; else data/app.db (SQLite)
     database_url: str = ""
     postgres_ip: str = Field("", validation_alias="POSTGRES_IP")

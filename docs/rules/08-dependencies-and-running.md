@@ -44,7 +44,8 @@ Everything lives in `packaging/`. `./packaging/build.sh -v <version>` builds ima
 `packaging/Dockerfile` (Python 3.13, `requirements.txt`; build context = repository root). `./packaging/deploy.sh -v
 <version>` runs `packaging/docker-compose.yml`: migrates the database once (service `migrate`), recreates the 3 app
 replicas `tc-vibe-coding-1..3` (`.env`, shared `data/` volume, one `logs/` volume each, no published port), waits until
-each answers `/_stcore/health`, then recreates nginx (`packaging/nginx.conf`: sticky `ip_hash`, WebSocket) - the ONLY
+each answers `/_stcore/script-health-check` (it runs `frontend/app.py` without a browser, so a replica nobody opened
+yet starts the clock of the scheduled jobs, and a replica whose app or database is broken is unhealthy), then recreates nginx (`packaging/nginx.conf`: sticky `ip_hash`, WebSocket) - the ONLY
 published port (80, `PORT=` to change). `build.sh ... --deploy` runs `deploy.sh` right after the build. `build.sh`
 writes `packaging/RELEASE` (version, branch, commit, built_at; git-ignored), `deploy.sh` adds `deployed_version` /
 `deployed_at` once the replicas are healthy.
@@ -65,6 +66,10 @@ writes `packaging/RELEASE` (version, branch, commit, built_at; git-ignored), `de
   empty = key file `data/mail.key`, never committed, never deleted), `APP_PUBLIC_URL` (address in the link at the end
   of every mail; empty = the address in the sender's browser). Mailbox passwords are never in `.env`: users and
   administrators enter them in the app.
+- Scheduled jobs (`backend/core/jobs`, rules 02 "Scheduled jobs"): `APP_JOBS_ENABLED` (default false; true ONLY in
+  the `.env` of the production server - never in a `.env` given to builders, never on a test server that shares or
+  copies the production database), `APP_JOBS_UTC_OFFSET_HOURS` (7), `APP_JOBS_POLL_SECONDS` (30). With jobs on,
+  `APP_PUBLIC_URL` is required for scheduled mails.
 - Read settings with `get_settings()` (`backend/core/config.py`). New settings go there with a default.
 - Streamlit options: `.streamlit/config.toml`.
 

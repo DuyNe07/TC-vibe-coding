@@ -18,6 +18,7 @@ def pytest_configure(config: pytest.Config) -> None:
 def _isolated_data_dir(tmp_path, monkeypatch):
     monkeypatch.setattr(get_settings(), "data_dir", tmp_path / "data")
     monkeypatch.setattr(get_settings(), "master_password", "")  # the developer's .env never shapes a test
+    monkeypatch.setattr(get_settings(), "jobs_enabled", False)  # no test ever starts the scheduler thread
     # one throw-away SQLite database per test (SqlRepository), never the shared PostgreSQL
     monkeypatch.setattr(get_settings(), "database_url", f"sqlite+aiosqlite:///{(tmp_path / 'test.db').as_posix()}")
     yield

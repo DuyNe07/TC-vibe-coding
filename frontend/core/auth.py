@@ -13,6 +13,7 @@ from streamlit.runtime.scriptrunner import get_script_run_ctx
 from backend.core.access import AccessManager
 from backend.core.config import get_settings
 from backend.core.current_user import CurrentUser, set_current_user, set_session_user_source
+from backend.core.jobs import start_scheduler
 from frontend.core.warm_up import start_warm_up
 
 COOKIE_NAME = "tc_session"
@@ -25,6 +26,7 @@ _COOKIE_JS_KEY = "_tc_cookie_js"  # cookie change to send to the browser on the 
 def require_login() -> CurrentUser:
     """Return the logged-in user (rights refreshed on every run); otherwise draw the login form and stop."""
     start_warm_up()  # fresh server: load the apps and their tables in the background (while the user types)
+    start_scheduler()  # where APP_JOBS_ENABLED: the clock of the @scheduled use cases (once per process)
     access = AccessManager()
     username = st.session_state.get(_USER_KEY)
     user = access.refresh(username) if username else None

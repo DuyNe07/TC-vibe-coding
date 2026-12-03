@@ -119,6 +119,9 @@ class SmtpMailSender:
         mail.set_content(text_with_footer(message.content, app_url))
         if isinstance(message.content, MailContent):
             mail.add_alternative(html_with_footer(message.content, app_url), subtype="html")
+            html = mail.get_body(("html",))
+            for cid, png in message.content.images:  # shown inside the mail: related to its HTML part
+                html.add_related(png, maintype="image", subtype="png", cid=f"<{cid}>")  # type: ignore[union-attr]
         for file in message.attachments:
             maintype, _, subtype = str(file.mime_type).partition("/")
             mail.add_attachment(

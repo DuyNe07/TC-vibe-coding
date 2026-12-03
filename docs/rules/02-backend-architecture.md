@@ -80,14 +80,17 @@ self.mailer.send(MailMessage(to=addresses, subject="Báo cáo sản xuất 03/12
   -> `MailError` telling the user where to enter it: let it reach the page (or catch it for the feature's own wording).
 - **Content:** `content` is a `str` (plain text) or a `MailContent` built from parts taken from the data:
   `add_heading`, `add_paragraph`, `add_table(rows)` (list of dicts; at most `MAIL_TABLE_MAX_ROWS` = 200 rows are
-  written and the mail says how many were left out - attach the full data as Excel), `add_link(label, url)`. Values
+  written and the mail says how many were left out - attach the full data as Excel), `add_chart(rows, x=, y=,
+  kind="bar" | "line", title=)` (a picture drawn on the server and shown inside the mail; `y` = one column or up to 6
+  series; trimmed like the charts on screen), `add_image(png)`, `add_link(label, url)`. Never import matplotlib in a
+  feature and never use the frontend chart components for a mail. Values
   are escaped; never write HTML by hand. Attachments are `FileDownloadDTO`s (the same objects a download button gets).
   The builder layer prepares `rows` / the content; the service sends.
 - **Recipients** come from the feature: typed on the screen or kept in the feature's own table (a "Người nhận" screen).
   Limits: `APP_MAIL_MAX_RECIPIENTS` (100) per mail, `APP_MAIL_MAX_ATTACHMENT_MB` (20), optional
   `APP_MAIL_ALLOWED_DOMAINS` (only these recipient domains).
-- **When:** a mail is sent inside a use case a user triggers (a button), never on page render and never by a timer
-  (there is no scheduler). A use case that sends is not `@cached_query`. Log who it was sent to (count), not the body.
+- **When:** a mail is sent inside a use case: one a user triggers (a button) or a `@scheduled` one (next section),
+  never on page render. A use case that sends is not `@cached_query`. Log who it was sent to (count), not the body.
 - **Tests** of a feature inject a fake: `AppMailer(key, sender=SmtpMailSender(fake_server))` is how `tests/core/
   test_mail.py` does it; a service takes `mailer: AppMailer | None = None` and uses `mailer or self.mailer`.
 - Stored mailboxes (`core__mail_account`): passwords encrypted with the key of the installation
@@ -95,6 +98,46 @@ self.mailer.send(MailMessage(to=addresses, subject="Báo cáo sản xuất 03/12
   it, so a mailbox entered on a laptop is entered again on the server. The table has its own migration chain
   `core_mail`: a later framework module never adds a revision to the `core` chain (it would stop every older checkout
   sharing the database).
+
+## Scheduled jobs (`backend/core/jobs/`) - server apps only
+```python
+from backend.core.base import EmptyRequest
+from backend.core.jobs import scheduled
+
+
+class DailyReportController(BaseController):
+    @scheduled(at="17:30")                                   # every day; weekday="mon" / ("mon", "thu") = every week;
+    def send_daily_report(self, request: EmptyRequest) -> SendReportResponse:   # day=1 = every month (31 = last day)
+        """UC-07 Gửi báo cáo cuối ngày."""
+        return SendDailyReportService().handle(request)
+```
+- A scheduled use case is an ordinary one (one controller method, one service, `EmptyRequest`, never
+  `@cached_query`); a page may also call it from a button. Times are Việt Nam wall-clock times
+  (`APP_JOBS_UTC_OFFSET_HOURS`, default 7). At most once a day: no hourly / every-N-minutes schedules. A wrong
+  declaration fails when the app loads (`ConfigurationError`).
+- **Only where `APP_JOBS_ENABLED=true`** (the `.env` of the production server): one clock thread per server process;
+  every checkout shares the database, so a run is taken with an INSERT on the primary key of `core__job_run`
+  (`JobStore.claim`) and happens exactly once per job, runner and day. Laptops never run jobs: an app with `Run mode`
+  `Local` has no schedule - give it a button.
+- **A job is OFF until someone switches it on** (and a job switched on after today's time starts the next time):
+  - app job (default): ONE run per slot with NO logged-in user (`self.current_user` is `None`). An administrator of the
+    app switches it on at `/admin`, tab "Tác vụ tự động". Mail goes from the app's mailbox (`SendAs.AUTO`); recipients
+    and what to check come from the feature's own tables.
+  - `per_user=True`: one run per user who switched it on for THEMSELVES in "Lịch tự động của tôi" (sidebar), acting as
+    that user: `self.current_user` is them and the gateway checks their rights. Its mail must leave under that
+    person's name: pass `send_as=SendAs.USER` (their own mailbox) - the default `AUTO` would pick the app's mailbox
+    as soon as an administrator saved one.
+    `role="CODE"` (a role of the manifest) limits who may switch it on - e.g. the one person in charge of the app, whose
+    weekly report then leaves under their own name. Nobody switches a job on for somebody else; a feature never runs
+    code "as" a user it picked itself.
+- **Failures:** a run that raises is recorded as failed (screens + `logs/app.log`) and NOT repeated - a second try
+  could send the same mail twice; "Chạy ngay" runs it again by hand. A server that was down at the time runs the job
+  later the same day; a missed day is not caught up. So a scheduled service must be safe to run late and should send
+  its mail as its LAST step.
+- A scheduled mail has no browser to take the app's address from: `APP_PUBLIC_URL` must be set on the server.
+- Tests: `Scheduler(jobs_of(XxxController)).tick(now)` with a chosen `now` (no sleeping, no thread) - see
+  `tests/core/test_jobs.py`; a service is tested as any other.
+- Tables `core__job_switch` / `core__job_run` have their own migration chain `core_jobs`.
 
 ## Allowed imports inside a feature (enforced by `tests/architecture/test_imports.py`)
 `backend.core.*` and `backend.shared.*` are always allowed.

@@ -9,7 +9,8 @@ Which mailbox (``send_as``):
                     name), otherwise the mailbox of the logged-in user (local app: the report goes out under their name)
     USER / APP      force one of the two
 
-Sending happens when a user triggers the use case (a button): the framework has no scheduler.
+A mail is sent inside a use case: one a user triggers (a button) or a ``@scheduled`` one (backend.core.jobs),
+which runs with no logged-in user (app mailbox) or as the user who switched it on (their own mailbox).
 """
 
 from enum import StrEnum
@@ -36,8 +37,11 @@ class SendAs(StrEnum):
 def base_url() -> str:
     """Where people open the app: ``APP_PUBLIC_URL``, else the address in the browser of the user who triggers the
     mail (``CurrentUser.origin``, set by the UI), else localhost."""
-    user = get_current_user()
-    return (get_settings().public_url or (user.origin if user else "") or LOCAL_URL).rstrip("/")
+    user, settings = get_current_user(), get_settings()
+    url = settings.public_url or (user.origin if user else "")
+    if not url and settings.jobs_enabled:  # a scheduled run has no browser: a localhost link would reach nobody
+        raise MailError("APP_PUBLIC_URL is not set: a scheduled mail needs the address people open the app with.")
+    return (url or LOCAL_URL).rstrip("/")
 
 
 def app_link(feature_key: str) -> str:
@@ -81,6 +85,11 @@ class AppMailer:
                     'tab "Email ứng dụng".'
                 )
         account = self.accounts.own()
+        if account is None and get_current_user() is None:  # a scheduled app job: nobody is logged in
+            raise MailError(
+                f"App '{self.feature_key}' has no mailbox to send from by itself: an administrator enters it on "
+                '/admin, tab "Email ứng dụng".'
+            )
         if account is None:
             raise MailError(
                 'No mailbox to send from: open "Email của tôi" (left menu, under your name) and enter your company '

@@ -42,6 +42,7 @@ def chains() -> list[Chain]:
         # A framework module added later gets ITS OWN chain: a new revision in the "core" chain would stop every
         # older checkout sharing the database ("Can't locate revision"), an unknown version table stops nobody.
         Chain("core_mail", _ENV_DIR.parent / "mail" / "migrations", "core__mail_alembic_version"),
+        Chain("core_jobs", _ENV_DIR.parent / "jobs" / "migrations", "core__jobs_alembic_version"),
     ]
     for folder in sorted(_FEATURES.glob("*/migrations")):
         if any(p.name != "__init__.py" for p in folder.glob("*.py")):
