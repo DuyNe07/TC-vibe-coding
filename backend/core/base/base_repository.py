@@ -238,6 +238,10 @@ class JsonFileRepository(BaseRepository[TEntity]):
 
 MAX_TABLE_NAME = 63  # PostgreSQL identifier limit
 _CHUNK = 500  # ids per IN (...) clause, below every driver's parameter limit
+# Rows per INSERT round trip. Without RETURNING, SQLAlchemy hands ALL rows to ONE asyncpg executemany: a ~70k-row
+# burst stalled for ever on the Docker host route (2026-12). Chunked, 200k rows write in ~3 s.
+# ponytail: counted in rows, tested up to 10 KB/row (~10 MB a burst); chunk by bytes if rows ever get much bigger
+_WRITE_ROWS = 1000
 
 
 def _chunks(values: list[str]) -> list[list[str]]:
@@ -320,8 +324,8 @@ class SqlRepository(BaseRepository[TEntity]):
                 for chunk in _chunks(replace_ids):
                     statement = delete(self.table).where(self.table.c.id.in_(chunk))
                     replaced += (await connection.execute(statement)).rowcount
-                if entities:
-                    rows = [{"id": e.id, "data": e.to_document()} for e in entities]
+                for start in range(0, len(entities), _WRITE_ROWS):  # one transaction: all rows or none
+                    rows = [{"id": e.id, "data": e.to_document()} for e in entities[start : start + _WRITE_ROWS]]
                     await connection.execute(insert(self.table), rows)
         finally:
             db.table_changed(self.table.name)
