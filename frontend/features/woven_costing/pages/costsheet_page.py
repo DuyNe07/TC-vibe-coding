@@ -51,6 +51,7 @@ from frontend.features.woven_costing.components.flash import show_flash
 from frontend.features.woven_costing.components.labels import pct_text, status_badge, text
 from frontend.features.woven_costing.components.marks import guide, tab_label
 from frontend.features.woven_costing.components.process_reference import FORCE_CALC, ProcessRefView, process_ref_view
+from frontend.features.woven_costing.components.quote_picker import QuoteContext
 from frontend.features.woven_costing.components.working import (
     OPEN_ID,
     REV,
@@ -85,6 +86,10 @@ class CostsheetPage(BasePage):
 
     def render(self) -> None:
         show_flash(self.state)
+        linked = st.query_params.get("costsheet")  # 2026-12-03 BR-151: the link of an e-mail
+        if linked:
+            open_id(self.state, linked)
+            del st.query_params["costsheet"]
         feature = gateway.open(WovenCostingController)
         options = feature.get_costsheet_options(EmptyRequest())
         working = self._working(feature)
@@ -308,8 +313,14 @@ class CostsheetPage(BasePage):
         if with_dyeing:
             with tabs[DYEING]:
                 show_warnings(own[DYEING])
+                quotes = QuoteContext(  # 2026-12-03 phase 2: prices from the TCDN plant quotes
+                    feature=gateway.open(WovenCostingController), doc_type=ReviewDocType.COSTSHEET, doc_id=w.id,
+                    line_no=None, tcfno=str(order.get("tcfno") or w.input.tcfno or ""),
+                    customer=str(order.get("customer_name") or ""), quantity=order.get("order_meters"),
+                    sfx=self.key(f"quote.{sfx}"),
+                )  # fmt: skip
                 values["hcm_dyeing"], values["tcdn_dyeing"] = dyeing_tab(
-                    self, w, options, sfx, order.get("dye_plant"), processes, reference
+                    self, w, options, sfx, order.get("dye_plant"), processes, reference, quotes
                 )
         if with_weaving:
             with tabs[WEAVING]:

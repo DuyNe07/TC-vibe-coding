@@ -45,7 +45,7 @@ from frontend.core.components import (
 from frontend.core.formatting import format_number
 from frontend.features.woven_costing.components.dialogs import confirm_dialog
 from frontend.features.woven_costing.components.errors import attempt
-from frontend.features.woven_costing.components.flash import set_flash, show_flash
+from frontend.features.woven_costing.components.flash import set_flash, show_flash, with_mail
 from frontend.features.woven_costing.components.navigation import open_costsheet, open_job
 
 DEPARTMENT = "dept.department"
@@ -256,7 +256,7 @@ class DepartmentReviewPage(BasePage):
         for failed in result.failed:
             st.error(failed, icon="⛔")
         if result.created:
-            set_flash(self.state, result.message)
+            set_flash(self.state, *with_mail(result))
             st.rerun()
 
     # ---- UC-56 / UC-57 / UC-58 ----------------------------------------------------------------------------------------
@@ -325,8 +325,8 @@ class DepartmentReviewPage(BasePage):
                     question += f"\n\n{returned} phiếu đang chờ duyệt bị từ chối sẽ được trả lại cho Sales."
                 confirm_dialog(
                     self.state, self.key(f"dialog.{name}"), "Lưu kết quả kiểm", question, "Lưu",
-                    lambda _: (feature.bulk_review_items(BulkReviewItemsRequest(
-                        department=department, approve=approve, reject=reject, source=source)).message, ()),
+                    lambda _: with_mail(feature.bulk_review_items(BulkReviewItemsRequest(
+                        department=department, approve=approve, reject=reject, source=source))),
                 )  # fmt: skip
         if ask and one is not None:
             self._send(feature, department, [CreateRequestItemDTO(kind=RequestKind.ENTER_OC, doc_id=one.doc_id,
@@ -420,8 +420,8 @@ class DepartmentReviewPage(BasePage):
             confirm_dialog(
                 self.state, self.key("bulk_dialog"), "Duyệt hàng loạt",
                 f"Từ chối {len(rejected)} phiếu, duyệt {approve_count} phiếu còn lại?", "Đồng ý",
-                lambda _: (feature.bulk_review_oc_file(BulkReviewRequest(
-                    department=department, upload_id=shown.upload_id, rejected=rejected)).message, ()),
+                lambda _: with_mail(feature.bulk_review_oc_file(BulkReviewRequest(
+                    department=department, upload_id=shown.upload_id, rejected=rejected))),
             )  # fmt: skip
 
     def _unmatched(self, feature: WovenCostingController, department: Department, shown: OcFileResponse) -> None:

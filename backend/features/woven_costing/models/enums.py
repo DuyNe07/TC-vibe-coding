@@ -14,6 +14,10 @@ class RoleCode(StrEnum):
     NGANH_NHUOM_HCM = "NGANH_NHUOM_HCM"  # 2026-12-02 department review (BR-110)
     NGANH_NHUOM_TCDN = "NGANH_NHUOM_TCDN"
     NGANH_DET_HCM = "NGANH_DET_HCM"  # 2026-12-02 revenue report of the HCM weaving department (BR-119)
+    # 2026-12-03 phase 2 - quotes of the TCDN dyeing plant (BR-145)
+    TCDN_BAO_GIA_HC = "TCDN_BAO_GIA_HC"
+    TCDN_BAO_GIA_QT = "TCDN_BAO_GIA_QT"
+    TRUONG_NGANH_TCDN = "TRUONG_NGANH_TCDN"
 
 
 class Team(StrEnum):
@@ -279,3 +283,55 @@ class ReportDepartment(StrEnum):
 class ReportStatus(StrEnum):
     DRAFT = "Nháp"
     LOCKED = "Đã chốt"
+
+
+# ---- 2026-12-03 phase 2: quotes of the TCDN dyeing plant (4.32..4.35, BR-132..BR-147) ------------------------------
+class QuoteKind(StrEnum):
+    COATING = "Coating"
+    SANTA = "Santa"
+    BONDING = "Bonding"
+    FEATURE = "Tính năng đặc biệt"
+    DYE = "Thuốc nhuộm đặc biệt"  # BR-147 (sheet Cation&AK)
+
+
+QUOTE_PREFIXES = {
+    QuoteKind.COATING: "CT", QuoteKind.SANTA: "SA", QuoteKind.BONDING: "BD", QuoteKind.FEATURE: "DB", QuoteKind.DYE: "TN",
+}  # fmt: skip
+
+
+class QuoteStatus(StrEnum):
+    DRAFT = "Nháp"
+    WAITING = "Chờ duyệt"
+    APPROVED = "Đã duyệt"
+    RETURNED = "Trả lại"
+    STOPPED = "Ngưng dùng"
+
+
+class QuoteSource(StrEnum):
+    FILE = "File ban đầu"
+    APP = "Lập trên app"
+    REQUEST = "Yêu cầu báo giá"
+
+
+class QuoteRequestKind(StrEnum):
+    CHEMICAL = "Hóa chất"
+    PROCESS = "Quy trình"
+
+
+class QuoteRequestStatus(StrEnum):
+    NEW = "Mới"
+    WORKING = "Đang báo giá"
+    WAITING = "Chờ duyệt"
+    DONE = "Đã có giá"
+    REJECTED = "Từ chối"
+    CANCELLED = "Hủy"
+
+
+OPEN_REQUEST_STATUSES = (QuoteRequestStatus.NEW, QuoteRequestStatus.WORKING, QuoteRequestStatus.WAITING)
+
+
+class DyeBath(StrEnum):
+    """BR-147 dyeing machine of a special-dye recipe line."""
+
+    HIGH_PRESSURE = "Nhuộm Cao áp"
+    KUSTER = "Nhuộm Kuster"

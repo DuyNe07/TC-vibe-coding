@@ -5,7 +5,7 @@ from datetime import date
 from backend.core.base import BaseService
 from backend.features.woven_costing.builders.dto_builders import MasterRowsBuilder, NormTablesDtoBuilder
 from backend.features.woven_costing.builders.norm_file_builders import NormSheetsBuilder
-from backend.features.woven_costing.constants import NORM_OPTIONAL_SHEETS
+from backend.features.woven_costing.constants import NORM_OPTIONAL_SHEETS, TCDN_MINUTE_SHEET
 from backend.features.woven_costing.dto.master_dto import NormSetDetailDTO, NormSetResponse, ViewNormSetRequest
 from backend.features.woven_costing.repositories.norm_repository import NormSetRepository
 
@@ -27,7 +27,8 @@ class ViewNormSetService(BaseService[ViewNormSetRequest, NormSetResponse]):
             detail = NormSetDetailDTO(
                 norm_set_code=selected.norm_set_code,
                 tables=[t for t in tables if t.sheet not in NORM_OPTIONAL_SHEETS],
-                optional_tables=[t for t in tables if t.sheet in NORM_OPTIONAL_SHEETS],
+                optional_tables=[t for t in tables if t.sheet in NORM_OPTIONAL_SHEETS and t.sheet != TCDN_MINUTE_SHEET],
+                quote_tables=[t for t in tables if t.sheet == TCDN_MINUTE_SHEET],  # 4.5.14 (2026-12-03)
             )
         self.logger.info("UC-08 %s norm sets, showing %s", len(sets), wanted)
         return NormSetResponse(sets=MasterRowsBuilder().norm_sets(sets, current_code), selected=detail)

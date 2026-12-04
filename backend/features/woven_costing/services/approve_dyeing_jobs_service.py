@@ -1,18 +1,24 @@
 """UC-48 Duyệt nhiều phiếu gia công nhuộm một lần (2026-11-27, BR-102)."""
 
+from typing import Any
+
 from backend.core.base import BaseService
 from backend.core.exceptions import AppError
 from backend.features.woven_costing.business.access_business import AccessBusiness
 from backend.features.woven_costing.business.approval_business import ApprovalBusiness, failed_text
+from backend.features.woven_costing.business.email_business import EmailBusiness
 from backend.features.woven_costing.business.workflow_business import WorkflowBusiness
 from backend.features.woven_costing.dto.list_dto import BulkApproveRequest, BulkApproveResponse
+from backend.features.woven_costing.models.email import EmailOutcome
 from backend.features.woven_costing.models.enums import CostsheetStatus
 from backend.features.woven_costing.repositories.dyeing_job_repository import DyeingJobRepository
+from backend.features.woven_costing.repositories.email_data import notify, outcome_texts
 
 
 class ApproveDyeingJobsService(BaseService[BulkApproveRequest, BulkApproveResponse]):
-    def __init__(self, repository: DyeingJobRepository | None = None) -> None:
+    def __init__(self, repository: DyeingJobRepository | None = None, mailer: Any = None) -> None:
         self.repository = repository or DyeingJobRepository()
+        self._mailer = mailer
 
     def execute(self, request: BulkApproveRequest) -> BulkApproveResponse:
         access, workflow, approval = AccessBusiness(), WorkflowBusiness(), ApprovalBusiness()
@@ -21,6 +27,7 @@ class ApproveDyeingJobsService(BaseService[BulkApproveRequest, BulkApproveRespon
         who, name = access.username(user), access.display_name(user)
         approved: list[str] = []
         failed: list[str] = []
+        outcomes: list[EmailOutcome] = []
         for job_id in dict.fromkeys(request.ids):
             job = self.repository.get(job_id)
             if job is None:
@@ -33,9 +40,14 @@ class ApproveDyeingJobsService(BaseService[BulkApproveRequest, BulkApproveRespon
             except AppError as exc:
                 failed.append(failed_text(job.job_no, exc.message))
                 continue
-            self.repository.update(approval.approved_job(job, who, name))
+            done = self.repository.update(approval.approved_job(job, who, name))
             approved.append(job.job_no)
+            emails = EmailBusiness()  # BR-148 E-04, one e-mail per order
+            outcomes.append(notify(self._mailer or self.mailer, emails.resolve, emails.job_decided(done, True, name),
+                                   [done.sales_username], who, name))  # fmt: skip
         self.logger.info("UC-48 %s approved %d dyeing jobs, %d refused", who, len(approved), len(failed))
+        note, warning = outcome_texts(outcomes)
         return BulkApproveResponse(
-            approved=approved, failed=failed, message=approval.summary(len(approved), len(failed), "phiếu gia công")
-        )
+            approved=approved, failed=failed, message=approval.summary(len(approved), len(failed), "phiếu gia công"),
+            email_note=note, email_warning=warning,
+        )  # fmt: skip

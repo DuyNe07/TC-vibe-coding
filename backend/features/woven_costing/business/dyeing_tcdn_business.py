@@ -6,6 +6,7 @@ from backend.core.base import BaseBusiness
 from backend.features.woven_costing.business.discount_business import DiscountBusiness
 from backend.features.woven_costing.business.norm_lookup_business import NormLookupBusiness
 from backend.features.woven_costing.business.numbers import ONE, ZERO, div, num, same_text
+from backend.features.woven_costing.business.quote_pick_business import QuotePickBusiness
 from backend.features.woven_costing.constants import (
     BLENDED,
     CHEMICAL_BASE_WEIGHT,
@@ -225,6 +226,8 @@ class DyeingTcdnBusiness(BaseBusiness[CostingContext]):
                 add(EXTRA, extra.name or EXTRA, extra.items, num(self.input.extra_cost_loss_rate))
         for line in [o for o in self.input.outsourcing_lines if o.name or o.amount]:
             add(OUTSOURCE, line.name, CostItems(material=num(line.amount)), num(line.loss_rate))
+        # 2026-12-03 phase 2 (BR-142): the approver sees every quote price Sales changed, with the reason
+        warnings += [CostWarning(code="BR-142", message=text) for text in QuotePickBusiness().edits(self.input)]
         per_m = sum((line.per_m for line in lines), ZERO)
         items = CostItems()
         for line in lines:

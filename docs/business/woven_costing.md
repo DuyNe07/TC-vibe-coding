@@ -7,11 +7,16 @@
 | Owner (Người phụ trách) | Phòng SO (sửa 2026-11-25: trước đây ghi Sales Woven (team FS)) |
 | Status (Trạng thái) | Implemented |
 | Run mode (Chạy ở đâu) | Server |
-| Last updated | 2026-11-30 |
+| Last updated | 2026-12-04 |
 
 > Phạm vi tài liệu này: **đợt 1** của ứng dụng "Tính giá vải dệt" (dữ liệu gốc + costsheet sales HCM / TCDN + duyệt +
 > danh sách tổng hợp + in nhãn). Đợt 2 (báo giá ngành Nhuộm TCDN), đợt 3 (NGC), đợt 4 (ngành xác nhận chi phí theo OC)
 > sẽ được thêm vào chính chức năng này bằng Prompt 05. Nguồn: `docs/business/_sources/woven-costing-discovery.md`.
+> (sửa 2026-12-03: đợt 3, đợt 4 đã thêm; **đợt 2 – báo giá ngành Nhuộm TCDN** thêm ngày 2026-12-03: bảng đơn giá hóa chất,
+> báo giá hóa chất Coating / Santa / Bonding / Tính năng đặc biệt, báo giá từng mặt hàng, yêu cầu báo giá, nối giá vào
+> costsheet và phiếu gia công nhuộm – mục 4.32..4.35, F-16..F-19, UC-72..UC-89, BR-132..BR-146, Màn hình 12..15.)
+> (thêm 2026-12-03, **email**: app gửi email khi có việc, email "Việc chờ tôi" buổi sáng, email báo cáo doanh thu ngành
+> khi lưu báo cáo, nút "Gửi email" bằng tay – mục 4.36..4.38, UC-90..UC-96, BR-148..BR-158, Màn hình 16, 17.)
 >
 > File Excel gốc dùng để đối chiếu công thức (máy người dùng):
 > - `D:\Vibe Coding\Woven-fabric\Format\Tinh Gia Det - HCM (Official) 2026 07 01.xlsm` (sheet CostSheet).
@@ -43,6 +48,13 @@ xem được trong một danh sách chung.
 | Quản trị viên | Tạo tài khoản đăng nhập (tên hiển thị = họ tên), cấp quyền màn hình và **vai trò** của ứng dụng trên trang `/admin`, giống ứng dụng Tính giá sợi. Vai trò: `SALES`, `TRUONG_TEAM`, `TRUONG_DON_VI`, `SO`, `PD`, `NGANH_NHUOM_HCM`, `NGANH_NHUOM_TCDN` (thêm 2026-12-02, BR-110), `NGANH_DET_HCM` (thêm 2026-12-02, BR-119), và team `FS1`, `FS2` (BR-51) |
 | Ngành Nhuộm HCM / Ngành Nhuộm TCDN (thêm 2026-12-02) | Kiểm giá Sales đã tính cho phần nhuộm của ngành mình: xem phiếu, so với quy trình thật của OC, Duyệt / Từ chối, yêu cầu Sales tính giá hoặc nhập OC, tải file OC (UC-56..UC-64). Ngành Dệt: đợt sau |
 | Ngành Dệt HCM (thêm 2026-12-02) | Lập báo cáo doanh thu ngành Dệt HCM hằng tháng (UC-65..UC-68). Duyệt giá ngành Dệt: đợt sau |
+| Người báo giá hóa chất TCDN (thêm 2026-12-03) | Vai trò `TCDN_BAO_GIA_HC` (2 người). Lập, sửa, gửi duyệt báo giá hóa chất Coating / Santa / Bonding / Tính năng đặc biệt; trả lời yêu cầu báo giá loại "Hóa chất"; lập phiếu "Báo giá cho Sales" (UC-75..UC-81, UC-88) |
+| Người báo giá quy trình TCDN (thêm 2026-12-03) | Vai trò `TCDN_BAO_GIA_QT` (2 người). Lập, tính, gửi duyệt báo giá từng mặt hàng (cả quy trình nhuộm); trả lời yêu cầu báo giá loại "Quy trình" (UC-82..UC-84, UC-88, UC-89) |
+| Trưởng ngành TCDN (thêm 2026-12-03) | Vai trò `TRUONG_NGANH_TCDN`. Duyệt / trả lại / ngưng dùng báo giá hóa chất và báo giá từng mặt hàng (UC-78); xem mọi yêu cầu báo giá |
+| Mọi người dùng của ứng dụng (thêm 2026-12-03, email) | Nhận email theo BR-148; tự điền / sửa email của mình và bật / tắt từng loại email (UC-91); xem email gửi cho mình (UC-95) |
+| SO (thêm 2026-12-03, email) | Quản lý danh sách email người nhận (UC-90); xem mọi email đã gửi và gửi lại (UC-95, UC-96) |
+| Quản trị viên (thêm 2026-12-03, email) | Điền một lần hộp thư chung của ứng dụng (địa chỉ email công ty IT cấp cho app) trên trang quản trị, thẻ "Email ứng dụng"; bật một lần việc tự gửi email "Việc chờ tôi" buổi sáng ở thẻ "Tác vụ tự động" (BR-150, BR-154) |
+| SO (thêm 2026-12-03) | Thêm: tải bảng đơn giá hóa chất (UC-72, UC-73) và bảng đơn giá theo phút công đoạn nhuộm TCDN trong bộ định mức (4.5.14); làm thay được mọi việc của 3 vai trò trên |
 
 ## 3. Glossary (Thuật ngữ)
 | Term | Meaning |
@@ -82,6 +94,12 @@ xem được trong một danh sách chung.
 | Ngày làm việc | Thứ 2 đến thứ 6, trừ ngày lễ do SO nhập |
 | Blended | Cấp màu pha: chi phí = tổng (tỷ trọng × chi phí từng cấp màu), tổng tỷ trọng = 100% |
 | Liên hệ TCDN | Công đoạn / tính năng cần TCDN báo giá hóa chất; khi chưa có giá thì tính 0 và cảnh báo |
+| Bảng đơn giá hóa chất (thêm 2026-12-03) | Giá mua từng hóa chất (đ/kg), SO tải lên theo tháng (4.32) |
+| Toa hóa chất (thêm 2026-12-03) | Danh sách hóa chất và lượng dùng của 1 lớp keo / 1 công đoạn |
+| Báo giá hóa chất / mã dòng giá (thêm 2026-12-03) | Một dòng giá hóa chất của ngành TCDN cho 1 tên hàng SY + khách hàng + gia công / tính năng + quy trình; mã `CT-001` (Coating), `SA-001` (Santa), `BD-001` (Bonding), `DB-001` (Tính năng đặc biệt) (4.33) |
+| Lớp keo (thêm 2026-12-03) | Một lần tráng của Coating; một mã Coating có 1..n lớp, giá tổng = cộng các lớp |
+| Báo giá từng mặt hàng (thêm 2026-12-03) | Báo giá cả quy trình nhuộm của 1 mã hàng / OC do ngành TCDN tính theo thời gian sản xuất từng công đoạn; số `BGMH-YYYY-NNNNN` (4.34) |
+| Yêu cầu báo giá (thêm 2026-12-03) | Sales xin ngành TCDN báo giá khi chưa có giá; số `YCBG-YYYY-NNNNN` (4.35) |
 
 ## 4. Data (Dữ liệu)
 
@@ -268,6 +286,21 @@ Giá trị ban đầu = sheet `HC CPB Tenter`.
 - loại spandex không trùng;
 - giá trị ban đầu: SP 40 = 16, SP 70 = 22 (theo sheet "Dữ liệu" file Excel);
 - bộ định mức lưu trước 2026-11-23 (chưa có bảng này) dùng giá trị ban đầu.
+
+**4.5.14 Nhuộm TCDN – đơn giá theo phút từng công đoạn (sheet `NhuomTCDN_DonGiaPhut`)** (thêm 2026-12-03, dùng cho báo
+giá từng mặt hàng 4.34):
+- mỗi dòng: xưởng (Nhuộm / Tenter / Phụ trợ / Hoàn tất, đóng gói), stage (tên tiếng Anh, ví dụ Pretreatment, Kuster
+  dyeing), công đoạn (tiếng Việt), **công đoạn costsheet** (tên dòng trong 4.5.10 để lấy tiêu hao, trống = không có);
+- 6 khoản đ/phút: Nhân công, Khấu hao, Điện, Nhiên liệu, Vật tư, CPQL;
+- khóa = xưởng + stage (Mid-inspection có ở cả Tenter và Phụ trợ).
+
+Giá trị ban đầu = sheet `Dinh muc` của file "BAO GIA TUNG MAT HANG - template.xlsx" (34 dòng, bản đang áp dụng; ví dụ
+Pretreatment: 2.784,40 / 70,97 / 166,90 / 0 / 63,84 / 136,10). Công đoạn costsheet ban đầu: Pretreatment -> Chuẩn Bị,
+Singeing, Enzyming, CPB, Peach, L-Box, Santa, Bonding, Raising, Brush, Buffing, Shearing, Coating, Cire, Tenter, Curing
+-> cùng tên; Mezering -> Mercerzing; Ageing room -> Ageing room 2; Suse -> Suse 2; Dehydrator -> Vắt khô; Scutchar -> Xếp
+vải; Dry -> Tenter; W/R -> WR; Mid-inspection -> Kiểm Trung Gian; Print -> In Truyền Nhiệt; Inspection, packing -> Kiểm
+Hàng-Đóng Gói; các stage nhuộm (Kuster dyeing, Experiment dyeing, High pressure dyeing-S / -T, Towel dyeing, Low pressure
+dyeing) và Open cutting -> trống. Bộ định mức đã lưu chưa có bảng này dùng giá trị ban đầu (như 4.5.13).
 
 ### 4.6 Bộ tham số chung (Parameter set)
 Mỗi lần SO lưu tạo 1 bộ có ngày hiệu lực. Costsheet hiện các giá trị này làm **mặc định**; sales được sửa trên từng
@@ -530,6 +563,11 @@ Danh sách các dòng gợi ý sales đã xóa được nhớ để không tạo
 | wr_chemical | list: W/R (C6) / D.W/R / NON-PFC (C0) / BONGDING (W/R;DW/R) / BONGDING (NON-PFC) | No | Hóa chất WR | |
 | extra_stages | tối đa 13 dòng: tên công đoạn — chỉ chọn các công đoạn có dòng riêng trong 4.5.10 (không phải dòng "Nhuộm tiêu chuẩn-…"), tức 28 công đoạn như file Excel (CPB có 4 dòng theo nguyên liệu, tính là 1) (sửa 2026-11-23: trước đây danh sách gộp cả tên ở 4.5.12 như Suse 1, Ageing room, Kuster, Dyeing, Dry không có định mức) + giá hóa chất đ/m (bắt buộc với Coating, Santa, Bonding, Soaping) | No | Công đoạn ngoài quy trình tiêu chuẩn; công đoạn lặp lại = thêm dòng | Soaping / 362 |
 | special_features | tối đa 6 dòng: tên + giá hóa chất đ/m | No | Tính năng đặc biệt (chưa có giá = "liên hệ TCDN") | |
+| quote_code (mỗi dòng extra_stages Coating / Santa / Bonding và mỗi dòng special_features) (thêm 2026-12-03) | text | No | Mã dòng giá đã chọn (4.33, BR-142); trống = Sales gõ tay như trước. Dòng đã lưu trước 2026-12-03: trống | CT-390 |
+| quote_price, quote_date (thêm 2026-12-03) | decimal, date | Có khi có quote_code | Giá đ/m và ngày cập nhật của dòng giá lúc chọn (giữ nguyên dù báo giá đổi sau đó) | 8.724; 18/10/2024 |
+| quote_change_reason (thêm 2026-12-03) | text | Có khi giá hóa chất khác quote_price | ≥ 5 ký tự, ≤ 300 | Lý do Sales sửa giá app đã điền | Khách chịu 1 lớp keo |
+| item_quote_no (thêm 2026-12-03) | text | No | Số báo giá từng mặt hàng đã chọn cho chi phí phát sinh (4.34, BR-143); trống = Sales gõ tay. Dòng đã lưu: trống | BGMH-2026-00001 |
+| quote_request_nos (thêm 2026-12-03) | danh sách text | No | Các yêu cầu báo giá (4.35) gửi từ phiếu này | YCBG-2026-00003 |
 | extra_cost_type | list: Nhuộm / Partial | Có khi có chi phí phát sinh | Loại quy trình | |
 | extra_cost_loss_rate | decimal | Có khi có chi phí phát sinh | Tiêu hao quy trình nhuộm | |
 | extra_cost_name + 7 khoản mục đ/m | | No | Chi phí phát sinh do ngành báo giá | |
@@ -604,6 +642,7 @@ Tối đa 30 dòng / phiếu. Mỗi dòng = 1 mã hàng / 1 OC. (sửa 2026-11-2
 | stage repeat_count | integer | No | 0..9 | Số lần xử lý thêm của từng công đoạn ngoài quy trình (TCDN) | Coating 1 |
 | hcm_dyeing | như 4.15 | Khi HCM | | Lựa chọn nhuộm HCM | |
 | quoted_items | 7 khoản mục đ/m (Hóa chất, Nhân công, Khấu hao, Điện, Nhiên liệu, Vật tư, CPQL) | No | ≥ 0 | "Báo giá riêng từng mặt hàng": có tổng > 0 thì thay toàn bộ phần tự tính | |
+| quote_code, quote_price, quote_date, quote_change_reason, item_quote_no (thêm 2026-12-03) | như 4.16 | No | | Dòng TCDN chọn được giá hóa chất (BR-142) và báo giá từng mặt hàng cho "Báo giá riêng từng mặt hàng" (BR-143); dòng đã lưu: trống | CT-390; BGMH-2026-00001 |
 
 ### 4.23 Kết quả phiếu gia công nhuộm (chỉ đọc, lưu cùng phiếu)
 - Mỗi dòng: các dòng chi phí (công đoạn / tính năng, 7 khoản mục), hệ số chiết khấu / phụ phí, Tổng định mức (đ/m), Tổng định
@@ -721,6 +760,134 @@ Chênh lệch (App − Excel), Chênh lệch %. Số Excel trống hoặc lỗi 
 **4.31b Điểm bất thường** (thêm 2026-12-02, sau khi chốt vòng 3): Nhóm (Se / Hồ / Bảng Se / Cone / Tỷ lệ sợi / Tỷ giá /
 Tham số / Công đoạn nhuộm / Giá), Nội dung, Trong file, App dùng. Ví dụ: Hồ | Sợi BR1 30D/6F/1 (dọc) | Có | Không.
 
+### 4.32 Bảng đơn giá hóa chất (Chemical price list) (thêm 2026-12-03)
+Mỗi lần SO lưu file F-16 tạo 1 bảng mới có ngày hiệu lực; các bảng cũ giữ lại. Báo giá dùng bảng có hiệu lực ở ngày tính
+(BR-132).
+| Field | Type | Required | Validation | Description | Example |
+|---|---|---|---|---|---|
+| price_list_code | text | Yes | tự sinh `HC-YYYYMMDD-NN` | Mã bảng | HC-20261203-01 |
+| effective_from | date | Yes | không trùng bảng khác | Ngày hiệu lực | 2026-12-01 |
+| exchange_rate | decimal | Yes | > 0 | Tỷ giá dùng đổi giá USD (tỷ giá tháng của ngày hiệu lực, 4.4; SO sửa được) | 25.594 |
+| file_name, note, uploaded_by, uploaded_at | | | | | Don gia HC T11.xlsx |
+| rows | các dòng 4.32a | Yes | ≥ 1 dòng | | |
+| blends | các dòng 4.32b | No | | Hóa chất pha | |
+
+**4.32a Dòng hóa chất**: tên hóa chất (Material Name, khóa, so không phân biệt hoa thường, bỏ khoảng trắng thừa), tên ngắn
+(Name Simply), đơn giá gốc (số > 0), **loại tiền** (VND / USD), đơn giá đ/kg (= đơn giá gốc, hoặc × tỷ giá khi USD),
+đơn vị (KG / L …), nhà cung cấp, tháng.
+
+**4.32b Hóa chất pha**: tên (ví dụ WP20) + các thành phần (tên hóa chất 4.32a, số phần). Đơn giá đ/kg = Σ (phần × đơn giá
+thành phần) ÷ Σ phần. Ban đầu: WP20 = 200 phần ET-2000 + 1.074 phần Toluene (như ô DK2 trang Coating).
+
+### 4.33 Báo giá hóa chất (Chemical quote line) (thêm 2026-12-03)
+Mỗi bản ghi = 1 phiên bản của 1 mã dòng giá. Sửa dòng đã duyệt tạo phiên bản mới cùng mã (BR-137).
+| Field | Type | Required | Validation | Description | Example |
+|---|---|---|---|---|---|
+| quote_code | text | Yes | `CT-` / `SA-` / `BD-` / `DB-` + 3 số trở lên, BR-137 | Mã dòng giá | CT-390 |
+| kind | list: Coating / Santa / Bonding / Tính năng đặc biệt / Thuốc nhuộm đặc biệt (thêm 2026-12-03, BR-147: mã `TN-`, thêm mã hàng, màu, số bài thuốc, quy trình chuẩn, g/m tính) | Yes | | Loại | Coating |
+| version | integer | Yes | từ 1 | Phiên bản | 1 |
+| customer_name | text | No | có trong 4.9; trống = **Tất cả khách hàng** (BR-146) | Khách hàng | ILKWANG |
+| tc_item | text | No | ≤ 60 | Tên hàng TC (mã vải) | EF15690111 |
+| sy_item | text | Yes | ≤ 60 | Tên hàng SY | CM60/2 X CM16 PLAIN |
+| treatment | text | Yes | ≤ 80 | Gia công (Coating / Santa / Bonding) hoặc Tính năng (Tính năng đặc biệt) | PU 2 TIME |
+| process | text | No | ≤ 120 | Quy trình | WR-CT1-CR-BD-KH |
+| stage | text | Có khi Tính năng đặc biệt | ≤ 40 | Công đoạn (Nhuộm / Tenter …) | Tenter |
+| machine, speed, viscosity, note, note2 | text | No | ≤ 120 | Máy coating, tốc độ (m/phút), độ đặc, ghi chú | CT1; 45; 2500CPS |
+| width_inch | decimal | Có khi Bonding | > 0, mặc định **60** | Khổ tính keo (inch) | 60 |
+| glue_g_m2 | decimal | Có khi Bonding | > 0 | Gam keo / m2 | 12 |
+| yards_per_100l | decimal | No (Santa) | > 0; trống = "Chưa đủ toa" (BR-135) | Số yard vải cho 100 lít | 1.200 |
+| manual_price_vnd | decimal | Có khi Tính năng đặc biệt | > 0 | Đơn giá hóa chất đ/m (gõ tay) | 426 |
+| layers | các dòng 4.33a | Có khi Coating / Santa / Bonding | Coating 1..n lớp; Santa, Bonding 1 toa | | |
+| price_vnd, price_usd | decimal, chỉ đọc | | | Giá đ/m và USD/m (BR-133..BR-136) | 8.724,07; 0,3364 |
+| price_list_code, exchange_rate | chỉ đọc | | | Bảng đơn giá hóa chất và tỷ giá đã dùng | HC-20261203-01 |
+| status | list: Nháp / Chờ duyệt / Đã duyệt / Trả lại / Ngưng dùng | Yes | BR-138 | | Đã duyệt |
+| updated_on | date | Yes | | Ngày cập nhật (file: cột "Ngày cập nhật") | 18/10/2024 |
+| source | list: File ban đầu / Lập trên app / Yêu cầu báo giá | Yes | | | File ban đầu |
+| request_no | text | No | | Yêu cầu báo giá đã trả lời (4.35) | YCBG-2026-00003 |
+| created_by, approved_by, approved_at, return_reason | | | | | |
+
+**4.33a Lớp keo / toa**: thứ tự lớp; Coating: G/Y keo (gam keo / yard, > 0) và các dòng (hóa chất 4.32a hoặc 4.32b, số
+phần > 0); Bonding: các dòng (hóa chất, số phần); Santa: các dòng (hóa chất, nồng độ g/l > 0). Chỉ đọc theo từng dòng:
+gam / m, đơn giá đ/g, thành tiền đ/m; mỗi lớp: giá 1 lớp đ/m.
+
+### 4.34 Báo giá từng mặt hàng (Item process quote) (thêm 2026-12-03)
+| Field | Type | Required | Validation | Description | Example |
+|---|---|---|---|---|---|
+| item_quote_no | text | Yes | tự sinh `BGMH-YYYY-NNNNN` | Số báo giá | BGMH-2026-00001 |
+| version | integer | Yes | từ 1 | Phiên bản (sửa báo giá đã duyệt = phiên bản mới, BR-141) | 1 |
+| item_code | text | Yes | ≤ 40 | Mã hàng / mã vải | TL1878.04.14 |
+| oc_no | text | No | dạng BR-40 | Số OC (nếu báo giá cho 1 OC) | |
+| customer_name | text | No | có trong 4.9 | Khách hàng | |
+| sy_item | text | No | ≤ 60 | Tên hàng SY | |
+| weft_density_greige, weft_density_finished | decimal | Yes | > 0 | Mật độ ngang mộc / thành phẩm | 106; 128 |
+| quote_date | date | Yes | | Ngày tính (chọn bộ định mức, bảng đơn giá hóa chất, tỷ giá) | 2026-12-03 |
+| process_text | text | No | ≤ 500 | Quy trình sản xuất (chữ) | CHUẨN BỊ-SINGEING-… |
+| note | text | No | ≤ 1000 | | |
+| stages | các dòng 4.34a | Yes | 1..40 dòng | | |
+| result | chỉ đọc (4.34c) | | | | |
+| status, created_by, approved_by, approved_at, return_reason, request_no | như 4.33 | | | | |
+
+**4.34a Dòng công đoạn**: thứ tự; công đoạn (xưởng + stage của 4.5.14); thời gian sản xuất (phút, > 0); sản lượng (m, >
+0, mặc định 1.000); tiêu hao (mặc định theo BR-140, sửa được, 0 ≤ x < 1); chia độ co (Có / Không, mặc định theo BR-140, sửa
+được); hóa chất: **hoặc** 1 mã dòng giá (4.33, đã duyệt) **hoặc** bảng 4.34b; ghi chú.
+
+**4.34b Hóa chất của công đoạn**: tên hóa chất (4.32a / 4.32b), nồng độ (chữ, ví dụ 20G/L), lượng sử dụng (kg cho sản
+lượng của công đoạn, ≥ 0).
+
+**4.34c Kết quả (chỉ đọc, lưu cùng phiên bản)**: độ co; mỗi công đoạn: 6 khoản đ/m, hóa chất đ/m, tổng đ/m, USD/m; tổng
+7 khoản (Hóa chất, Nhân công, Khấu hao, Điện, Nhiên liệu, Vật tư, CPQL) đ/m, tổng đ/m, USD/m; bộ định mức, bảng đơn giá hóa
+chất, tỷ giá đã dùng.
+
+### 4.35 Yêu cầu báo giá (Quote request) (thêm 2026-12-03)
+| Field | Type | Required | Description | Example |
+|---|---|---|---|---|
+| request_no | text | Có | Tự sinh `YCBG-YYYY-NNNNN` | YCBG-2026-00003 |
+| kind | list: Hóa chất / Quy trình | Có | Hóa chất -> người báo giá hóa chất; Quy trình -> người báo giá quy trình (BR-144) | Hóa chất |
+| doc_type, doc_no, version, line_no | | Có | Phiếu gửi yêu cầu (costsheet / phiếu gia công + dòng) | CS-ICHI-2026-00130, 1 |
+| target | text | Có | Dòng cần giá: công đoạn (Coating / Santa / Bonding), tính năng, hoặc "Chi phí phát sinh" | Coating |
+| tcfno, sy_item, customer_name, treatment, process, quantity_m | | Tự điền từ phiếu | Mã vải, tên SY, khách hàng, gia công / tính năng, quy trình, số mét | EF15690111, SN04, ICHIMURA, WR, …, 10.000 |
+| sales_note | text | No | ≤ 500 | |
+| status | list: Mới / Đang báo giá / Chờ duyệt / Đã có giá / Từ chối / Hủy | Có | BR-144 | Mới |
+| assignee | text | No | Người báo giá nhận làm | tcdn_hc1 |
+| answer_code | text | No | Mã dòng giá hoặc số báo giá từng mặt hàng đã trả lời | CT-395 |
+| reject_reason | text | Có khi Từ chối | ≥ 5 ký tự | |
+| created_by, created_at, answered_at | | Có | | |
+
+### 4.36 Email người nhận (Recipient email) (thêm 2026-12-03)
+Một dòng = 1 người dùng của ứng dụng. Chưa có dòng = chưa có email, app không gửi cho người đó (BR-149).
+| Field | Type | Required | Description | Example |
+|---|---|---|---|---|
+| username | text | Có | Tên đăng nhập (không trùng) | xuanttt |
+| display_name | text | Có | Họ tên (lấy từ tài khoản) | Trần Thị Thanh Xuân |
+| email | text | Có | Địa chỉ email công ty, đúng dạng `ten@ten-mien` (BR-153) | xuanttt@thanhcong.com.vn |
+| updated_by, updated_at | | Có | Người sửa gần nhất (SO hoặc chính người đó) | so01, 03/12/2026 09:10 |
+
+### 4.37 Loại email nhận (Email preference) (thêm 2026-12-03)
+Một dòng = 1 người × 1 loại email (BR-148) mà người đó đã **tắt**. Không có dòng = đang nhận (mặc định mọi loại đều bật).
+| Field | Type | Required | Description | Example |
+|---|---|---|---|---|
+| username | text | Có | | sales01 |
+| email_type | list: E-01..E-13 (BR-148) | Có | | E-13 |
+| enabled | yes/no | Có | Không = không nhận loại này | Không |
+
+### 4.38 Lịch sử email (Email log) (thêm 2026-12-03)
+Một dòng = 1 email app gửi (hoặc thử gửi). Lưu mãi; nút "Gửi lại" tạo dòng mới (BR-157).
+| Field | Type | Required | Description | Example |
+|---|---|---|---|---|
+| sent_at | ngày giờ | Có | Lúc gửi | 03/12/2026 07:30 |
+| email_type | list: E-01..E-14 (BR-148) | Có | Loại email | E-01 |
+| subject | text | Có | Tiêu đề (BR-151) | [Tính giá vải dệt] Costsheet CS-ICHI-2026-00130 v1 chờ duyệt |
+| to, cc | danh sách email | Có (to) | Người nhận thật sự (sau khi bỏ người tắt / chưa có email) | tt01@…; tdv01@… |
+| skipped | danh sách tên | No | Người lẽ ra nhận nhưng bị bỏ qua và lý do ("chưa có email", "đã tắt loại email này") | sales02 (chưa có email) |
+| doc_type, doc_no, version | | No | Phiếu / báo cáo / yêu cầu liên quan | Costsheet, CS-ICHI-2026-00130, 1 |
+| attachment | text | No | Tên file đính kèm | BCDT-Nhuộm TCDN-T11-2026.xlsx |
+| message | text | No | Lời nhắn người gửi gõ (email gửi bằng tay) | |
+| status | list: Đã gửi / Không gửi được / Không có người nhận | Có | BR-152 | Đã gửi |
+| error | text | No | Lý do không gửi được, bằng lời | Chưa có hộp thư chung của ứng dụng. |
+| sent_by | text | Có | Người làm việc dẫn tới email, hoặc "Lịch tự động" | tt01 |
+| sent_from | text | Có khi Đã gửi | Hộp thư đã gửi: "Hộp thư chung" hoặc email của người bấm (BR-150) | Hộp thư chung |
+| resend_of | text | No | Dòng gốc khi là email gửi lại | |
+
 ## 5. Input / output files (File nhập / xuất)
 
 Giới hạn chung cho mọi file nhập:
@@ -746,6 +913,13 @@ Giới hạn chung cho mọi file nhập:
 | F-13 | File sản lượng tháng của ngành (thêm 2026-12-02) | in | .xlsx, sheet đầu tiên, dòng 1 là tiêu đề | `OC` (hoặc `OCNo`, `Số OC`, `Số PO`) và `Sản lượng` (hoặc `Số met`, `Số mét`) bắt buộc; `Mã hàng` (`Mặt hàng`), `Số kg`, `Loại hàng`, `Khách hàng`, `Quy trình`, `Nguyên liệu`, `Cấp màu` không bắt buộc; OC không có phiếu trong app (ví dụ hàng HT) có thể kèm 8 cột đ/m `Nhân công`, `Khấu hao`, `Điện`, `Vật tư`, `CPQL`, `Hóa chất`, `Nhiên liệu`, `GC ngoài` (BR-120). Một OC nhiều dòng thì cộng sản lượng. Tối đa 5.000 dòng. App có nút "Tải file mẫu" |
 | F-14 | Báo cáo doanh thu ngành (thêm 2026-12-02) | out | .xlsx, sheet `Details_T<MM>.<YY>` + sheet `BCDT_SO` | Như file mẫu `BCDT NN TCDN - Tháng 10_2026.xlsx` / `BCDT Ngành Dệt HCM -T.10.2026.xlsx`: tiêu đề "BÁO CÁO DOANH THU NGÀNH <ngành>" + "THÁNG <MM> NĂM <YYYY>"; sheet chi tiết = các cột 4.30a; sheet BCDT_SO = các dòng tổng BR-122 (VND và USD) |
 | F-15 | File tính giá costsheet Excel của Sales (thêm 2026-12-02) | in | .xlsm / .xlsx, sheet `CostSheet` | Mẫu `Tinh Gia Det - HCM (Official) 2026 07 01.xlsm` và `Tinh Gia Det - TCDN (Official) 2026 07 01 .xlsm` (ví dụ đã điền: `EF2551 TEST ROLL- TCDN (Official) 2026 07 01.xlsm`). App chỉ đọc các ô Sales điền (BR-128) và vài ô kết quả để so sánh (BR-130); không đọc công thức, không đọc các sheet khác |
+| F-16 | Bảng đơn giá hóa chất (thêm 2026-12-03) | in / out (file mẫu) | .xlsx, sheet `Don gia HC` (hoặc sheet đầu tiên), dòng tiêu đề có ô "Material Name" | Material Name (bắt buộc), Name Simply, Unit price (cột "Unit price by VND" hoặc "Unit in ERP"), **Loại tiền** (VND / USD; cột mới, trống -> BR-132), Unit, Suppliers, Month. File mẫu điền sẵn bảng đang hiệu lực, cột Loại tiền đã điền |
+| F-17 | Báo giá hóa chất ban đầu (thêm 2026-12-03) | in (một lần, có thể tải lại) | .xlsx `[BÁO GIÁ TCDN] - BÁO GIÁ HÓA CHẤT.xlsx`, các sheet `Coating`, `Santa`, `Bonding`, `Tinh Nang Dac Biet` | Đọc ô nhập của từng dòng (không đọc công thức): Coating – Mã SO, Khách hàng, Tên hàng TC, Tên hàng SY, Gia công, Quy trình, Máy, Tốc độ, số phần từng hóa chất (cột K..BT, tên hóa chất ở dòng 1 cột CC..EL), Ghi chú, Ghi chú 1, Ngày cập nhật, G/Y keo (CB); dòng bỏ trống tên SY = lớp keo tiếp theo của mã ở trên. Bonding – Tên TC, Tên SY, Gia công, Quy trình, Tốc độ, Độ đặc, số phần MEK / T-300 / T-233, Ghi chú, Ngày, G/m2 keo. Santa – Tên TC, Tên SY, Gia công, Quy trình, Ghi chú, Tốc độ, g/l Isol-ASF82 / IPA, Ngày, Số yard vải cho 100 lít. Tính năng đặc biệt – Khách hàng, Tên TC, Tên SY, Tính năng, Công đoạn, Đơn giá VND/m, Ngày |
+| F-18 | Phiếu báo giá cho Sales (thêm 2026-12-03) | out | .xlsx, sheet `Bao gia` | Như sheet "Báo giá": A. Thông tin đơn hàng (Số đơn hàng, Khách hàng, Mã hàng, Sản lượng + đơn vị mét / yard, Tỷ giá, Đơn giá hóa chất USD/m); B. Quy trình; C. Chi tiết: STT, Mã SO, Công đoạn, Gia công / Tính năng, VND/m, USD/m, VND/yard, USD/yard, Ghi chú; D. Tổng theo công đoạn |
+| F-19 | Báo giá từng mặt hàng (thêm 2026-12-03) | out | .xlsx, 1 sheet tên = mã hàng | Như 1 sheet của "BAO GIA TUNG MAT HANG": đầu (tỷ giá, mật độ, độ co, quy trình), bảng công đoạn (Công đoạn, Stage, Thời gian, Sản lượng, Tiêu hao, Co, 6 khoản, Hóa chất, Tổng VND, USD), dòng Tổng, các bảng hóa chất từng công đoạn |
+
+File đính kèm email (thêm 2026-12-03): không có file mới; email dùng đúng file đang có – F-14 (báo cáo doanh thu, E-12),
+F-18 (phiếu báo giá cho Sales, E-14), F-09 (bảng giá gia công nhuộm, E-14), giống hệt khi bấm tải về.
 
 **F-01 / F-03 – Weaving control**
 - Dòng 1 là tiêu đề.
@@ -803,8 +977,10 @@ Giới hạn chung cho mọi file nhập:
 | `NhuomTCDN_HoaChat` | Khóa, Nhóm trọng lượng (1/2/rỗng), Chi phí hóa chất (đ/m vải 250 g/m) |
 | `DanhMuc` | Loại danh mục, Giá trị |
 | `Spandex` (thêm 2026-11-23) | Loại spandex, Cộng thêm (ví dụ: 40, 16) |
+| `NhuomTCDN_DonGiaPhut` (thêm 2026-12-03) | Xưởng, Stage, Công đoạn, Công đoạn costsheet, Nhân công, Khấu hao, Điện, Nhiên liệu, Vật tư, CPQL (đ/phút) |
 
-Thiếu sheet `Spandex` (file 12 sheet cũ): bảng spandex lấy từ bộ đang hiệu lực. Mọi ô số phải là số ≥ 0; mỗi khóa (cột đầu, hoặc 2 cột đầu) không trùng trong sheet (BR-63).
+Thiếu sheet `Spandex` (file 12 sheet cũ): bảng spandex lấy từ bộ đang hiệu lực. Thiếu sheet `NhuomTCDN_DonGiaPhut` (file
+13 sheet cũ, thêm 2026-12-03): bảng này lấy từ bộ đang hiệu lực. Mọi ô số phải là số ≥ 0; mỗi khóa (cột đầu, hoặc 2 cột đầu) không trùng trong sheet (BR-63).
 
 **F-07 – Nhãn thông số vải** (Word, giống sheet PRINT: tối đa 4 nhãn / trang, 2 cột × 2 hàng; mỗi nhãn 1 mã vải)
 
@@ -1410,6 +1586,197 @@ Thông số lấy theo BR-75.
   4.31a lúc tạo. Phiên bản sau (UC-23) và bản sao (UC-19) không mang theo bảng này.
 - **Rules applied:** BR-130
 
+### UC-72: Kiểm tra file đơn giá hóa chất (chưa lưu) (thêm 2026-12-03)
+- **Actor:** SO
+- **Input:** file F-16, ngày hiệu lực, tỷ giá (mặc định tỷ giá tháng của ngày hiệu lực).
+- **Main flow:** đọc file (BR-132); điền loại tiền còn trống; so với bảng đang hiệu lực (số hóa chất mới / bỏ / đổi giá).
+- **Output:** số dòng, số dòng USD, số hóa chất đổi giá; bảng xem trước; các báo giá đã duyệt dùng hóa chất đổi giá (số
+  dòng). Không lưu gì.
+- **Errors:** BR-70, BR-132.
+- **Rules applied:** BR-132
+
+### UC-73: Lưu bảng đơn giá hóa chất (thêm 2026-12-03)
+- **Actor:** SO
+- **Main flow:** chạy lại UC-72; lưu 4.32 (giữ các bảng cũ).
+- **Output:** "Đã lưu bảng đơn giá hóa chất <mã>: <n> hóa chất, hiệu lực từ <ngày>."
+- **Rules applied:** BR-132
+
+### UC-74: Xem bảng đơn giá hóa chất (thêm 2026-12-03)
+- **Actor:** SO, 3 vai trò TCDN (4.33 / 4.34), Sales (chỉ xem)
+- **Main flow:** chọn bảng (mặc định bảng đang hiệu lực); bảng hóa chất lọc theo tên / nhà cung cấp / loại tiền; "Tải file
+  mẫu" (F-16 điền sẵn bảng đang xem); hóa chất pha (SO sửa).
+- **Rules applied:** BR-132
+
+### UC-75: Tải báo giá hóa chất từ file (thêm 2026-12-03)
+- **Actor:** Người báo giá hóa chất, SO
+- **Input:** file F-17.
+- **Main flow:** "Kiểm tra" đọc 4 sheet (BR-137, BR-146), tính giá từng mã theo bảng đơn giá hóa chất đang hiệu lực (BR-133..
+  BR-136), lập danh sách khác biệt với giá trong file (cột BZ / P / N / I); "Lưu" tạo các dòng 4.33 **Đã duyệt** (nguồn "File
+  ban đầu", giữ mã cũ). Mã đã có trên app thì bỏ qua (không ghi đè).
+- **Output:** "Đã tải <n> dòng giá: Coating <a>, Santa <b>, Bonding <c>, Tính năng đặc biệt <d>; <k> dòng khác giá file;
+  <m> dòng Santa chưa đủ toa."; bảng khác giá (Mã, Giá file, Giá app, Chênh lệch, Lý do) và bảng khách hàng chưa ghép được.
+- **Errors:** BR-70; khách hàng chưa ghép được -> phải chọn trước khi lưu (BR-146).
+- **Rules applied:** BR-133..BR-137, BR-146
+
+### UC-76: Lập / sửa báo giá hóa chất (thêm 2026-12-03)
+- **Actor:** Người báo giá hóa chất, SO
+- **Input:** 4.33 (loại, khách hàng, tên SY, gia công / tính năng, quy trình, toa / lớp keo …); có thể mở từ 1 yêu cầu báo
+  giá (UC-88, điền sẵn).
+- **Main flow:** tính giá ngay khi đổi ô (BR-133..BR-136); "Lưu nháp"; sửa dòng Đã duyệt -> tạo phiên bản mới Nháp cùng mã,
+  phiên bản cũ vẫn dùng đến khi bản mới được duyệt (BR-137).
+- **Output:** "Đã lưu <mã> (Nháp)."
+- **Rules applied:** BR-133..BR-138
+
+### UC-77: Gửi duyệt báo giá hóa chất / báo giá từng mặt hàng (thêm 2026-12-03)
+- **Actor:** người lập (UC-76 / UC-82), SO
+- **Main flow:** kiểm đủ (BR-135, BR-141); Nháp / Trả lại -> Chờ duyệt; trưởng ngành thấy ở Việc chờ tôi.
+- **Output:** "Đã gửi duyệt <mã>."
+- **Rules applied:** BR-138, BR-141
+
+### UC-78: Trưởng ngành duyệt / trả lại / ngưng dùng (thêm 2026-12-03)
+- **Actor:** Trưởng ngành TCDN, SO
+- **Main flow:** chọn 1 hoặc nhiều dòng Chờ duyệt -> "Duyệt" (yêu cầu báo giá gắn kèm thành "Đã có giá" và giá tự điền vào
+  phiếu, BR-144) hoặc "Trả lại" kèm lý do; dòng Đã duyệt -> "Ngưng dùng" (hỏi lại) để Sales không chọn được nữa.
+- **Output:** "Đã duyệt <n> báo giá." / "Đã trả lại <mã>." / "Đã ngưng dùng <mã>."
+- **Errors:** "Vui lòng nhập lý do trả lại."
+- **Rules applied:** BR-138, BR-141, BR-144, BR-145
+
+### UC-79: Tính lại theo bảng đơn giá hóa chất mới (thêm 2026-12-03)
+- **Actor:** Người báo giá hóa chất / quy trình, SO
+- **Main flow:** chọn các báo giá Đã duyệt -> "Tính lại theo giá mới": bảng Mã, Giá đang duyệt, Giá theo bảng mới, Chênh
+  lệch, %; tick các dòng cần cập nhật -> tạo phiên bản mới Chờ duyệt (BR-139).
+- **Output:** "Đã tạo <n> phiên bản mới chờ duyệt."
+- **Rules applied:** BR-139
+
+### UC-80: Danh sách báo giá hóa chất (thêm 2026-12-03)
+- **Actor:** 3 vai trò TCDN, SO, Sales (chỉ dòng Đã duyệt)
+- **Main flow:** lọc loại, tên SY, khách hàng, gia công / tính năng, trạng thái, mã; xem chi tiết 1 dòng (toa, lớp keo,
+  lịch sử phiên bản); "Xuất Excel" (bảng đang xem).
+- **Rules applied:** BR-137, BR-145
+
+### UC-81: Lập phiếu "Báo giá cho Sales" (thêm 2026-12-03)
+- **Actor:** Người báo giá hóa chất, SO
+- **Input:** số đơn hàng, khách hàng, mã hàng, sản lượng + đơn vị (mét / yard), quy trình, các mã dòng giá (tối đa 10).
+- **Main flow:** app lấy loại, gia công, giá từng mã (chỉ Đã duyệt), đổi USD và yard (BR-136); "Xuất Excel" F-18. Không lưu.
+- **Rules applied:** BR-136
+
+### UC-82: Lập / sửa báo giá từng mặt hàng (thêm 2026-12-03)
+- **Actor:** Người báo giá quy trình, SO
+- **Input:** 4.34 (mã hàng, OC, khách hàng, mật độ ngang mộc / TP, ngày tính, quy trình); bảng công đoạn 4.34a; hóa chất
+  4.34b hoặc mã dòng giá. Có thể mở từ yêu cầu báo giá (điền sẵn) hoặc "Sao chép" 1 báo giá có sẵn.
+- **Main flow:** thêm công đoạn (chọn trong 4.5.14) -> app điền tiêu hao, chia co (BR-140); tính khi đổi ô (UC-83); "Lưu
+  nháp"; sửa bản Đã duyệt -> phiên bản mới (BR-141).
+- **Output:** "Đã lưu báo giá <số> (Nháp)."
+- **Errors:** "Mật độ ngang thành phẩm phải lớn hơn 0." / "Công đoạn <tên> chưa có đơn giá theo phút trong bộ định mức."
+- **Rules applied:** BR-140, BR-141
+
+### UC-83: Tính báo giá từng mặt hàng (thêm 2026-12-03)
+- **Actor:** như UC-82
+- **Main flow:** chọn bộ định mức, bảng đơn giá hóa chất, tỷ giá theo ngày tính; tính từng công đoạn và tổng (BR-140).
+- **Output:** 4.34c.
+- **Rules applied:** BR-140
+
+### UC-84: Danh sách báo giá từng mặt hàng và xuất Excel (thêm 2026-12-03)
+- **Actor:** 3 vai trò TCDN, SO, Sales (chỉ Đã duyệt)
+- **Main flow:** lọc số, mã hàng, OC, khách hàng, trạng thái, ngày; mở 1 báo giá; "Xuất Excel" F-19; "Sao chép".
+- **Rules applied:** BR-141, BR-145
+
+### UC-85: Sales chọn giá hóa chất trên phiếu (thêm 2026-12-03)
+- **Actor:** người sửa được phiếu (costsheet UC-16, phiếu gia công UC-41), nhà máy TCDN
+- **Trigger:** dòng công đoạn Coating / Santa / Bonding hoặc dòng tính năng đặc biệt, bấm "Chọn giá".
+- **Main flow:** chọn lần lượt tên SY (gợi ý BR-142) -> khách hàng (gồm "Tất cả khách hàng") -> gia công / tính năng -> quy
+  trình -> app điền giá, mã, ngày cập nhật; tính lại phiếu. Sửa giá đã điền -> bắt buộc lý do.
+- **Output:** dòng hiện "CT-390 · 8.724 đ/m · cập nhật 18/10/2024".
+- **Errors:** "Chưa có giá cho tên hàng <SY>. Bấm "Yêu cầu báo giá" để gửi ngành TCDN." / "Vui lòng nhập lý do sửa giá
+  hóa chất."
+- **Rules applied:** BR-142
+
+### UC-86: Sales chọn báo giá từng mặt hàng (thêm 2026-12-03)
+- **Actor:** như UC-85
+- **Trigger:** costsheet: phần Chi phí phát sinh; phiếu gia công: "Báo giá riêng từng mặt hàng" của dòng; bấm "Chọn báo giá
+  mặt hàng".
+- **Main flow:** danh sách báo giá Đã duyệt (cùng mã vải / OC lên đầu) -> chọn -> 7 khoản điền vào; tính lại phiếu.
+- **Rules applied:** BR-143
+
+### UC-87: Sales gửi yêu cầu báo giá (thêm 2026-12-03)
+- **Actor:** như UC-85
+- **Trigger:** "Yêu cầu báo giá" ở dòng công đoạn / tính năng (loại Hóa chất) hoặc ở Chi phí phát sinh / báo giá riêng
+  (loại Quy trình).
+- **Main flow:** app điền sẵn 4.35 từ phiếu; Sales thêm lời nhắn; lưu "Mới"; phiếu ghi số yêu cầu.
+- **Output:** "Đã gửi yêu cầu báo giá <số> cho ngành TCDN."
+- **Rules applied:** BR-144
+
+### UC-88: Ngành nhận và trả lời yêu cầu báo giá (thêm 2026-12-03)
+- **Actor:** người báo giá đúng loại (BR-144), Trưởng ngành TCDN (xem), SO
+- **Main flow:** danh sách yêu cầu (lọc trạng thái, loại, Sales); "Nhận làm" -> Đang báo giá; "Lập báo giá" mở UC-76 /
+  UC-82 điền sẵn; khi gửi duyệt báo giá thì yêu cầu thành Chờ duyệt; hoặc chọn 1 mã / báo giá Đã duyệt có sẵn ("Dùng giá có
+  sẵn") -> Đã có giá ngay; "Từ chối" kèm lý do.
+- **Output:** "Đã trả lời yêu cầu <số>." / "Đã từ chối yêu cầu <số>."
+- **Rules applied:** BR-144
+
+### UC-89: Sales theo dõi yêu cầu báo giá (thêm 2026-12-03)
+- **Actor:** Sales (của mình), Trưởng team / Trưởng đơn vị (team), SO
+- **Main flow:** Việc chờ tôi nhóm "Yêu cầu báo giá": trạng thái từng yêu cầu; "Đã có giá" -> "Mở phiếu" (giá đã tự điền
+  khi phiếu còn sửa được; ngược lại hiện nút "Dùng giá này" ở bản sửa tiếp theo); "Hủy yêu cầu".
+- **Rules applied:** BR-144
+
+### UC-90: Quản lý email người nhận (thêm 2026-12-03)
+- **Actor:** SO
+- **Main flow:** Màn hình 16: bảng 4.36 (tên đăng nhập, họ tên, vai trò trong app, email); thêm / sửa email từng người (chọn
+  người từ danh sách người dùng có vai trò của app); bảng "Chưa có email" liệt kê người có vai trò nhưng chưa có dòng 4.36;
+  xoá email của 1 người (gắn cờ xoá, khôi phục được).
+- **Output:** "Đã lưu email của <họ tên>."
+- **Errors:** BR-153.
+- **Rules applied:** BR-149, BR-153, BR-158
+
+### UC-91: Email của tôi và loại email nhận (thêm 2026-12-03)
+- **Actor:** mọi người dùng có vai trò của ứng dụng
+- **Main flow:** Màn hình 3 (Việc chờ tôi), khung "📧 Email nhận thông báo của tôi": xem / sửa email của mình (4.36); danh
+  sách các loại email (BR-148) liên quan tới vai trò của mình, mỗi loại 1 công tắc bật / tắt (4.37); "Lưu".
+- **Output:** "Đã lưu cài đặt email của bạn."
+- **Errors:** BR-153.
+- **Rules applied:** BR-148, BR-153
+
+### UC-92: Gửi email khi có việc (thêm 2026-12-03)
+- **Actor:** ứng dụng, ngay sau khi việc chính đã lưu xong: UC-20, UC-21, UC-22, UC-47 (costsheet); UC-43, UC-48 (phiếu gia
+  công); UC-58, UC-60, UC-63 (ngành); UC-87, UC-88 (yêu cầu báo giá); UC-77, UC-78 (báo giá); UC-73 (bảng đơn giá hóa
+  chất); UC-65 "Lưu báo cáo" (báo cáo doanh thu)
+- **Main flow:** xác định loại email và người nhận (BR-148); bỏ người làm việc đó, người chưa có email, người đã tắt loại
+  này (BR-149); soạn nội dung (BR-151); gửi từ hộp thư theo BR-150; ghi 4.38.
+- **Output:** thông báo của việc chính giữ nguyên, thêm dòng "Đã gửi email cho <n> người." Không gửi được -> BR-152.
+- **Rules applied:** BR-148..BR-152, BR-155
+
+### UC-93: Email "Việc chờ tôi" buổi sáng (thêm 2026-12-03)
+- **Actor:** ứng dụng trên máy chủ, tự chạy theo lịch (quản trị viên bật một lần)
+- **Main flow:** 7:30 thứ Hai..thứ Sáu, trừ ngày lễ (4.8): với mỗi người có email và chưa tắt E-13, lấy các việc chờ người đó
+  như Màn hình 3; có ≥ 1 việc thì gửi 1 email tổng hợp; ghi 4.38.
+- **Output:** 4.38 có 1 dòng / người đã gửi; người không có việc không nhận email.
+- **Rules applied:** BR-149..BR-152, BR-154
+
+### UC-94: Gửi email bằng tay (thêm 2026-12-03)
+- **Actor:** người tải được file: phiếu "Báo giá cho Sales" (UC-81, Màn hình 13), bảng giá gia công nhuộm (UC-46, Màn hình 8)
+- **Trigger:** nút "Gửi email" cạnh nút tải file.
+- **Input:** người nhận (chọn nhiều từ 4.36), địa chỉ khác (gõ, cách nhau bằng dấu ";", kể cả email của khách hàng), CC (không
+  bắt buộc), tiêu đề (điền sẵn, sửa được), lời nhắn (≤ 1.000 ký tự).
+- **Main flow:** kiểm tra BR-156; tạo file đúng như khi tải về; gửi (BR-150); ghi 4.38 (E-14).
+- **Output:** "Đã gửi email <tiêu đề> cho <n> người."
+- **Errors:** BR-156, BR-152 (ở đây email không gửi được thì báo lỗi đỏ, vì gửi email là việc chính).
+- **Rules applied:** BR-150, BR-151, BR-156
+
+### UC-95: Xem lịch sử email (thêm 2026-12-03)
+- **Actor:** SO (mọi email); người khác (email gửi cho mình hoặc do mình gửi)
+- **Main flow:** Màn hình 17: lọc ngày, loại email, trạng thái, số phiếu; bảng 4.38; chọn 1 dòng xem tiêu đề, người nhận,
+  người bị bỏ qua và lý do, lỗi.
+- **Rules applied:** BR-157, BR-158
+
+### UC-96: Gửi lại email (thêm 2026-12-03)
+- **Actor:** SO; người đã gửi email đó (E-14)
+- **Trigger:** dòng 4.38 "Không gửi được" (hoặc bất kỳ dòng nào), nút "Gửi lại" (hỏi lại).
+- **Main flow:** soạn lại theo số liệu **hiện tại** của phiếu / báo cáo, cùng người nhận (tính lại theo BR-149), tiêu đề thêm
+  "(gửi lại)"; gửi; ghi dòng 4.38 mới có resend_of.
+- **Output:** "Đã gửi lại email." / lỗi BR-152.
+- **Rules applied:** BR-150..BR-152, BR-157
+
 ## 7. Business rules (Quy tắc nghiệp vụ)
 | ID | Rule | Error message shown to user (VI) |
 |---|---|---|
@@ -1491,9 +1858,9 @@ Thông số lấy theo BR-75.
 | BR-81 | **Chi số chuyển đổi** (thêm 2026-11-23). Chi số (bỏ khoảng trắng thừa, in hoa) có trong danh sách 4.5.6 của bộ định mức -> lấy số của danh sách. Ngược lại tách chi số theo dấu "+" thành các phần, chi số chuyển đổi = tổng các phần: "nD" hoặc "nD/k" (filament) = n × k (không có "/k" thì k = 1); "N" hoặc "N/k" (spun, không có chữ D) = 5.316 ÷ (N ÷ k); "CB" = 20; "SP m" = số cộng thêm của spandex m (4.5.13, BR-84). n, N, m là số (cho phép số thập phân), k là số nguyên 1-9. Ví dụ: "75D/2 + CB" = 170; "20/2" = 531,6; "30 + 150D + 300D" = 627,2; "45 + 75D + SP 70" = 215,13. Phần không đúng dạng nào -> lỗi | Chi số "<chi số>" không đúng dạng. Ví dụ đúng: 75D/2 + CB, 30/2, 45 + 75D + SP 70. |
 | BR-82 | **Độ săn** (thêm 2026-11-23): số nguyên từ 50 đến 3.000 T/M | Độ săn <số> không hợp lệ: phải là số nguyên từ 50 đến 3.000 T/M. |
 | BR-83 | **Hệ sợi** (thêm 2026-11-23): gợi ý sẵn — chi số có chữ "D" (sau khi bỏ "SP m" và "CB") -> Filament; không có -> Spun. Sales chọn lại được; hệ sợi trên dòng (gợi ý hoặc sales chọn) dùng chọn dòng "SE - FILAMENT" / "SE - XƠ NGẮN" và tham số Se (BR-20). Gợi ý được điền khi chi số thay đổi và ô hệ sợi đang trống hoặc đang là gợi ý cũ | - |
-| BR-86 | **Gợi ý dòng Se** (thêm 2026-11-23): khi phiếu chưa có dòng Se nào và có dòng sợi tick Se (bước Tính lại / tạo phiếu), app tạo sẵn 1 dòng Se cho mỗi nhóm (hướng, chi số, độ săn) của các dòng sợi tick Se: Hướng = Dọc (WARP) / Ngang (WEFT); Độ săn = số trước "T/M" của sợi; Chi số đọc từ tên sợi: mỗi phần filament "…<n>D/…/<k>" -> "nD" (thêm "/k" khi k ≥ 2), spun "<N>/<k>" -> "N/k", có "CACBON" / "CARBON" / "C.TRANG" / "C.DEN" / "C TRANG" -> thêm "+ CB"; Hệ sợi theo BR-83; SL = sản lượng Se ước tính của các dòng sợi trong nhóm (BR-19). Đọc không ra chi số thì để trống ô Chi số. (sửa 2026-12-03 theo người dùng, chọn 1a và 2a sau khi so với file Excel của Sales: trước đây sợi carbon luôn thành dòng Se riêng và chi số lấy đúng tên sợi mua) **Sợi carbon** (tên theo BR-100 a) tick Se được se chung với 1 dòng sợi chính cùng hướng, cùng độ săn: chọn dòng có SL Se ước tính × (chi số chuyển đổi sợi carbon ÷ chi số chuyển đổi sợi chính) gần SL sợi carbon nhất (2 sợi se chung dài bằng nhau, giống BR-100 c); dòng sợi chính đó thành dòng Se riêng chi số "<chi số> + CB", SL = SL sợi chính + SL sợi carbon (ví dụ "75D + CB"); không có sợi chính cùng hướng, cùng độ săn thì sợi carbon thành dòng Se riêng như trước. **Sợi spun se đôi:** phần chi số spun không có số sợi ("60") lấy số sợi trong tên sợi của mã vải ("TR 60/2 (65/35) COMPACT - 800T/M" -> "60/2"); các dòng cùng hướng, chi số, độ săn gộp làm 1 dòng (ví dụ 45/1 và 45/2 -> 1 dòng "45/2"). Sợi filament giữ chi số theo tên sợi. Sales sửa / xóa / thêm dòng tự do; đã có dòng Se thì không tạo lại. (sửa 2026-11-23) Mỗi dòng Se ghi nhận "do app gợi ý" hay "sales đã sửa": khi tính, các dòng còn là gợi ý được tạo lại theo tick Se và sản lượng Se ước tính hiện tại (đổi tick Se, đổi số mét, đổi tỷ lệ… đều cập nhật); dòng sales đã sửa hoặc tự thêm giữ nguyên; dòng sales đã xóa không tạo lại. Phiếu có dòng Se lưu trước 2026-11-23 coi như "sales đã sửa" | - |
+| BR-86 | **Gợi ý dòng Se** (thêm 2026-11-23): khi phiếu chưa có dòng Se nào và có dòng sợi tick Se (bước Tính lại / tạo phiếu), app tạo sẵn 1 dòng Se cho mỗi nhóm (hướng, chi số, độ săn) của các dòng sợi tick Se: Hướng = Dọc (WARP) / Ngang (WEFT); Độ săn = số trước "T/M" của sợi; Chi số đọc từ tên sợi: mỗi phần filament "…<n>D/…/<k>" -> "nD" (thêm "/k" khi k ≥ 2), spun "<N>/<k>" -> "N/k", có "CACBON" / "CARBON" / "C.TRANG" / "C.DEN" / "C TRANG" -> thêm "+ CB"; Hệ sợi theo BR-83; SL = sản lượng Se ước tính của các dòng sợi trong nhóm (BR-19). Đọc không ra chi số thì để trống ô Chi số. (sửa 2026-12-03 theo người dùng, chọn 1a và 2a sau khi so với file Excel của Sales: trước đây sợi carbon luôn thành dòng Se riêng và chi số lấy đúng tên sợi mua) **Sợi carbon** (tên theo BR-100 a) tick Se được se chung với 1 dòng sợi chính cùng hướng, cùng độ săn: chọn dòng có SL Se ước tính × (chi số chuyển đổi sợi carbon ÷ chi số chuyển đổi sợi chính) gần SL sợi carbon nhất (2 sợi se chung dài bằng nhau, giống BR-100 c); dòng sợi chính đó thành dòng Se riêng chi số "<chi số> + CB", SL = SL sợi chính + SL sợi carbon (ví dụ "75D + CB"); không có sợi chính cùng hướng, cùng độ săn thì sợi carbon thành dòng Se riêng như trước. **Sợi spun se đôi:** phần chi số spun không có số sợi ("60") lấy số sợi trong tên sợi của mã vải ("TR 60/2 (65/35) COMPACT - 800T/M" -> "60/2"); các dòng cùng hướng, chi số, độ săn gộp làm 1 dòng (ví dụ 45/1 và 45/2 -> 1 dòng "45/2"). Sợi filament giữ chi số theo tên sợi. Sales sửa / xóa / thêm dòng tự do; đã có dòng Se thì không tạo lại. (sửa 2026-11-23) Mỗi dòng Se ghi nhận "do app gợi ý" hay "sales đã sửa": khi tính, các dòng còn là gợi ý được tạo lại theo tick Se và sản lượng Se ước tính hiện tại (đổi tick Se, đổi số mét, đổi tỷ lệ… đều cập nhật); dòng sales đã sửa hoặc tự thêm giữ nguyên; dòng sales đã xóa không tạo lại. Phiếu có dòng Se lưu trước 2026-11-23 coi như "sales đã sửa". (sửa 2026-12-04: trước đây các dòng sợi Ngang cùng chi số, cùng độ săn luôn gộp thành 1 dòng giữ chi số 1 sợi, ví dụ EC 75D + EY 75D -> "75D") **Sợi Ngang se chung nhiều sợi:** theo BR-159 (ví dụ EC 75D + EY 75D -> "75D/2") | - |
 | BR-87 | (bỏ từ 2026-11-26, thay bằng BR-100) **Gợi ý cone** (thêm 2026-11-23): SL cone 1 điền sẵn = tổng SL các dòng Se Ngang; chi số cone 1 điền sẵn = chi số của dòng Se Ngang nếu các dòng Se Ngang chỉ có 1 chi số (nhiều chi số thì để trống để sales nhập). Giá trị gợi ý hiện ngay trong ô và tự cập nhật khi dòng Se Ngang đổi, tới khi sales tự sửa ô đó; sales sửa thì giữ số của sales. Không có Se Ngang thì để trống | - |
-| BR-100 | **Gợi ý bảng cone – sợi se chung / se riêng** (thêm 2026-11-26, thay BR-87). Dựa trên các dòng Se Ngang (4.13). (a) Dòng Se Ngang là **sợi phụ** khi các dòng sợi Ngang tick Se có cùng chi số và độ săn với nó có tên chứa BR1, WHITE C, BLACK C, CARBON, CACBON, C.TRANG, C.DEN, C TRANG (carbon) hoặc SPANDEX (spandex), hoặc khi chi số của dòng chỉ là "CB" hay "SP m"; các dòng khác là **sợi chính**. (b) Mỗi sợi chính = 1 cone; các dòng Se Ngang cùng chi số và độ săn gộp làm 1 (cộng SL). (c) Mỗi sợi phụ se chung với 1 sợi chính: chọn trong các sợi chính cùng độ săn (không có thì xét mọi sợi chính) sợi có SL × (chi số chuyển đổi sợi phụ ÷ chi số chuyển đổi sợi chính) gần SL sợi phụ nhất (2 sợi se chung dài bằng nhau); không có sợi chính nào thì sợi phụ thành 1 cone riêng. (d) Cone se chung: SL = SL sợi chính + SL các sợi phụ đi kèm; chi số = chi số sợi chính, nối " + " với phần của từng sợi phụ: carbon -> "CB" (sửa 2026-12-02 theo người dùng: mọi sợi carbon, kể cả tên BR1 / WHITE C / BLACK C; trước đây chỉ khi chi số có "CB", còn lại ghi chi số như "150D + 30D"), spandex -> "SP m" (m = số D của spandex), còn lại -> chi số sợi phụ. Ví dụ "150D + CB" (BR1 30D/6F/1 se chung với 150D), "75D/2 + CB", "40/2 + SP 40". (e) Thứ tự dòng = thứ tự sợi chính trong bảng Se. (f) Có từ 2 sợi chính cùng độ săn với một sợi phụ -> cảnh báo không chặn. (g) Dòng gợi ý được tạo lại mỗi lần tính theo dòng Se Ngang hiện tại; dòng sales đã sửa hoặc tự thêm giữ nguyên; dòng gợi ý sales đã xóa không tạo lại; một cone gợi ý trùng chi số với dòng sales đã sửa thì không tạo thêm; costsheet lưu trước 2026-11-26 có cone sales đã gõ thì giữ nguyên các dòng cone, không gợi ý thêm (giống dòng Se lưu trước, BR-86). (h) Không có dòng Se Ngang -> không có dòng gợi ý; bảng cone ẩn trừ khi phiếu đã có dòng cone (giữ để không mất số) | Kiểm tra lại cone: sợi <sợi phụ> có thể se chung với <sợi chính 1> hoặc <sợi chính 2>. |
+| BR-100 | **Gợi ý bảng cone – sợi se chung / se riêng** (thêm 2026-11-26, thay BR-87). Dựa trên các dòng Se Ngang (4.13). (a) Dòng Se Ngang là **sợi phụ** khi các dòng sợi Ngang tick Se có cùng chi số và độ săn với nó có tên chứa BR1, WHITE C, BLACK C, CARBON, CACBON, C.TRANG, C.DEN, C TRANG (carbon) hoặc SPANDEX (spandex), hoặc khi chi số của dòng chỉ là "CB" hay "SP m"; các dòng khác là **sợi chính**. (b) Mỗi sợi chính = 1 cone; các dòng Se Ngang cùng chi số và độ săn gộp làm 1 (cộng SL). (sửa 2026-12-04) Dòng Se Ngang se chung nhiều sợi (BR-159, chi số "nD/2") là 1 sợi chính, cone dùng đúng chi số đó ("75D/2"; có sợi carbon đi kèm -> "75D/2 + CB"); trước đây cone ghi chi số 1 sợi ("75D"). (c) Mỗi sợi phụ se chung với 1 sợi chính: chọn trong các sợi chính cùng độ săn (không có thì xét mọi sợi chính) sợi có SL × (chi số chuyển đổi sợi phụ ÷ chi số chuyển đổi sợi chính) gần SL sợi phụ nhất (2 sợi se chung dài bằng nhau); không có sợi chính nào thì sợi phụ thành 1 cone riêng. (d) Cone se chung: SL = SL sợi chính + SL các sợi phụ đi kèm; chi số = chi số sợi chính, nối " + " với phần của từng sợi phụ: carbon -> "CB" (sửa 2026-12-02 theo người dùng: mọi sợi carbon, kể cả tên BR1 / WHITE C / BLACK C; trước đây chỉ khi chi số có "CB", còn lại ghi chi số như "150D + 30D"), spandex -> "SP m" (m = số D của spandex), còn lại -> chi số sợi phụ. Ví dụ "150D + CB" (BR1 30D/6F/1 se chung với 150D), "75D/2 + CB", "40/2 + SP 40". (e) Thứ tự dòng = thứ tự sợi chính trong bảng Se. (f) Có từ 2 sợi chính cùng độ săn với một sợi phụ -> cảnh báo không chặn. (g) Dòng gợi ý được tạo lại mỗi lần tính theo dòng Se Ngang hiện tại; dòng sales đã sửa hoặc tự thêm giữ nguyên; dòng gợi ý sales đã xóa không tạo lại; một cone gợi ý trùng chi số với dòng sales đã sửa thì không tạo thêm; costsheet lưu trước 2026-11-26 có cone sales đã gõ thì giữ nguyên các dòng cone, không gợi ý thêm (giống dòng Se lưu trước, BR-86). (h) Không có dòng Se Ngang -> không có dòng gợi ý; bảng cone ẩn trừ khi phiếu đã có dòng cone (giữ để không mất số) | Kiểm tra lại cone: sợi <sợi phụ> có thể se chung với <sợi chính 1> hoặc <sợi chính 2>. |
 | BR-101 | **Cần chú ý** (thêm 2026-11-27, Màn hình 3): mỗi phiếu chờ duyệt có 1 ô chữ ngắn, các mục nối bằng " · ", không có mục nào thì để trống. Costsheet: "GP dưới ngưỡng <y>%" khi GP% < gp_threshold; "OP dưới ngưỡng <y>%" khi OP% < op_threshold; "Độ co <x>%" khi độ co ≤ 5% (BR-14) hoặc có lý do ngoại lệ độ co; "Sửa <n> tham số" khi sales sửa n tham số (4.18); "Sửa thông số vải" khi fabric_overridden; "Sửa chi phí phát sinh" khi phiếu có chi phí phát sinh do ngành báo giá. Phiếu gia công nhuộm: "%GP phiếu dưới ngưỡng <y>%"; "<n> dòng %GP dưới ngưỡng"; "<n> dòng báo giá riêng". GP% / OP% (và %GP) dưới ngưỡng tô đỏ trong bảng | - |
 | BR-102 | **Duyệt nhiều phiếu** (thêm 2026-11-27): mỗi phiếu được kiểm tra riêng như khi duyệt một phiếu (đang Chờ duyệt, người duyệt có quyền theo BR-53 / BR-99); phiếu không đạt thì không duyệt và báo lý do, không làm hỏng việc duyệt các phiếu khác. Phiếu có "Cần chú ý" vẫn duyệt được, chỉ được liệt kê riêng trong hộp xác nhận | Không duyệt được <số>: Costsheet không ở trạng thái Chờ duyệt. / Không duyệt được <số>: Bạn không có quyền duyệt costsheet này. |
 | BR-103 | **So với phiên bản đã duyệt** (thêm 2026-11-27, Màn hình 3): costsheet phiên bản n ≥ 2 hiện "Giá bán trước → nay" và "GP% trước → nay", "trước" = phiên bản gần nhất có trạng thái Đã duyệt, Đã chốt đơn hoặc Đã thay thế; không có phiên bản như vậy (v1, hoặc chưa bản nào được duyệt) thì 2 ô để trống | - |
@@ -1509,7 +1876,7 @@ Thông số lấy theo BR-75.
 | BR-112 | **Chỗ lệch (gap)** (thêm 2026-12-02), chỉ so phần ô có dữ liệu ở quy trình thật (BR-114): (a) Nguyên liệu: chữ ngành ghi khác Nguyên liệu nhuộm trên phiếu (so không dấu, không phân biệt hoa thường) -> "Nguyên liệu: ngành <x>, Sales <y>"; (b) Cấp màu: tương tự; TCDN coi Middle = Medium; (c) chỉ TCDN, khi có Quy trình: các công đoạn / tính năng / gia công ngoài cần thêm theo BR-108, BR-109 (quy trình trừ quy trình chuẩn của nguyên liệu trên phiếu) so với công đoạn ngoài quy trình (đếm cả số lần xử lý thêm), tính năng đặc biệt, gia công ngoài Sales đã nhập: có trong quy trình mà Sales không có -> "Thiếu: <tên>"; Sales có mà quy trình không có -> "Dư: <tên>"; tên chưa ghép được -> "Chưa ghép được: <tên>"; (d) HCM: chưa so công đoạn (chưa có bảng đổi tên), hiện nguyên văn quy trình để ngành tự đối chiếu. Không có quy trình thật hoặc các ô để trống -> không so, hiện "Không có dữ liệu để so, ngành tự kiểm theo số Sales nhập." | - |
 | BR-113 | **Từ chối** (thêm 2026-12-02): bắt buộc lý do ≥ 5 ký tự. Phiếu Chờ duyệt -> chuyển Trả lại như UC-22 với lý do "Ngành <ngành> từ chối: <lý do>", lịch sử ghi "Trả lại" kèm lý do trên; Sales sửa ngay trên phiếu rồi gửi duyệt lại. Phiếu gia công: từ chối 1 dòng -> cả phiếu Trả lại. Phiếu Đã duyệt / Đã chốt đơn -> giữ nguyên trạng thái, Sales thấy ở Việc chờ tôi "Ngành yêu cầu" để tạo phiên bản mới (UC-23) | Vui lòng nhập lý do từ chối (ít nhất 5 ký tự). |
 | BR-114 | **Ghép OC** (thêm 2026-12-02): Số OC so không phân biệt hoa thường, bỏ khoảng trắng, phải trùng nguyên chuỗi (kể cả đuôi ".1"). Costsheet: Số OC đầu phiếu; phiếu gia công: Số OC của dòng. Nhiều phiếu cùng OC -> lấy phiên bản đang dùng mới nhất. Quy trình thật của 1 phiếu: dòng của ngành có OC trùng (file OC mới nhất trước, rồi quy trình ngành 4.25); phiếu chưa có OC -> không có quy trình thật (ngành có thể yêu cầu Sales nhập OC, BR-115) | - |
-| BR-115 | **Yêu cầu Sales** (thêm 2026-12-02): (a) "Tính giá cho OC": OC chưa có phiếu Chờ duyệt trở đi; tự chuyển "Sales đã hoàn thiện" khi có costsheet / dòng phiếu gia công mang OC đó tới Chờ duyệt; (b) "Nhập OC cho phiếu": phiếu chưa có OC; tự "Sales đã hoàn thiện" khi phiếu (hoặc phiên bản mới của nó) có Số OC. Yêu cầu "Sales đã hoàn thiện" hiện cho ngành ở Màn hình 9 với nút "Mở phiếu"; ngành kiểm xong thì yêu cầu thành "Đã đóng"; ngành tự đóng được. Không gửi email (ngoài khả năng của app): báo trong app + xuất Excel F-12 để ngành tự gửi. Một OC chỉ có 1 yêu cầu đang mở mỗi ngành | OC <số> đã có yêu cầu đang chờ Sales (<số yêu cầu>). |
+| BR-115 | **Yêu cầu Sales** (thêm 2026-12-02): (a) "Tính giá cho OC": OC chưa có phiếu Chờ duyệt trở đi; tự chuyển "Sales đã hoàn thiện" khi có costsheet / dòng phiếu gia công mang OC đó tới Chờ duyệt; (b) "Nhập OC cho phiếu": phiếu chưa có OC; tự "Sales đã hoàn thiện" khi phiếu (hoặc phiên bản mới của nó) có Số OC. Yêu cầu "Sales đã hoàn thiện" hiện cho ngành ở Màn hình 9 với nút "Mở phiếu"; ngành kiểm xong thì yêu cầu thành "Đã đóng"; ngành tự đóng được. Không gửi email (ngoài khả năng của app): báo trong app + xuất Excel F-12 để ngành tự gửi (sửa 2026-12-03: app gửi email E-06 cho Sales nhận yêu cầu, BR-148; báo trong app và F-12 giữ nguyên). Một OC chỉ có 1 yêu cầu đang mở mỗi ngành | OC <số> đã có yêu cầu đang chờ Sales (<số yêu cầu>). |
 | BR-116 | **File OC ngành** (thêm 2026-12-02): F-11; thiếu cột OC -> "File OC không có cột OC."; dòng không có OC bỏ qua; OC trùng trong file giữ dòng cuối; quá 2.000 dòng -> từ chối cả file | File OC không có cột OC. / File OC quá 2.000 dòng, vui lòng chia nhỏ. |
 | BR-117 | **Duyệt hàng loạt** (thêm 2026-12-02): chỉ các dòng ghép được của 1 lần tải, đang Chờ kiểm; dòng đã Đã duyệt / Từ chối trước đó không đổi; dòng có chỗ lệch nhưng ngành không đánh Từ chối cũng được duyệt (người dùng chọn 3a); hỏi lại 1 lần trước khi làm | Dòng <n>: vui lòng nhập lý do từ chối. |
 | BR-118 | **Gợi ý Sales** (thêm 2026-12-02): theo khách hàng (cột Buyer của file OC hoặc ngành chọn): Sales lập costsheet / phiếu gia công gần nhất cho khách đó (so tên không dấu, không phân biệt hoa thường); không có -> để trống, ngành chọn từ danh sách người có vai trò Sales / Trưởng team / SO. (sửa 2026-12-02 theo người dùng: không gợi ý và không đưa vào ô chọn người lập phiếu team SO; OC đã có phiếu Nháp thì vẫn ghi đúng người lập phiếu đó) | - |
@@ -1524,6 +1891,34 @@ Thông số lấy theo BR-75.
 | BR-129 | **Lỗi không tạo phiếu** (thêm 2026-12-02, người dùng chọn 6b; vòng 2 "ok"): có bất kỳ lỗi nào thì không tạo phiếu, hiện hết lỗi, mỗi lỗi ghi ô / dòng trong file. Lỗi: thiếu Khách hàng / Thị trường / Loại đơn hàng / Hình thức bán / Mặt hàng / Số lượng; khách hàng không có trong danh mục (4.9) (sửa 2026-12-03, người dùng chọn 3a: tên trong file không trùng tên danh mục nhưng nằm trong đúng 1 tên của danh mục, không phân biệt hoa thường, dấu, thì app lấy tên danh mục và ghi điểm bất thường nhóm "Khách hàng"; nằm trong nhiều tên thì báo lỗi; trước đây phải trùng tên); giá trị không có trong danh sách (thị trường, loại đơn, hình thức bán, nguyên liệu, cấp màu, công đoạn, tính năng, hóa chất WR…); mã vải không có (BR-03); dòng sợi trong file khác dòng sợi của mã vải (thiếu, dư hoặc khác tên); dòng sợi có tỷ lệ > 0 mà không có giá; ô số không phải số (sửa 2026-12-02 vòng 3: bỏ lỗi chi số / độ săn của bảng Se, cone vì app tự xác định, chỗ khác thành điểm bất thường BR-131); chưa có tỷ giá / bộ định mức (BR-61, BR-62) | Ô <ô> (<nhãn>): vui lòng nhập <tên>. / Ô <ô>: khách hàng "<tên>" chưa có trong danh mục khách hàng. / Ô E4: khách hàng "<tên>" khớp nhiều tên trong danh mục (<các tên>). Hãy ghi đúng tên khách hàng. / Ô <ô>: "<giá trị>" không có trong danh sách <tên danh sách>. / Dòng sợi <WARP/WEFT>: file có "<tên>" nhưng mã vải <mã> không có sợi này. / Dòng sợi <WARP/WEFT>: mã vải <mã> có sợi "<tên>" nhưng file không có. / Ô <ô>: sợi "<tên>" chưa có giá. / Ô <ô>: "<giá trị>" không phải số. |
 | BR-130 | **So sánh Excel – App** (thêm 2026-12-02, người dùng chọn 3a; vòng 2 "ok"): các phần: Sợi + tiêu hao (Excel ô "CP Sợi + Tiêu Hao" dòng VND = tiền sợi ÷ (mét mộc × (1 − % mộc B, C)), sửa 2026-12-02 sau khi thử file thật: trước đây chia số mét đặt), Se ("Chi phí Se Ngành Dệt" VND), Dệt ("CM Dệt" VND), Nhuộm (đơn giá nhuộm đ/m), Giá vốn (VND), Giá bán (VND), GP % — so với kết quả app vừa tính. Chênh lệch = App − Excel; % = chênh lệch ÷ Excel. Dòng lệch quá 1% tô màu để Sales chú ý; không chặn việc tạo phiếu. Bảng lưu cùng 4.31, không tính lại khi phiếu sửa sau đó | - |
 | BR-131 | **Điểm bất thường của file** (thêm 2026-12-02, vòng 3 người dùng "ok": 1a 2a 3a 4a): app so file với cách app tự xác định, mỗi chỗ khác là 1 dòng 4.31b; không chặn tạo phiếu (lỗi thật vẫn theo BR-129). Kiểm: (a) tick Se / tick Hồ từng sợi: file khác app; (b) bảng Se: dòng có trong file mà app không có / app có mà file không có (theo hướng, chi số, độ săn), cùng dòng mà số kg lệch quá 1%; (c) bảng cone: chi số khác hoặc số kg lệch quá 1%; (d) tỷ lệ sợi trong file khác tỷ lệ của mã vải quá 0,1 điểm %; (e) tỷ giá trong file khác tỷ giá app dùng (BR-61); (f) tham số trong file khác bộ tham số chung (BR-128 d); (g) công đoạn nhuộm TCDN: công đoạn ngoài quy trình trong file thiếu / dư so với quy trình ngành của mã hàng (BR-107, như nút "Lấy công đoạn"); không có quy trình ngành thì không so; (h) phần giá lệch quá 1% trong bảng so sánh (BR-130). Danh sách hiện lúc kiểm tra file và lưu cùng phiếu | - |
+| BR-132 | **Bảng đơn giá hóa chất** (thêm 2026-12-03, người dùng chọn: SO tải, 6a): F-16 đọc từ dòng tiêu đề có "Material Name"; dòng tên trống bỏ qua; dòng đơn giá trống hoặc 0 bỏ qua kèm cảnh báo (file hiện có 26 dòng như vậy); đơn giá không phải số -> lỗi. Loại tiền trống -> **USD khi đơn giá gốc < 500, ngược lại VND** (như công thức ô D của sheet "Don gia HC"); file mẫu app xuất có cột Loại tiền đã điền để SO sửa về sau. Đơn giá đ/kg = đơn giá gốc (VND) hoặc đơn giá gốc × tỷ giá của bảng (USD). Tên trùng: dùng dòng đầu tiên (như VLOOKUP của file) và cảnh báo. Hóa chất pha (4.32b) tính theo số phần. Báo giá dùng bảng có ngày hiệu lực ≤ ngày tính, mới nhất. Hóa chất trong toa không có trong bảng: tính 0, cảnh báo, không gửi duyệt được | Dòng <n>: đơn giá của <tên> phải là số. / Dòng <n>: <tên> chưa có đơn giá, không lưu dòng này. / Dòng <n>: loại tiền phải là VND hoặc USD. / Hóa chất <tên> có <k> dòng, app dùng dòng <n>. / Đã có bảng đơn giá hóa chất hiệu lực từ <ngày>. / Chưa có bảng đơn giá hóa chất hiệu lực vào ngày <ngày>. / Hóa chất <tên> chưa có trong bảng đơn giá hóa chất: đang tính 0. |
+| BR-133 | **Giá Coating** (thêm 2026-12-03, theo trang Coating; người dùng chọn 1a): mỗi lớp keo: gam hóa chất i / m = phần i ÷ Σ phần của lớp × G/Y keo ÷ 0,9144 × 1,03 (hao 3%); giá lớp = Σ gam i × đơn giá i (đ/kg) ÷ 1.000. Giá mã (đ/m) = Σ các lớp (không giới hạn số lớp; file cộng tối đa 4). **Mọi hóa chất trong toa đều được tính** (sửa so với file: công thức ô CA của file dừng ở cột EJ nên bỏ sót NEOSEED NR-8800 và JS-177T; CT-306, CT-385, CT-390 vì vậy cao hơn file). USD/m = đ/m ÷ tỷ giá tháng của ngày tính (4.4) | Lớp <n>: G/Y keo phải lớn hơn 0. / Lớp <n>: chưa có hóa chất. |
+| BR-134 | **Giá Bonding** (thêm 2026-12-03, người dùng chọn 3a): gam keo / m = gam keo / m2 × khổ (inch) × 0,0254 (khổ mặc định 60 inch -> × 1,524, như cột R của file); gam hóa chất i = phần i ÷ Σ phần × gam keo / m × 1,03; giá = Σ gam i × đơn giá i ÷ 1.000 | Gam keo / m2 phải lớn hơn 0. |
+| BR-135 | **Giá Santa** (thêm 2026-12-03, người dùng chọn 2a): gam hóa chất i / m = 100 × nồng độ i (g/l) ÷ số yard vải cho 100 lít ÷ 0,9144 × 1,03; giá = Σ gam i × đơn giá i ÷ 1.000. Thiếu số yard vải cho 100 lít -> trạng thái giá **"Chưa đủ toa"** (không phải 0): Sales không chọn được, không gửi duyệt được | Santa <mã>: chưa có số yard vải cho 100 lít. |
+| BR-136 | **Tính năng đặc biệt và đổi đơn vị** (thêm 2026-12-03): Tính năng đặc biệt = đơn giá đ/m gõ tay (> 0). Mọi loại: USD/m = đ/m ÷ tỷ giá; đ/yard = đ/m × 0,9144; USD/yard = đ/yard ÷ tỷ giá (như sheet "Báo giá") | Vui lòng nhập đơn giá tính năng đặc biệt. |
+| BR-137 | **Mã dòng giá và phiên bản** (thêm 2026-12-03, người dùng chọn 5a): dòng từ file F-17 giữ mã của file (cột Mã SO; trống thì đánh như công thức của file: theo thứ tự các dòng có giá); dòng mới = số lớn nhất của loại + 1 (ít nhất 3 chữ số). Sửa dòng Đã duyệt tạo phiên bản mới cùng mã; Sales dùng phiên bản Đã duyệt mới nhất; mọi phiên bản giữ lại. Cùng loại + tên SY + khách hàng + gia công + quy trình đã có dòng đang dùng -> cảnh báo (vẫn lưu được) | Đã có <mã> cùng tên SY, khách hàng, gia công, quy trình. |
+| BR-138 | **Trạng thái báo giá hóa chất** (thêm 2026-12-03, người dùng chọn 7a): Nháp -> Chờ duyệt (người lập / SO) -> Đã duyệt hoặc Trả lại (Trưởng ngành TCDN / SO; trưởng ngành duyệt được cả báo giá mình lập); Trả lại -> sửa -> Chờ duyệt; Đã duyệt -> Ngưng dùng (Trưởng ngành / SO). Chỉ dòng Đã duyệt hiện cho Sales | Chỉ Trưởng ngành TCDN được duyệt báo giá. / Vui lòng nhập lý do trả lại. |
+| BR-139 | **Giá hóa chất đổi** (thêm 2026-12-03, người dùng chọn 2a vòng 2): bảng đơn giá mới không đổi báo giá Đã duyệt; "Tính lại theo giá mới" (UC-79) tạo phiên bản mới Chờ duyệt. Phiếu của Sales giữ giá đã chọn (quote_price); khi mã có phiên bản Đã duyệt mới khác giá và phiếu còn sửa được thì hiện nhắc kèm nút "Dùng giá mới" | <mã> có giá mới <x> đ/m (cập nhật <ngày>). Bấm "Dùng giá mới" để cập nhật. |
+| BR-140 | **Tính báo giá từng mặt hàng** (thêm 2026-12-03, người dùng chọn 4a: như cách tính costsheet của Sales): co = 1 − mật độ ngang mộc ÷ mật độ ngang TP (< 0 thì 0). Mỗi công đoạn: tiêu hao t mặc định = tiêu hao (%) của dòng "công đoạn costsheet" (4.5.14) trong 4.5.10 của bộ định mức theo ngày tính (không có -> 0); chia co mặc định **Có**, trừ xưởng Phụ trợ (như BR-25 c); người báo giá sửa được cả hai. 6 khoản k (đ/m) = đơn giá phút k × thời gian ÷ sản lượng ÷ (1 − co nếu chia co) ÷ (1 − t). Hóa chất (đ/m): bảng 4.34b = Σ (lượng ÷ sản lượng × đơn giá đ/kg) ÷ (1 − co nếu chia co) ÷ (1 − t); hoặc mã dòng giá = giá đ/m của mã ÷ (1 − t) (như Coating / Bonding / Santa ở BR-25 c). Tổng = Σ công đoạn; USD = ÷ tỷ giá tháng. (Khác file: file gõ tay tiêu hao từng dòng – thường 4% công đoạn nhuộm, 1% còn lại – và chia hóa chất theo tiêu hao chung; tiêu hao nhuộm chung được costsheet tính ở số mét khi dùng báo giá làm chi phí phát sinh) | Mật độ ngang thành phẩm phải lớn hơn 0. / Công đoạn <tên> chưa có đơn giá theo phút trong bộ định mức. / Dòng <n>: thời gian và sản lượng phải lớn hơn 0. |
+| BR-141 | **Báo giá từng mặt hàng – số, phiên bản, trạng thái** (thêm 2026-12-03): số `BGMH-YYYY-NNNNN` tăng dần trong năm; trạng thái như BR-138; gửi duyệt cần ≥ 1 công đoạn và không còn hóa chất tính 0 (BR-132) hay mã dòng giá chưa duyệt; sửa bản Đã duyệt tạo phiên bản mới, phiên bản cũ vẫn dùng đến khi bản mới được duyệt; kết quả 4.34c lưu cùng phiên bản (không tự tính lại khi định mức đổi) | Báo giá chưa có công đoạn nào. / Còn hóa chất chưa có đơn giá: <tên>. |
+| BR-142 | **Sales chọn giá hóa chất** (thêm 2026-12-03, người dùng chọn 3a vòng 1): chỉ phiếu TCDN; công đoạn Coating -> mã CT, Santa -> SA, Bonding -> BD, dòng tính năng đặc biệt -> DB; chỉ dòng Đã duyệt (Santa "Chưa đủ toa" không hiện). Gợi ý tên SY theo thứ tự: tên SY đã chọn trước đây cho mã vải này (app nhớ cặp mã vải – tên SY mỗi lần chọn), tên hàng SY của mã vải (4.1), mã vải. Khách hàng: dòng của khách hàng trên phiếu và dòng "Tất cả khách hàng". Chọn xong: giá hóa chất = giá đ/m của mã, lưu quote_code / quote_price / quote_date. Sales sửa giá khác quote_price -> bắt buộc lý do; người duyệt phiếu thấy "Sửa giá hóa chất: <mã> <giá cũ> -> <giá mới> (<lý do>)". Dòng gõ tay không có mã vẫn tính như trước (BR-25) | Chưa có giá cho tên hàng <SY>. Bấm "Yêu cầu báo giá" để gửi ngành TCDN. / Vui lòng nhập lý do sửa giá hóa chất. |
+| BR-143 | **Sales chọn báo giá từng mặt hàng** (thêm 2026-12-03): costsheet TCDN – phần Chi phí phát sinh: 7 khoản = tổng 7 khoản của báo giá (4.34c) Đã duyệt, tên chi phí = "<số báo giá> <mã hàng>", loại quy trình và tiêu hao vẫn do Sales chọn như trước (BR-25 f); phiếu gia công nhuộm TCDN – "Báo giá riêng từng mặt hàng" của dòng = 7 khoản đó (BR-93). Sửa số khác báo giá -> lý do (extra_cost_reason). Báo giá cùng mã vải / OC hiện trước | Vui lòng nhập lý do sửa chi phí phát sinh. |
+| BR-144 | **Yêu cầu báo giá** (thêm 2026-12-03, người dùng chọn 4a vòng 1, 7a vòng 2): loại Hóa chất (từ dòng công đoạn / tính năng) -> người báo giá hóa chất; loại Quy trình (từ Chi phí phát sinh / báo giá riêng) -> người báo giá quy trình. Trạng thái: Mới -> Đang báo giá (người nhận) -> Chờ duyệt (khi báo giá trả lời được gửi duyệt) -> Đã có giá (trưởng ngành duyệt, hoặc ngành chọn giá Đã duyệt có sẵn) / Từ chối (lý do); Sales hủy được khi chưa Đã có giá. Đã có giá: nếu phiếu ở Nháp / Trả lại và dòng còn đó, app tự điền giá (BR-142 / BR-143), tính lại, lưu, ghi lịch sử "Ngành TCDN báo giá <mã>"; ngược lại Sales thấy ở Việc chờ tôi. Phiếu còn yêu cầu Mới / Đang báo giá / Chờ duyệt thì **lưu nháp được, không gửi duyệt được** | Phiếu còn yêu cầu báo giá <số> chưa có giá. Chờ ngành TCDN báo giá hoặc hủy yêu cầu. / Vui lòng nhập lý do từ chối. |
+| BR-145 | **Quyền đợt 2** (thêm 2026-12-03): SO: mọi việc. `TCDN_BAO_GIA_HC`: UC-75, UC-76, UC-77, UC-79, UC-81, UC-88 (loại Hóa chất). `TCDN_BAO_GIA_QT`: UC-77, UC-79, UC-82, UC-83, UC-88 (loại Quy trình). `TRUONG_NGANH_TCDN`: UC-78 và xem mọi báo giá, yêu cầu. 3 vai trò TCDN xem bảng đơn giá hóa chất. Sales, Trưởng team, Trưởng đơn vị: xem báo giá Đã duyệt, UC-85..UC-87, UC-89 | Bạn không có quyền <việc>. |
+| BR-146 | **Khách hàng trong báo giá** (thêm 2026-12-03, người dùng chọn 7a vòng 1): khi tải F-17 tên khách hàng ghép với danh mục 4.9: trùng (không phân biệt hoa thường, dấu cách, dấu gạch) -> lấy; đúng 1 tên trong danh mục chứa tên trong file (hoặc ngược lại) -> lấy; còn lại hiện bảng "Khách hàng chưa ghép được" để người tải chọn khách hàng hoặc "Tất cả khách hàng" trước khi lưu. Ô trống = Tất cả khách hàng. (sửa 2026-12-03 khi thử file thật có 107 tên không có trong danh mục: chữ "TẤT CẢ KHÁCH HÀNG" / "TAT CA K.HANG"… = Tất cả khách hàng; có ô "Giữ nguyên tên như trong file cho các tên không chọn" – dòng giá giữ tên khách hàng như file, Sales chỉ thấy khi khách hàng của phiếu trùng tên) | Còn <n> tên khách hàng chưa ghép được. Chọn khách hàng cho từng tên rồi lưu lại. |
+| BR-147 | **Thuốc nhuộm đặc biệt (Cation / AK)** (thêm 2026-12-03, người dùng chọn 8a vòng giao diện; theo trang `Cation&AK`): loại báo giá hóa chất thứ 5, mã `TN-001…`, gồm mã hàng, màu, số bài thuốc (BT no.), quy trình chuẩn "Nhuộm tiêu chuẩn-<NL>-<cấp màu>" (4.5.10), g/m tính (mặc định 250) và các dòng (công đoạn Nhuộm cao áp / Nhuộm Kuster, hóa chất, nồng độ, đơn vị % hoặc g/l). Mỗi dòng: nước (lít / m) = g/m × tỷ lệ nước ÷ 1.000 × độ ép (cao áp: 10 và 100%; Kuster: 1 và 60%); lượng (kg / m) = (cao áp và đơn vị % : nồng độ ÷ 100 × g/m; còn lại: nồng độ × nước) ÷ 1.000 × 1,1; tiền = lượng × đơn giá đ/kg. Cộng 1 lần cho bài thuốc: hóa chất CPB theo nguyên liệu (4.5.11) × số lần "CPB" trong quy trình chuẩn, hóa chất Mercerzing (4.5.11) × số lần "Mercerzing", Suse = g/m × 10 ÷ 1.000 × 0,15 ÷ 1.000 × đơn giá ACETIC ACID (CH3COOH) 98% × số lần "Suse". Giá = Σ (đ/m cho vải g/m tính). Trạng thái, phiên bản, duyệt như BR-137, BR-138. Tải sẵn 2 bài thuốc đủ của file (EF23700219 Navy/White 2409052-00-0-A-00; EM25640020); dòng thiếu mã hàng bỏ qua kèm cảnh báo. Sales (phiếu TCDN chọn Phẩm nhuộm đặc biệt) bấm "Chọn giá" ở ô Giá hóa chất thuốc nhuộm: lọc theo mã vải và màu, chỉ dòng Đã duyệt; điền giá như BR-142 (giá này là đ/m cho vải 250 g/m như ô hiện có, BR-25 a) | Chưa có giá thuốc nhuộm đặc biệt cho mã <mã vải>. Bấm "Yêu cầu báo giá" để gửi ngành TCDN. |
+| BR-148 | **Các loại email và người nhận** (thêm 2026-12-03, người dùng chọn 1a..e vòng 1): E-01 costsheet chờ duyệt (UC-20, không gửi khi Duyệt tự động BR-35) -> người duyệt theo BR-53 trừ SO: trưởng team của team phiếu + trưởng đơn vị (phiếu team "SO": trưởng đơn vị). E-02 costsheet đã duyệt / bị trả lại (UC-21, UC-22, UC-47) -> người lập; trả lại kèm lý do. E-03 phiếu gia công chờ duyệt (UC-43) -> như E-01. E-04 phiếu gia công đã duyệt / bị trả lại (UC-43, UC-48) -> người lập. E-05 ngành từ chối (UC-58, UC-63) -> người lập phiếu, kèm ngành và lý do (phiếu Chờ duyệt chuyển Trả lại thì chỉ gửi E-05, không gửi thêm E-02). E-06 ngành gửi yêu cầu Sales (UC-60) -> Sales nhận. E-07 yêu cầu báo giá mới (UC-87) -> mọi người có vai trò báo giá đúng loại (BR-144). E-08 yêu cầu báo giá có kết quả "Đã có giá" / "Từ chối" (UC-88, BR-144) -> Sales gửi yêu cầu. E-09 báo giá hóa chất / báo giá từng mặt hàng chờ duyệt (UC-77, UC-79) -> mọi Trưởng ngành TCDN; 1 lần gửi duyệt nhiều dòng = 1 email. E-10 báo giá đã duyệt / trả lại (UC-78) -> người lập; 1 lần duyệt nhiều dòng = 1 email cho mỗi người lập. E-11 bảng đơn giá hóa chất mới (UC-73) -> người báo giá hóa chất + Trưởng ngành TCDN, kèm số báo giá Đã duyệt sẽ đổi giá nếu tính lại (như UC-79 xem trước). E-12 báo cáo doanh thu ngành (BR-155). E-13 Việc chờ tôi buổi sáng (BR-154). E-14 gửi bằng tay (BR-156). Người nhận trùng nhau chỉ nhận 1 email | - |
+| BR-149 | **Bỏ qua người nhận** (thêm 2026-12-03, người dùng chọn 7a vòng 1 và vòng 2): không gửi cho chính người làm việc dẫn tới email; người chưa có email (4.36) và người đã tắt loại email đó (4.37) bị bỏ qua, ghi vào 4.38 skipped. Sau khi bỏ không còn ai -> không gửi, 4.38 trạng thái "Không có người nhận". E-14 không áp dụng công tắc 4.37 (người gửi tự chọn) | - |
+| BR-150 | **Hộp thư gửi** (thêm 2026-12-03, người dùng chọn 4a vòng 1): mọi email gửi từ **hộp thư chung của ứng dụng** (quản trị viên điền trên trang quản trị, thẻ "Email ứng dụng"). Chưa có hộp thư chung: email gửi khi có việc và email gửi bằng tay đi bằng email riêng của người đang bấm (người đó tự điền ở "Email của tôi", menu trái dưới tên mình); email theo lịch (E-13) không có người bấm nên không gửi được (BR-152). Mọi email tự có dòng cuối "Email tự động từ app <đường dẫn ứng dụng>" | Chưa có hộp thư để gửi email: nhờ quản trị viên điền hộp thư chung của ứng dụng, hoặc tự điền email của bạn ở "Email của tôi". |
+| BR-151 | **Nội dung email** (thêm 2026-12-03, người dùng chọn 5a vòng 1): tiêu đề `[Tính giá vải dệt] <việc> <số phiếu / số báo giá / ngành tháng>` (ví dụ "[Tính giá vải dệt] Costsheet CS-ICHI-2026-00130 v1 chờ duyệt"). Nội dung ngắn: lời chào "Kính gửi anh/chị <họ tên>," (nhiều người nhận: "Kính gửi anh/chị,"), 1 câu nói việc gì, bảng thông tin chính (phiếu: số phiếu, phiên bản, mã vải, khách hàng, người lập, đơn giá đ/m, GP%; phiếu gia công: số phiếu, khách hàng, số dòng, tổng giá GC, %GP; yêu cầu: số yêu cầu, loại, mã vải, tên SY, khách hàng, lời nhắn; báo giá: mã, tên SY, khách hàng, giá đ/m), lý do (trả lại / từ chối), đường dẫn mở đúng trang và phiếu đó (người không có quyền xem phiếu thấy thông báo không có quyền như hiện nay). Bảng nhiều dòng tối đa 200 dòng, nhiều hơn thì ghi "còn <n> dòng, xem trong app" | - |
+| BR-152 | **Email không gửi được** (thêm 2026-12-03, người dùng chọn 5a vòng 2): email gửi khi có việc không làm hỏng việc chính: việc chính vẫn lưu xong, thông báo vàng "Đã lưu, nhưng chưa gửi được email: <lý do>. Xem ở Lịch sử email." 4.38 trạng thái "Không gửi được" kèm lý do bằng lời; không tự gửi lại (UC-96 gửi lại bằng tay) | Đã lưu, nhưng chưa gửi được email: <lý do>. Xem ở Lịch sử email. |
+| BR-153 | **Email người nhận hợp lệ** (thêm 2026-12-03): đúng dạng `ten@ten-mien.xx`, không dấu cách, ≤ 254 ký tự; mỗi người 1 địa chỉ; người dùng chỉ sửa email của mình, SO sửa của mọi người | Email "<giá trị>" không đúng dạng. Ví dụ đúng: ten@thanhcong.com.vn |
+| BR-154 | **Email "Việc chờ tôi" buổi sáng** (thêm 2026-12-03, người dùng chọn 2a vòng 1, sửa vòng 2: thứ Hai..thứ Sáu): 7:30 giờ Việt Nam, thứ Hai đến thứ Sáu, không gửi ngày lễ (4.8); chỉ chạy khi ứng dụng đặt trên máy chủ công ty và quản trị viên đã bật (thẻ "Tác vụ tự động"); mỗi ngày 1 lần; máy chủ tắt đúng giờ thì gửi bù trong ngày, không bù ngày cũ. Mỗi người có ≥ 1 việc trong các nhóm của Màn hình 3 nhận 1 email: tiêu đề "[Tính giá vải dệt] Việc chờ bạn ngày <dd/mm/yyyy>: <n> việc", bảng số việc theo nhóm, bảng các việc (tối đa 200 dòng), đường dẫn mở Việc chờ tôi. Chỉ gửi bằng hộp thư chung (BR-150) | - |
+| BR-155 | **Email báo cáo doanh thu ngành** (thêm 2026-12-03, người dùng sửa vòng 2: không gửi theo lịch): gửi khi ngành (hoặc SO) bấm **"Lưu báo cáo"** (UC-65) – không gửi ở bước "Kiểm tra", không gửi khi "Chốt tháng". Người nhận: người có vai trò của ngành đó (`NGANH_NHUOM_HCM` / `NGANH_NHUOM_TCDN` / `NGANH_DET_HCM`), Trưởng đơn vị, SO. Nội dung: ngành, tháng; 5 ô tổng (Sản lượng, DT hàng công ty, DT nhận gia công, Chênh lệch GC, Tổng doanh thu, VND và USD); bảng tổng 8 khoản; bảng "OC chưa có đơn giá" (tối đa 200 dòng); đính kèm F-14. Lưu lại báo cáo cùng tháng (khi chưa chốt) -> gửi email mới, tiêu đề thêm "– cập nhật lần <n>" (n = số email E-12 đã gửi cho ngành, tháng đó + 1) | - |
+| BR-156 | **Gửi email bằng tay** (thêm 2026-12-03, người dùng chọn 6a vòng 1, 4a vòng 2): ≥ 1 người nhận; tổng người nhận (To + CC) ≤ 100; mỗi địa chỉ gõ thêm đúng dạng BR-153; file đính kèm ≤ 20 MB; lời nhắn ≤ 1.000 ký tự | Vui lòng chọn ít nhất 1 người nhận. / Email "<giá trị>" không đúng dạng. Ví dụ đúng: ten@thanhcong.com.vn / Tối đa 100 người nhận mỗi email. / Lời nhắn tối đa 1.000 ký tự. |
+| BR-157 | **Lịch sử email và gửi lại** (thêm 2026-12-03, người dùng chọn 6a vòng 2): mọi email (kể cả không gửi được, không có người nhận) có 1 dòng 4.38, lưu mãi; "Gửi lại" soạn lại theo số liệu hiện tại, cùng loại và người nhận tính lại theo BR-149, tiêu đề thêm "(gửi lại)"; E-14 gửi lại đúng người nhận, tiêu đề, lời nhắn cũ với file tạo lại | - |
+| BR-158 | **Quyền phần email** (thêm 2026-12-03): UC-90: SO. UC-91: mọi người có vai trò của app (chỉ của mình). UC-94: người tải được file đó. UC-95: SO xem tất cả; người khác xem dòng có mình là người nhận hoặc người gửi. UC-96: SO; người gửi của dòng E-14 | Bạn không có quyền xem / sửa email của người khác. |
+| BR-159 | **Sợi Ngang se chung nhiều sợi** (thêm 2026-12-04, người dùng chọn 1a 2a 3a 4a). Chỉ xét **sợi Ngang** tick Se (sợi Dọc giữ như BR-86). (a) Một nhóm se chung = từ 2 dòng sợi Ngang tick Se trở lên mà: mỗi dòng dùng trọn 1 sợi (tỷ lệ trong dòng 100%, không phải 1 sợi chia làm 2 dòng 50% như TC 45/2 hay AC 24/2); cùng chi số đọc từ tên sợi (theo BR-86) và chi số đó chỉ có 1 phần, chưa có "/k", không phải sợi carbon / spandex (BR-100 a), tên sợi không có dấu "+" (sợi ghép như "TENCEL 45 + P75" không tính); cùng độ săn; tỷ lệ gần bằng nhau = tỷ lệ lớn nhất không quá 1,1 lần tỷ lệ nhỏ nhất (chênh dưới 10%). Tên sợi khác nhau (EC 75D + EY 75D) hay giống nhau (EY 150D hai dòng) đều tính. (b) Nhóm se chung thành **1 dòng Se Ngang**, chi số = chi số 1 sợi + "/n" với n = số dòng (2 dòng -> "75D/2", "150D/2"; 3 dòng -> "75D/3"), SL = tổng SL Se ước tính các dòng; sợi carbon se chung với dòng này theo BR-86 -> "75D/2 + CB". (c) Cone theo BR-100 b. (d) Các dòng không đủ điều kiện (a) giữ như BR-86 (tỷ lệ chênh từ 10% trở lên; sợi chia 2 dòng 50%). (e) 2 dòng trở lên có tên sợi (sợi mua hoặc tên sợi trong dữ liệu mã vải) đã chứa "/k" (ví dụ DTY 75D/36F/2 + HICOOL 75D/48F/2), cùng độ săn, tỷ lệ gần bằng nhau: dòng Se giữ như BR-86 và hiện nhắc không chặn "Kiểm tra se chung: sợi ngang <tên 1>, <tên 2> cùng chi số, cùng độ săn, tỷ lệ gần bằng nhau. Sửa dòng Se nếu các sợi này se chung." (f) Khi app gộp theo (b), hiện nhắc không chặn ở đầu thẻ Ngành Dệt "Sợi ngang <tên 1>, <tên 2> được coi là se chung thành 1 sợi <chi số>. Sửa dòng Se / cone nếu không đúng." (g) Chỉ áp dụng cho dòng Se / cone còn là gợi ý của app (BR-86, BR-100 g): phiếu Chờ duyệt / Đã duyệt / Hủy giữ số đã lưu; dòng sales đã sửa hoặc tự thêm giữ nguyên; phiếu Nháp / Trả lại cập nhật ở lần tính tiếp theo; dòng Se gợi ý trùng hướng, chi số, độ săn với dòng sales đã gõ (ví dụ sales đã tự sửa thành "75D/2") thì không tạo thêm, để không tính trùng kg (thêm khi triển khai 2026-12-04, thử phiên bản 2 của CS-TOYO-2026-00013) | - |
 
 ## 8. Screens (Màn hình)
 
@@ -1538,6 +1933,28 @@ Chung:
 - Hỏi lại (hộp thoại xác nhận) trước khi: Gửi duyệt, Duyệt, Trả lại, Chốt đơn, Hủy, Lưu dữ liệu vải, Lưu bộ định mức.
   Không hỏi lại với Lưu nháp, Tính lại.
 - Thông báo ngắn sau mỗi thao tác thành công.
+
+Đợt 2 – báo giá ngành Nhuộm TCDN (2026-12-03, người dùng "ok" toàn bộ đề xuất):
+- Menu: nhóm mới **"Báo giá TCDN"** gồm 3 mục "Báo giá hóa chất" (Màn hình 13), "Báo giá từng mặt hàng" (Màn hình 14), "Yêu
+  cầu báo giá" (Màn hình 15); mục "Đơn giá hóa chất" (Màn hình 12) nằm trong nhóm "Phòng SO".
+- Màn hình 12: ô chọn bảng; 4 ô số (Số hóa chất, Dòng USD, Hiệu lực từ, Tỷ giá); bảng chỉ xem (lọc tên / nhà cung cấp / loại
+  tiền); khung "Tải bảng giá mới" (SO): "Tải file mẫu", ô tải file, Ngày hiệu lực, Tỷ giá, "Kiểm tra", "Lưu bảng giá" (hỏi
+  lại); bảng "Hóa chất pha" sửa trong ô (SO) + "Lưu hóa chất pha".
+- Màn hình 13: 5 thẻ Coating / Santa / Bonding / Tính năng đặc biệt / Thuốc nhuộm đặc biệt; mỗi thẻ: bộ lọc (tên SY / mã hàng,
+  khách hàng, gia công, trạng thái, mã); 4 ô số (Đã duyệt, Chờ duyệt, Chưa đủ toa, Nháp); bảng chỉ xem, chọn 1 dòng -> khung
+  chi tiết bên dưới để sửa: thông tin dòng; Coating mỗi lớp keo 1 bảng nhỏ (Hóa chất | Số phần, sửa trong ô; chỉ đọc g/m,
+  đơn giá, thành tiền) + ô G/Y keo + "+ Thêm lớp" / "Xóa lớp"; Bonding / Santa / Thuốc nhuộm đặc biệt 1 bảng toa; tổng đ/m,
+  USD/m; nút "Lưu nháp", "Gửi duyệt", "Duyệt", "Trả lại", "Ngưng dùng" (hỏi lại), "Sao chép"; lịch sử phiên bản. Nút đầu
+  trang: "Thêm dòng giá", "Tải từ file" (hỏi lại khi lưu), "Tính lại theo giá mới" (hỏi lại), "Báo giá cho Sales", "Xuất
+  Excel"; "Duyệt các dòng đã chọn" cho trưởng ngành (hỏi lại).
+- Màn hình 14: danh sách (bộ lọc + bảng chỉ xem, chọn + "Mở", "Tạo báo giá", "Sao chép"); báo giá đang mở: đầu phiếu, bảng
+  công đoạn sửa trong ô, chọn 1 công đoạn -> bảng hóa chất của công đoạn (sửa trong ô); ô tổng 7 khoản, đ/m, USD/m; nút
+  "Lưu nháp", "Gửi duyệt", "Duyệt", "Trả lại", "Ngưng dùng" (hỏi lại), "Xuất Excel".
+- Màn hình 15: 3 ô số (Mới, Đang báo giá, Chờ duyệt); bộ lọc trạng thái / loại / Sales; bảng chỉ xem, chọn 1 dòng -> "Nhận
+  làm", "Lập báo giá", "Dùng giá có sẵn", "Từ chối" (lý do, hỏi lại), "Mở phiếu".
+- Costsheet / phiếu gia công TCDN: ở dòng công đoạn Coating / Santa / Bonding, tính năng đặc biệt, Giá hóa chất thuốc nhuộm,
+  Chi phí phát sinh / báo giá riêng: nút "Chọn giá" mở khung 4 ô chọn nối tiếp (Tên SY, Khách hàng, Gia công, Quy trình) +
+  bảng các dòng khớp (Mã | đ/m | Ngày) -> "Dùng giá này"; nút "Yêu cầu báo giá". Không có biểu đồ.
 
 Màn hình 1 – Danh sách costsheet (trang đầu, nhóm Sales), từ trên xuống:
 1. Bộ lọc:
@@ -1590,6 +2007,10 @@ Màn hình 2 – Costsheet (nhóm Sales), từ trên xuống:
   "Cone được gợi ý theo sợi se chung / se riêng, sửa lại được." Bảng chỉ hiện khi phiếu có dòng Se Ngang hoặc đã có
   dòng cone (BR-100 h); không hiện thì không có chữ hay ô cone nào. Cảnh báo "Kiểm tra lại cone…" hiện ở đầu thẻ Ngành
   Dệt như các cảnh báo cone khác. Bảng chi phí công đoạn hiện mỗi cone 1 dòng "Cone 1", "Cone 2"… theo thứ tự bảng cone.
+- (thêm 2026-12-04, BR-159) Thẻ Ngành Dệt: khi app coi các sợi ngang là se chung, đầu thẻ hiện 1 dòng nhắc (màu nhắc, không
+  chặn) "Sợi ngang …, … được coi là se chung thành 1 sợi 75D/2. Sửa dòng Se / cone nếu không đúng."; trường hợp tên sợi đã
+  có "/2" thì dòng nhắc "Kiểm tra se chung…" (BR-159 e), cùng chỗ, cùng màu vàng nhạt như cảnh báo cone (vòng giao diện
+  2026-12-04: người dùng chọn "ok" 1a 2a). Không thêm nút hay ô mới; bảng dòng Se và bảng cone như cũ.
 
 Đổi giao diện Màn hình 2 (2026-11-23), thay mục 4 ở trên về thứ tự thẻ và cảnh báo. Thứ tự từ trên xuống:
 1. Tiêu đề.
@@ -1732,6 +2153,20 @@ mẫu", "Kiểm tra" (xem trước, chưa lưu), "Lưu báo cáo" (hỏi lại k
 công ty, DT nhận gia công, Chênh lệch GC, Tổng doanh thu) ghi VND, USD xem khi rê chuột; bảng nhỏ tổng 8 khoản; thẻ "Chi
 tiết" (đủ các cột như file, kéo ngang; lọc loại hàng / khách hàng / nguồn đơn giá) và "OC chưa có đơn giá" (tick + Sales
 nhận + "Gửi yêu cầu Sales", ngành Nhuộm); "Xuất Excel", "Chốt tháng" (hỏi lại); bảng "Các tháng đã lưu".
+
+Email (2026-12-03, người dùng "ok" toàn bộ đề xuất): nhóm menu "Phòng SO" thêm 2 mục.
+- Màn hình 16 "Email người nhận" (📧, 1a): 3 ô số (Người dùng, Đã có email, Chưa có email); bảng Họ tên, Tài khoản, Vai trò,
+  Email ("— chưa có —"), Người sửa, Ngày sửa; chọn 1 dòng thì hiện ô "Email của …" với nút "Lưu email" và "Xoá email" (hỏi
+  lại); mục thu gọn "Chưa có email (n)" liệt kê người còn thiếu.
+- Màn hình 17 "Lịch sử email" (🗂️, 2a): Từ ngày (mặc định 7 ngày trước), Đến ngày, Loại email, Trạng thái, ô Tìm; 3 ô số
+  (Đã gửi, Không gửi được, Không có người nhận); khi có email chưa gửi được thì dải đỏ báo số email; bảng có cột Trạng thái
+  🟢 / 🔴 / ⚪, Lý do, Bỏ qua, Người gửi, Gửi từ, Gửi lại; chọn 1 dòng thì hiện lời nhắn và nút "Gửi lại" (hỏi lại, 5).
+- Màn hình 3 (3a): cuối trang luôn có khung thu gọn "Email của tôi: …" (ô Email công ty, các ô tick loại email muốn nhận,
+  nút "Lưu").
+- Nút "Gửi email" (4a): ở Màn hình 8 (phiếu gia công, kèm F-09) và khung "Báo giá cho Sales" của Màn hình 13 (kèm F-18);
+  cửa sổ có Người nhận trong ứng dụng, Email khác, CC, Lời nhắn (tối đa 1.000 ký tự), nút "Gửi email" gửi ngay không hỏi
+  lại, nút "Đóng". Sau mỗi thao tác có gửi email, thông báo xanh ghi thêm "Đã gửi email tới …" hoặc dòng vàng khi chưa gửi
+  được.
 
 ### Screen 1: Danh sách costsheet (landing page)
 - **Purpose:** xem, lọc mọi costsheet được phép xem (UC-27); tạo mới; xuất Excel.
@@ -1973,6 +2408,86 @@ nhận + "Gửi yêu cầu Sales", ngành Nhuộm); "Xuất Excel", "Chốt thá
   chọn 1 dòng + "Mở" (phiếu) hoặc "Tạo costsheet" (yêu cầu tính giá: mở Màn hình 2 điền sẵn khách hàng, mã vải, Số OC).
 - **Màn hình 5, Quy trình ngành:** người có vai trò ngành Nhuộm TCDN cũng tải F-10 được (UC-52, UC-53).
 
+### Screen 12: Đơn giá hóa chất (thêm 2026-12-03)
+- **Menu:** nhóm "Phòng SO": "Đơn giá hóa chất". Người xem: SO (sửa), TCDN_BAO_GIA_HC, TCDN_BAO_GIA_QT, TRUONG_NGANH_TCDN
+  (chỉ xem).
+- **Purpose:** UC-72..UC-74.
+- **Đầu trang:** ô chọn bảng (mã, ngày hiệu lực, tỷ giá); 4 ô số: số hóa chất, số dòng USD, ngày hiệu lực, tỷ giá.
+- **Bảng hóa chất:** Tên hóa chất, Tên ngắn, Đơn giá gốc, Loại tiền, Đơn giá đ/kg, Đơn vị, Nhà cung cấp, Tháng; lọc tên / nhà
+  cung cấp / loại tiền.
+- **Khung "Tải bảng giá mới" (SO):** "Tải file mẫu" (F-16), ô tải file, ngày hiệu lực, tỷ giá -> "Kiểm tra" (UC-72: số dòng,
+  số dòng USD, hóa chất đổi giá kèm giá cũ / mới, số báo giá bị ảnh hưởng) -> "Lưu bảng giá" (UC-73).
+- **Bảng "Hóa chất pha":** Tên, Thành phần (tên + số phần), Đơn giá đ/kg; SO sửa trong ô.
+
+### Screen 13: Báo giá hóa chất (thêm 2026-12-03)
+- **Menu:** nhóm mới **"Báo giá TCDN"**: "Báo giá hóa chất". Người xem: 3 vai trò TCDN, SO, Sales / Trưởng team / Trưởng đơn
+  vị (chỉ dòng Đã duyệt, chỉ xem).
+- **Purpose:** UC-75..UC-81.
+- **Thẻ theo loại:** Coating / Santa / Bonding / Tính năng đặc biệt; bộ lọc (tên SY, khách hàng, gia công / tính năng, quy
+  trình, trạng thái, mã); bảng: Mã, Khách hàng, Tên TC, Tên SY, Gia công / Tính năng, Quy trình, (Máy, Tốc độ), Đ/m, USD/m,
+  Số lớp, Ngày cập nhật, Trạng thái, Phiên bản; "Chưa đủ toa" tô vàng.
+- **Chi tiết 1 dòng (chọn dòng):** thông tin 4.33; Coating: từng lớp keo (G/Y keo + bảng hóa chất: tên, số phần, gam / m,
+  đơn giá đ/g, thành tiền) và giá từng lớp; Bonding: khổ, gam keo / m2, gam keo / m, toa; Santa: số yard / 100 lít, toa g/l;
+  tổng đ/m, USD/m; lịch sử phiên bản. Nút: "Lưu nháp", "Gửi duyệt", "Duyệt", "Trả lại", "Ngưng dùng", "Sao chép" (theo quyền
+  / trạng thái).
+- **Nút đầu trang:** "Thêm dòng giá" (UC-76), "Tải từ file" (UC-75: tải F-17 -> "Kiểm tra" -> bảng khác giá file + bảng khách
+  hàng chưa ghép được -> "Lưu"), "Tính lại theo giá mới" (UC-79), "Báo giá cho Sales" (UC-81: chọn mã -> xem -> "Xuất Excel"),
+  "Xuất Excel".
+
+### Screen 14: Báo giá từng mặt hàng (thêm 2026-12-03)
+- **Menu:** nhóm "Báo giá TCDN": "Báo giá từng mặt hàng". Người xem như Màn hình 13.
+- **Purpose:** UC-82..UC-84.
+- **Danh sách:** lọc số / mã hàng / OC / khách hàng / trạng thái / ngày; bảng Số, Phiên bản, Mã hàng, OC, Khách hàng, Tổng
+  đ/m, USD/m, Trạng thái, Người lập, Ngày; chọn + "Mở"; "Tạo báo giá", "Sao chép".
+- **Báo giá đang mở:** đầu: mã hàng, OC, khách hàng, tên SY, ngày tính, mật độ ngang mộc / TP, độ co (chỉ đọc), tỷ giá, bộ định
+  mức, bảng đơn giá hóa chất, quy trình (chữ); **bảng công đoạn** sửa trong ô (thêm / xóa / đổi thứ tự): Công đoạn (chọn),
+  Thời gian (phút), Sản lượng (m), Tiêu hao, Chia co, Mã dòng giá (tùy chọn); cột chỉ đọc: 6 khoản, Hóa chất, Tổng đ/m, USD;
+  dòng Tổng; chọn 1 công đoạn -> **bảng hóa chất** của công đoạn (Tên hóa chất chọn từ bảng đơn giá, Nồng độ, Lượng sử dụng;
+  chỉ đọc: Lượng / m, Đơn giá, Đơn vị, Thành tiền). Ô tổng: 7 khoản, Tổng đ/m, USD/m.
+- **Nút:** "Lưu nháp", "Gửi duyệt", "Duyệt", "Trả lại", "Ngưng dùng", "Xuất Excel" (F-19) theo quyền / trạng thái.
+
+### Screen 15: Yêu cầu báo giá (thêm 2026-12-03)
+- **Menu:** nhóm "Báo giá TCDN": "Yêu cầu báo giá". Người xem: 3 vai trò TCDN, SO.
+- **Purpose:** UC-88.
+- **Bảng:** Số, Loại, Phiếu, Sales, Mã vải, Tên SY, Khách hàng, Gia công / tính năng / dòng, Quy trình, Số mét, Lời nhắn, Trạng
+  thái, Người nhận, Mã đã trả lời, Ngày; lọc trạng thái / loại / Sales; thẻ đếm Mới, Đang báo giá, Chờ duyệt.
+- **Actions:** "Nhận làm", "Lập báo giá" (mở Màn hình 13 / 14 điền sẵn), "Dùng giá có sẵn" (chọn mã Đã duyệt), "Từ chối" (lý
+  do), "Mở phiếu" (chỉ xem).
+
+### Thay đổi màn hình cũ (thêm 2026-12-03)
+- **Màn hình 2, thẻ Nhuộm (TCDN):** dòng công đoạn Coating / Santa / Bonding và dòng tính năng đặc biệt có nút "Chọn giá"
+  (UC-85: 4 ô chọn nối tiếp, xem giá rồi "Dùng giá này") và "Yêu cầu báo giá" (UC-87); dòng đã chọn hiện "<mã> · <giá> đ/m ·
+  cập nhật <ngày>", sửa giá thì hiện ô lý do; nhắc giá mới (BR-139). Phần Chi phí phát sinh có "Chọn báo giá mặt hàng"
+  (UC-86) và "Yêu cầu báo giá". Phiếu có yêu cầu đang chờ: dòng "Đang chờ ngành TCDN báo giá: <số> (<trạng thái>)".
+- **Màn hình 8, Chi tiết dòng (TCDN):** như Màn hình 2 cho công đoạn / tính năng và "Báo giá riêng từng mặt hàng".
+- **Màn hình 3 Việc chờ tôi:** Trưởng ngành TCDN: nhóm "Báo giá chờ duyệt" (báo giá hóa chất + từng mặt hàng; duyệt nhiều
+  dòng một lần); người báo giá: nhóm "Yêu cầu báo giá mới" và báo giá bị Trả lại; Sales: nhóm "Yêu cầu báo giá" (UC-89).
+- **Màn hình 5, Bộ định mức:** thêm thẻ con "Nhuộm TCDN – đơn giá theo phút" (4.5.14, chỉ xem; SO sửa bằng file F-05).
+
+### Screen 16: Email người nhận (thêm 2026-12-03)
+- **Menu:** nhóm "Phòng SO": "Email người nhận". Người xem: SO.
+- **Purpose:** UC-90.
+- **Bảng:** Tên đăng nhập, Họ tên, Vai trò trong app, Email, Đã tắt (số loại email người đó tắt), Người sửa, Ngày sửa; ô tìm.
+- **Actions:** "Thêm / sửa email" (chọn người, gõ email, "Lưu"), "Xoá email" (hỏi lại). Bảng thứ 2 "Chưa có email": người có
+  vai trò của app nhưng chưa có email, với ô gõ email ngay trên dòng và nút "Lưu các email đã nhập".
+- **Dòng nhắc:** khi chưa có hộp thư chung của ứng dụng: "Chưa có hộp thư chung của ứng dụng: email đang gửi bằng email riêng
+  của người bấm, email buổi sáng chưa gửi được. Nhờ quản trị viên điền ở trang quản trị, thẻ "Email ứng dụng"."
+
+### Screen 17: Lịch sử email (thêm 2026-12-03)
+- **Menu:** nhóm "Phòng SO": "Lịch sử email". Người xem: mọi người có vai trò của app (BR-158).
+- **Purpose:** UC-95, UC-96.
+- **Bộ lọc:** khoảng ngày (mặc định 7 ngày gần nhất), loại email, trạng thái, số phiếu.
+- **Bảng:** Lúc gửi, Loại, Tiêu đề, Người nhận, Số phiếu, Trạng thái (Đã gửi xanh / Không gửi được đỏ / Không có người nhận
+  xám), Người gửi, Hộp thư gửi; 3 ô đếm (Đã gửi, Không gửi được, Không có người nhận) trong khoảng ngày.
+- **Chi tiết dòng chọn:** người nhận, người bị bỏ qua + lý do, file kèm, lời nhắn, lỗi. Nút "Gửi lại" (hỏi lại; BR-158).
+
+### Thay đổi màn hình cũ (thêm 2026-12-03, email)
+- **Màn hình 3 Việc chờ tôi:** khung thu gọn "📧 Email nhận thông báo của tôi" (UC-91): email của tôi, các loại email liên
+  quan tới vai trò của tôi (công tắc), "Lưu".
+- **Màn hình 13 (phiếu "Báo giá cho Sales") và Màn hình 8 (bảng giá gia công nhuộm):** nút "Gửi email" cạnh nút tải file,
+  mở cửa sổ UC-94 (Người nhận, Địa chỉ khác, CC, Tiêu đề, Lời nhắn, tên file kèm, "Gửi").
+- **Các việc gửi email (UC-92):** thông báo của việc giữ nguyên, thêm "Đã gửi email cho <n> người." hoặc thông báo vàng BR-152.
+
 ## 9. Acceptance criteria (Tiêu chí nghiệm thu)
 
 **Dữ liệu vải**
@@ -2157,7 +2672,8 @@ nhận + "Gửi yêu cầu Sales", ngành Nhuộm); "Xuất Excel", "Chốt thá
   2; bảng chi phí có 1 dòng "Cone 1" với SL đó. (sửa 2026-12-02: cone ghi "150D + CB" thay vì "150D + 30D", vì BR1 30D/6F/1 là sợi carbon)
 - [ ] AC-85 (BR-100 se riêng, nhiều cone): Cho 3 dòng Se Ngang sợi chính khác chi số (ví dụ 75D 21 kg, 150D 30 kg, 300D
   10 kg), thì bảng cone có 3 dòng theo đúng thứ tự, mỗi dòng đúng chi số và SL của dòng Se; 2 dòng Se cùng chi số và độ
-  săn thì gộp 1 dòng cone, SL cộng lại (ví dụ EF15690111: EC 75D và EY 75D cùng 400 T/M -> 1 dòng "75D").
+  săn thì gộp 1 dòng cone, SL cộng lại. (sửa 2026-12-04 theo BR-159: ví dụ EF15690111 nay cho 1 dòng "75D/2", trước đây
+  "75D"; xem AC-174)
 - [ ] AC-86 (BR-100 spandex, cảnh báo): Cho Se Ngang TR 40/2 800 T/M và SPANDEX 40D 800 T/M, thì 1 dòng cone "40/2 + SP
   40"; cho sợi carbon cùng độ săn với 2 sợi chính, thì carbon gộp vào sợi khớp tỷ lệ nhất và có cảnh báo "Kiểm tra lại
   cone…" (không chặn gửi duyệt).
@@ -2310,6 +2826,108 @@ nhận + "Gửi yêu cầu Sales", ngành Nhuộm); "Xuất Excel", "Chốt thá
 - [ ] AC-38 (UC-28): Xuất Excel theo bộ lọc, file có đúng số dòng và các cột của Màn hình 1.
 - [ ] AC-39 (UC-30): Cho phiếu bị trả lại, thì sales lập phiếu thấy phiếu trong "Bị trả lại".
 - [ ] AC-40 (UC-12): Cho file Data_clean, thì chỉ thêm khách hàng FS1 / FS2, bỏ dòng "TEAM FORECAST" và tên trùng.
+- [ ] AC-146 (UC-72, UC-73, BR-132): SO tải sheet "Don gia HC" của file `[BÁO GIÁ TCDN] - BÁO GIÁ HÓA CHẤT.xlsx`, tỷ giá
+  25.594 -> ALBATEX PS-35 147.712 VND -> 147.712 đ/kg; SYNOLON BLACK AK NB 32 (loại tiền trống, < 500) -> USD -> 819.008 đ/kg;
+  26 dòng chưa có đơn giá bị bỏ qua kèm cảnh báo; 2 tên trùng dùng dòng đầu kèm cảnh báo; tải file mẫu thì cột Loại tiền đã
+  điền VND / USD; đổi Loại tiền của 1 dòng thành VND rồi tải lại -> dòng đó không nhân tỷ giá.
+- [ ] AC-147 (UC-75, BR-133, BR-137): tải F-17 với bảng đơn giá của AC-146 -> CT-390 (ILKWANG, CM60/2 X CM16 PLAIN, PU 2
+  TIME) có 2 lớp keo: lớp 1 = 3.349,29 đ/m, lớp 2 = 5.374,77 đ/m (có 41,52 g/m JS-177T × 78,358 đ/g = 3.253,03), tổng
+  **8.724,07 đ/m** (file ghi 5.471,03); CT-306 = 9.065,58 (file 7.786,39); CT-385 = 1.409,86 (file 1.010,18); mã các dòng
+  giữ như file (CT-001…); 3 dòng này nằm trong bảng "khác giá file"; các mã Coating còn lại bằng giá file (± 0,01).
+- [ ] AC-148 (BR-134): BD-001 (SJ94, LPBI, khổ 60 inch, 12 g/m2, T-233 1 phần) -> gam keo / m 18,288, giá 2.275,54 đ/m như
+  file; đổi khổ thành 58 inch -> 2.199,68 đ/m.
+- [ ] AC-149 (BR-135, BR-142): SA-001 (YU186, chưa có số yard vải cho 100 lít) -> "Chưa đủ toa", không có trong ô chọn của
+  Sales, gửi duyệt báo "Santa SA-001: chưa có số yard vải cho 100 lít."; nhập 1.200 yard, 20 g/l Isol-ASF82 -> giá = 100 ×
+  20 ÷ 1.200 ÷ 0,9144 × 1,03 × 58 = 108,89 đ/m (với đơn giá Isol-ASF82 58.000 đ/kg).
+- [ ] AC-150 (BR-136, UC-80, UC-81): danh sách lọc tên SY "SN04" chỉ hiện các dòng SN04; Sales chỉ thấy dòng Đã duyệt. DB-002 (Toyobo, EF15690111, Hút Ẩm, Nhuộm) = 426 đ/m; phiếu Báo giá cho Sales với CT-390,
+  tỷ giá 25.930 -> 8.724,07 đ/m, 0,3364 USD/m, 7.977,29 đ/yard, 0,3076 USD/yard; Xuất Excel đúng các cột F-18.
+- [ ] AC-151 (BR-138, BR-137, UC-76..UC-78): người báo giá hóa chất sửa CT-390 (Đã duyệt) -> phiên bản 2 Nháp, Sales vẫn
+  chọn được giá phiên bản 1; gửi duyệt -> Trưởng ngành thấy ở Việc chờ tôi; người báo giá bấm "Duyệt" -> "Chỉ Trưởng ngành
+  TCDN được duyệt báo giá."; trưởng ngành duyệt -> Sales thấy giá phiên bản 2; "Ngưng dùng" -> Sales không chọn được nữa.
+- [ ] AC-152 (BR-139, UC-79): SO lưu bảng đơn giá mới (JS-177T tăng 10%) -> CT-390 Đã duyệt vẫn 8.724,07; "Tính lại theo giá
+  mới" hiện Giá đang duyệt 8.724,07, Giá theo bảng mới (cao hơn), Chênh lệch, % và tạo phiên bản Chờ duyệt; sau khi duyệt,
+  costsheet Nháp đã chọn CT-390 hiện nhắc "CT-390 có giá mới <x> đ/m …", bấm "Dùng giá mới" thì cập nhật; costsheet Đã duyệt
+  giữ 8.724,07.
+- [ ] AC-153 (BR-140, UC-82, UC-83): báo giá từng mặt hàng mật độ 106 / 128 (co 17,19%), công đoạn Pretreatment 45 phút /
+  1.000 m (công đoạn costsheet Chuẩn Bị, tiêu hao 0, chia co) -> 6 khoản = 3.222,22 × 45 ÷ 1.000 ÷ (1 − 0,171875) = **175,09
+  đ/m** (file TL1878.04.14 ghi 182,39 vì chia thêm 4% gõ tay); công đoạn Santa (Phụ trợ, tiêu hao 1%) không chia co; công
+  đoạn Coating chọn CT-390 -> hóa chất = 8.724,07 ÷ (1 − 1%) = 8.812,19 đ/m; hóa chất bảng = lượng ÷ sản lượng × đơn giá của bảng
+  đơn giá hóa chất (ví dụ NaOH 36 kg / 1.000 m × 4.170 đ/kg = 150,12 đ/m) trước khi chia co / tiêu hao.
+- [ ] AC-154 (BR-141, UC-84): "Xuất Excel" 1 báo giá ra file F-19 có bảng công đoạn, dòng Tổng và bảng hóa chất; báo giá không có công đoạn -> "Báo giá chưa có công đoạn nào."; có hóa chất không có trong bảng đơn
+  giá -> không gửi duyệt được ("Còn hóa chất chưa có đơn giá: <tên>."); bản Đã duyệt sửa lại -> phiên bản 2, kết quả bản 1
+  giữ nguyên dù bộ định mức đổi.
+- [ ] AC-155 (UC-85, BR-142): costsheet TCDN mã vải EF29500023 (tên SY SN04), khách hàng ICHIMURA, công đoạn Coating ->
+  "Chọn giá" gợi ý SN04 đầu tiên, khách hàng có ICHIMURA và "Tất cả khách hàng"; chọn 1 mã -> giá hóa chất điền, hiện mã và
+  ngày; sửa giá -> phải nhập lý do, người duyệt thấy dòng "Sửa giá hóa chất…"; tên SY không có giá -> "Chưa có giá cho tên
+  hàng SN04. Bấm "Yêu cầu báo giá"…"; lần sau mã vải này gợi ý tên SY đã chọn.
+- [ ] AC-156 (UC-86, BR-143): costsheet TCDN chọn báo giá từng mặt hàng Đã duyệt -> Chi phí phát sinh có 7 khoản bằng tổng
+  của báo giá, tên "BGMH-… <mã hàng>"; phiếu gia công nhuộm TCDN chọn cho 1 dòng -> "Báo giá riêng từng mặt hàng" bằng 7 khoản
+  đó và dòng tính như BR-93.
+- [ ] AC-157 (UC-87, UC-88, UC-89, BR-144): Sales gửi yêu cầu báo giá Hóa chất từ dòng Coating -> số YCBG-2026-00001, ngành
+  người báo giá hóa chất thấy (người báo giá quy trình không thấy); gửi duyệt costsheet -> "Phiếu còn yêu cầu báo giá
+  YCBG-2026-00001 chưa có giá…"; ngành lập CT mới, trưởng ngành duyệt -> yêu cầu "Đã có giá", costsheet Nháp tự có giá và
+  lịch sử "Ngành TCDN báo giá CT-…"; gửi duyệt được. Yêu cầu Quy trình đi tới người báo giá quy trình; "Từ chối" -> Sales
+  thấy lý do ở Việc chờ tôi.
+- [ ] AC-158 (BR-146): tải F-17 -> "E-LAND WORLD" ghép được "ELAND WORLD" của danh mục (bỏ dấu gạch / dấu cách); "TENLONG"
+  không tự ghép với "TENGLONG" (khác chữ) mà vào bảng chọn (sửa 2026-12-03 khi triển khai); "TEST" không ghép được -> bảng "Khách hàng chưa ghép được", lưu báo "Còn 1 tên khách hàng chưa ghép được…"; chọn "Tất cả
+  khách hàng" rồi lưu được.
+- [ ] AC-159 (4.5.14, F-05): bộ định mức đang hiệu lực có bảng đơn giá theo phút 34 dòng (Pretreatment 2.784,40 …); file F-05
+  13 sheet cũ vẫn tải được và giữ bảng này; file mẫu có sheet `NhuomTCDN_DonGiaPhut`.
+- [ ] AC-161 (BR-147): bài thuốc EF23700219 Navy/White 2409052-00-0-A-00 (Nhuộm tiêu chuẩn-Poly-Dark, 250 g/m) với đơn giá
+  hóa chất của file -> thuốc nhuộm + trợ chất 2.553,1 (như file), CPB Poly theo bộ định mức đang dùng (4.5.11: 594,65; file lấy
+  578,8 từ trang HC CPB Tenter riêng), Suse 7,7 -> **3.155,4 đ/m** (sửa 2026-12-03 khi thử file thật: ô AC3 của file 3.726,0
+  vì SUMIFS cộng mọi dòng cùng tên quy trình, kể cả của bài thuốc khác; app tính riêng từng bài thuốc); Kaya
+  Yellow 3RL-ED 0,255 % cao áp -> 0,00070125 kg/m; NaOH 5 g/l cao áp -> 0,01375 kg/m. Costsheet TCDN mã vải EF23700219 chọn
+  Phẩm nhuộm đặc biệt -> "Chọn giá" có TN-001, chọn thì ô Giá hóa chất thuốc nhuộm = giá của TN-001.
+- [ ] AC-160 (hồi quy đợt 2): costsheet / phiếu gia công đã lưu trước 2026-12-03 và phiếu mới gõ tay giá hóa chất (không chọn
+  mã) cho đúng số như trước; phiếu HCM không có nút "Chọn giá"; 4 costsheet thật của AC-09 cho cùng GP% / OP%; duyệt giá
+  ngành, báo cáo doanh thu, tải costsheet từ Excel không đổi.
+- [ ] AC-162 (BR-148 E-01, E-02, BR-149): Sales team FS1 gửi duyệt costsheet -> trưởng team FS1 và trưởng đơn vị (có email)
+  nhận 1 email "[Tính giá vải dệt] Costsheet <số> v1 chờ duyệt" có số phiếu, mã vải, khách hàng, đơn giá, GP% và đường dẫn;
+  Sales lập phiếu không nhận; trưởng team FS2 không nhận. Trưởng team trả lại với lý do "Sai giá sợi" -> Sales nhận email "bị
+  trả lại" có lý do. Phiên bản 2 được Duyệt tự động -> không có email E-01.
+- [ ] AC-163 (E-03, E-04): gửi duyệt phiếu gia công nhuộm -> người duyệt nhận email; duyệt nhiều phiếu một lần (UC-48) -> mỗi
+  người lập nhận 1 email cho mỗi phiếu của mình.
+- [ ] AC-164 (E-05, E-06, BR-115 sửa): ngành Nhuộm TCDN từ chối phiếu Chờ duyệt -> Sales nhận đúng 1 email (E-05, không có
+  E-02) có ngành và lý do; ngành gửi yêu cầu Sales "Tính giá cho OC" -> Sales nhận email E-06; yêu cầu vẫn hiện ở Việc chờ tôi
+  và F-12 như trước.
+- [ ] AC-165 (E-07, E-08): Sales gửi yêu cầu báo giá loại Hóa chất -> 2 người báo giá hóa chất nhận email, người báo giá
+  quy trình không nhận; ngành "Dùng giá có sẵn" -> Sales nhận email "Đã có giá" có mã và giá.
+- [ ] AC-166 (E-09, E-10): người báo giá gửi duyệt 3 dòng báo giá một lần -> Trưởng ngành TCDN nhận 1 email liệt kê 3 dòng;
+  trưởng ngành duyệt 2 dòng của 2 người lập khác nhau -> mỗi người lập nhận 1 email.
+- [ ] AC-167 (E-11): SO lưu bảng đơn giá hóa chất mới -> người báo giá hóa chất và trưởng ngành nhận email có số báo giá sẽ đổi
+  giá khi tính lại.
+- [ ] AC-168 (BR-155): ngành Nhuộm TCDN "Kiểm tra" file sản lượng -> không có email; "Lưu báo cáo" tháng 11/2026 -> người của
+  ngành TCDN, trưởng đơn vị, SO nhận email có 5 ô tổng và file `BCDT-…-T11-2026.xlsx`; ngành Dệt HCM không nhận; lưu lại lần
+  nữa -> tiêu đề "– cập nhật lần 2"; "Chốt tháng" -> không có email.
+- [ ] AC-169 (BR-154): thử với giờ chọn sẵn: thứ Hai 01/12/2026 7:30 -> người có 3 việc nhận 1 email "… 3 việc", người không
+  có việc không nhận; thứ Bảy 06/12/2026 và một ngày lễ trong 4.8 -> không ai nhận; cùng ngày chạy 2 lần -> chỉ 1 email.
+- [ ] AC-170 (UC-94, BR-156): phiếu "Báo giá cho Sales" -> "Gửi email" chọn 1 người + gõ "khach@abc.com; sai-dia-chi" -> báo
+  "Email "sai-dia-chi" không đúng dạng…"; sửa rồi gửi -> email có file giống file tải về, 4.38 có 1 dòng E-14.
+- [ ] AC-171 (BR-150, BR-152, UC-96): chưa có hộp thư chung và người bấm chưa điền "Email của tôi" -> gửi duyệt costsheet vẫn
+  thành Chờ duyệt, thông báo vàng "Đã lưu, nhưng chưa gửi được email: …"; Lịch sử email có dòng "Không gửi được"; sau khi có
+  hộp thư, "Gửi lại" -> dòng mới "Đã gửi", tiêu đề có "(gửi lại)".
+- [ ] AC-172 (UC-91, BR-149, UC-90): Sales tắt E-13 -> không nhận email buổi sáng nhưng vẫn nhận E-02; người chưa có email
+  không nhận, có tên ở bảng "Chưa có email" của Màn hình 16 và ở cột skipped của 4.38; Sales mở Màn hình 17 chỉ thấy email
+  của mình; gõ email "abc" -> báo lỗi BR-153.
+- [ ] AC-173 (hồi quy email): mọi việc cũ (gửi duyệt, duyệt, trả lại, từ chối, yêu cầu, báo giá, lưu báo cáo) cho đúng trạng
+  thái, số và thông báo như trước (chỉ thêm dòng về email); mọi tiêu chí AC-01..AC-161 vẫn đạt.
+**Sợi ngang se chung nhiều sợi (2026-12-04)**
+- [ ] AC-174 (BR-159, BR-100): Cho phiếu mới mã EF15690111 (sợi ngang EC 75D/48F/1 và EY 75D/24F/1, cùng 400 T/M, tỷ lệ bằng
+  nhau, mỗi dòng 100%), khi Tính lại, thì bảng dòng Se có đúng 1 dòng Ngang chi số "75D/2", độ săn 400, SL = tổng 2 sợi; bảng
+  cone có 1 dòng "75D/2" cùng SL; đầu thẻ Ngành Dệt có nhắc "Sợi ngang …, … được coi là se chung thành 1 sợi 75D/2…".
+- [ ] AC-175 (BR-159 tên giống nhau): Cho mã EF22880018 (EY 150D/48F/1 FD – 400T/M hai dòng, tỷ lệ bằng nhau), thì 1 dòng Se
+  Ngang "150D/2" và cone "150D/2".
+- [ ] AC-176 (BR-159 d, hồi quy): Mã có sợi ngang TC 45/2 chia 2 dòng 50% (ví dụ EF21620017) vẫn cho 1 dòng Se
+  "45/2" và cone "45/2" như trước; 2 sợi ngang cùng chi số, cùng độ săn nhưng tỷ lệ chênh từ 10% trở lên vẫn cho kết quả như
+  trước (1 dòng chi số 1 sợi), không có dòng nhắc.
+- [ ] AC-177 (BR-159 e): Cho mã EF27990121 (DTY 75D/36F/2 và HICOOL 75D/48F/2, cùng 400 T/M, tỷ lệ bằng nhau), thì dòng Se
+  Ngang giữ như trước ("75D", theo BR-86; tên sợi mua là /1, tên trong dữ liệu mã vải là /2) và đầu thẻ Ngành Dệt có
+  nhắc "Kiểm tra se chung…" (không chặn gửi duyệt).
+- [ ] AC-178 (BR-159 chỉ sợi ngang): 2 sợi dọc cùng chi số, cùng độ săn, tỷ lệ bằng nhau cho dòng Se Dọc như trước.
+- [ ] AC-179 (BR-159 g): Phiếu Đã duyệt CS-TOYO-2026-00013 mở ra vẫn Se "75D/2" và cone "75D" như đã lưu, cùng giá vốn; phiếu
+  Nháp sales đã sửa dòng Se giữ nguyên; phiếu Nháp còn dòng gợi ý "75D" của EF15690111 thì lần tính sau thành "75D/2".
+- [ ] AC-180 (hồi quy): AC-57, AC-62, AC-84, AC-86..AC-88, AC-141 vẫn đạt (sợi carbon, spandex, sợi dọc, phiếu cũ không đổi).
 
 ## 10. Open questions (Câu hỏi mở)
 - Giả định: Tham số chung: sales sửa được trên từng phiếu mọi tham số trừ độ co tối thiểu, ngưỡng GP / OP và số ngày
@@ -2375,7 +2993,7 @@ nhận + "Gửi yêu cầu Sales", ngành Nhuộm); "Xuất Excel", "Chốt thá
   lưu giữ số cone cũ.
 - Giả định (mở rộng 2026-11-26): Sợi phụ nhận biết theo tên sợi (danh sách chữ ở BR-100 a); sợi carbon / spandex có tên
   khác danh sách thì sales tự gộp trong bảng cone.
-- Giả định (mở rộng 2026-11-26): Hai sợi chính khác loại nhưng cùng chi số và cùng độ săn (như EC 75D và EY 75D) gộp 1
+- Giả định (mở rộng 2026-11-26, sửa 2026-12-04: nay theo BR-159, hai sợi này se chung thành 1 sợi "75D/2"): Hai sợi chính khác loại nhưng cùng chi số và cùng độ săn (như EC 75D và EY 75D) gộp 1
   dòng cone vì dòng Se cũng gộp như vậy; tiền cone như nhau vì tính theo kg × định mức của chi số.
 - Giả định (triển khai, mở rộng 2026-11-26): Phiếu lưu trước được chuyển sang bảng cone ngay khi mở (không cần cập
   nhật dữ liệu); lần lưu tiếp theo ghi bảng cone. Hai sợi chính cùng chi số và độ săn đã gộp 1 dòng Se (BR-86) nên
@@ -2540,6 +3158,56 @@ nhận + "Gửi yêu cầu Sales", ngành Nhuộm); "Xuất Excel", "Chốt thá
 - Giả định (tải từ Excel): giá trị danh sách trong file (thị trường, nguyên liệu, cấp màu, công đoạn…) so không phân biệt
   hoa thường, bỏ dấu cách thừa; cấp màu TCDN tiếng Anh (White…) và HCM tiếng Việt (Trắng…) như file; ô có lỗi công thức
   (#N/A…) ở phần kết quả chỉ làm trống ô Excel của bảng so sánh.
+- Mở rộng 2026-12-03 (**đợt 2 – báo giá ngành Nhuộm TCDN**; người dùng "ok" toàn bộ đề xuất 2 vòng, riêng: bảng đơn giá hóa
+  chất do **SO** tải; tính đủ mọi hóa chất trong toa (1a); Santa thiếu số yard = "Chưa đủ toa" (2a); Bonding khổ mặc định
+  60 inch sửa được (3a); báo giá từng mặt hàng tính tiêu hao / co **như costsheet** (4a); đơn giá theo phút do SO quản lý trong
+  bộ định mức, nạp sẵn bản đang áp dụng (5a); đơn giá < 500 = USD, file mẫu thêm cột Loại tiền tự điền (6a)): vai trò
+  `TCDN_BAO_GIA_HC`, `TCDN_BAO_GIA_QT`, `TRUONG_NGANH_TCDN`; 4.5.14, 4.32..4.35, 4.16 / 4.22 thêm trường; F-05 thêm sheet,
+  F-16..F-19; UC-72..UC-89; BR-132..BR-147; Màn hình 12..15, Màn hình 2 / 3 / 5 / 8 sửa; AC-146..AC-161. Không đổi cách tính
+  của phiếu đã có; dữ liệu đã lưu giữ nguyên (trường mới để trống = gõ tay như trước; thêm bảng mới).
+  - Giả định: báo giá hóa chất tải từ file F-17 lưu thẳng **Đã duyệt** (đang dùng thật), nguồn "File ban đầu"; giá app tính
+    lại theo bảng đơn giá hóa chất của SO, dòng khác giá file được liệt kê để ngành kiểm.
+  - Giả định: USD của báo giá dùng tỷ giá tháng của ngày tính (4.4), không dùng ô tỷ giá riêng của file (D8 = 25.930); giá USD
+    của hóa chất mua dùng tỷ giá của bảng đơn giá hóa chất (SO nhập, mặc định tỷ giá tháng).
+  - Giả định: các sheet `HC CPB Tenter`, `Cost per m not shrinkage` của file báo giá hóa chất không đưa vào (costsheet đã có
+    bảng hóa chất CPB / Tenter 4.5.11 và quy trình chuẩn 4.5.10). Sheet `Cation&AK` làm thành loại "Thuốc nhuộm đặc biệt"
+    (BR-147, người dùng chọn 8a ở vòng giao diện, cùng câu trả lời "ok").
+  - Giả định: Sales chọn giá chỉ cho phiếu TCDN; phiếu HCM không đổi. Giá đã chọn không tự đổi khi báo giá đổi (BR-139).
+  - Giả định (triển khai, thử file thật 2026-12-03): hóa chất pha (WP20) luôn tính theo thành phần như ô DK2 của file, kể
+    cả khi bảng đơn giá có dòng cùng tên (file đơn giá có dòng WP20 76.782 đ/kg, file báo giá dùng 70.819); dòng Bonding
+    chỉ ghi gam keo / m (cột R, khổ 60 inch) -> gam keo / m2 = R ÷ 1,524; mã trùng trong file (CT-325 ở 2 dòng) -> dòng sau
+    nhận mã mới và cả hai nằm trong bảng "khác giá file".
+  - Giả định: trưởng ngành TCDN duyệt được báo giá do chính mình lập; trưởng ngành không lập báo giá trừ khi có thêm vai trò
+    người báo giá.
+- Mở rộng 2026-12-03 (**email**; người dùng chọn đề xuất 2 vòng, riêng: báo cáo doanh thu **không gửi theo lịch** mà gửi khi
+  ngành lưu báo cáo sau bước kiểm tra; email buổi sáng **thứ Hai..thứ Sáu**): 4.36..4.38; UC-90..UC-96; BR-148..BR-158; BR-115
+  sửa; Màn hình 16, 17, Màn hình 3 / 8 / 13 sửa; AC-162..AC-173. Việc chính và cách tính không đổi; dữ liệu đã lưu giữ
+  nguyên (thêm 3 bảng mới, chưa ai có email -> chưa ai nhận cho tới khi SO / từng người điền).
+  - Giả định: hộp thư chung của ứng dụng do IT cấp, quản trị viên điền một lần (người dùng đang xin IT); quản trị viên bật
+    việc tự gửi email buổi sáng một lần. Email buổi sáng chỉ chạy khi ứng dụng đặt trên máy chủ công ty.
+  - Giả định: người duyệt nhận E-01 / E-03 là trưởng team của team phiếu và trưởng đơn vị (BR-53), không gửi SO (SO duyệt
+    thay được nhưng không phải người duyệt chính).
+  - Giả định: gửi email cho khách hàng (địa chỉ ngoài công ty) được, trừ khi IT giới hạn chỉ gửi trong công ty; khi đó email
+    báo "không gửi được" kèm lý do.
+  - Giả định: email chỉ báo tin và có đường dẫn; mọi thao tác (duyệt, trả lại…) vẫn làm trong app, không bấm duyệt trong email.
+- Giả định (triển khai, email 2026-12-03): "Gửi lại" dùng đúng tiêu đề và nội dung đã lưu; người nhận được tính lại theo
+  email hiện có của những người nhận cũ (email gửi bằng tay: gửi lại đúng các địa chỉ cũ); file đính kèm (F-09, F-14, F-18)
+  được tạo lại từ số liệu hiện tại.
+- Giả định (triển khai, email 2026-12-03): đường dẫn trong email mở thẳng costsheet hoặc phiếu gia công; các email khác mở
+  đúng màn hình (Việc chờ tôi, Báo giá hóa chất, Yêu cầu Sales…).
+- Giả định (triển khai, email 2026-12-03): email "Việc chờ tôi" buổi sáng cho Sales chỉ liệt kê yêu cầu báo giá đã được trả
+  lời (từ chối hoặc đã có giá, chưa dùng); ngày lễ trong lịch nghỉ và thứ Bảy, Chủ nhật không gửi.
+- Giả định (triển khai, email 2026-12-03): E-11 (đơn giá hóa chất mới) đếm số báo giá hóa chất đã duyệt bị đổi giá.
+- Giả định (triển khai, email 2026-12-03): "cập nhật lần n" của E-12 = số lần lưu báo cáo tháng đó trước đây + 1.
+- Giả định (triển khai, email 2026-12-03): bảng của khung dùng chung không tô đỏ cả dòng được, nên dòng chưa gửi được có dấu
+  🔴 ở cột Trạng thái và dải đỏ phía trên bảng.
+- Mở rộng 2026-12-04 (**sợi ngang se chung**, người dùng chọn 1a 2a 3a 4a): BR-159 mới; BR-86, BR-100 b sửa; Màn hình 2 thẻ
+  Ngành Dệt thêm dòng nhắc; AC-174..AC-180, AC-85 sửa. Kiểm trên 2.829 mã vải bằng chính app (sau khi làm): 26 mã đổi (20 mã 2 sợi khác
+  tên, 6 mã 2 sợi cùng tên), 3 mã chỉ hiện nhắc "Kiểm tra se chung" (EF27880121, EF27990121, EF28410021); mã sợi
+  chia 2 dòng 50%, tỷ lệ chênh và sợi ghép có dấu "+" không đổi. Dữ liệu đã lưu giữ nguyên.
+  - Giả định: ngưỡng "gần bằng nhau" 10%: trong dữ liệu, các nhóm se chung chênh tối đa 5%, các nhóm khác chênh từ 38%.
+  - Giả định: sau khi sửa, AI tạo phiên bản 2 của CS-TOYO-2026-00013 (Se "75D/2", cone "75D/2") và gửi duyệt để người
+    dùng duyệt lại; phiên bản 1 đã duyệt giữ nguyên.
 
 ## 11. Implementation map (filled by the AI)
 | Spec item | Code |
@@ -2550,6 +3218,9 @@ nhận + "Gửi yêu cầu Sales", ngành Nhuộm); "Xuất Excel", "Chốt thá
 | Mở rộng 2026-12-02 (duyệt giá ngành Dệt): BR-125, BR-126, AC-131..AC-133 | `models/enums.py` (Department.WEAVING_HCM), `models/access.py` (REVIEWERS), `business/access_business.py`, `business/department_review_business.py` (_weaving_item, weaving_steps, _weaving_gaps), `repositories/department_data.py`, `models/department_review.py`, `dto/department_dto.py`, `builders/department_builders.py`, `services/get_doc_review_service.py`; `pages/department_review_page.py`, `pages/revenue_report_page.py`; test `tests/test_weaving_review_20261202.py` |
 | Mở rộng 2026-12-02 (báo cáo doanh thu ngành): 4.30, F-13, F-14, UC-65..UC-68, BR-119..BR-124, Screen 11; AC-124..AC-130 | `models/revenue_report.py`, `models/enums.py` (ReportDepartment, ReportStatus, NGANH_DET_HCM), `models/access.py`, migration `migrations/0004_revenue_report_table_bao_cao_doanh_thu.py`, `business/revenue_report_business.py`, `repositories/revenue_report_repository.py`, `builders/file_readers.py` (VolumeFileReaderBuilder), `builders/revenue_builders.py`, `dto/revenue_dto.py`, services `get_revenue_report`, `preview_revenue_report`, `save_revenue_report`, `lock_revenue_report`, `export_revenue_report`, `download_volume_template`; `frontend/.../pages/revenue_report_page.py`, `manifest.py`; test `tests/test_revenue_report_20261202.py` |
 | Mở rộng 2026-12-02 (duyệt giá ngành): 4.27..4.29, F-11, F-12, UC-56..UC-64, BR-110..BR-118, Screen 9, Screen 10, Screen 2 / 3 / 5 / 8; AC-116..AC-123 | `models/department_review.py`, `models/enums.py` (Department, ReviewStatus…, vai trò NGANH_NHUOM_HCM / NGANH_NHUOM_TCDN), `models/access.py`, migration `migrations/0003_department_review_tables_duyet_gia_nganh.py`, `business/department_review_business.py`, `business/access_business.py` (ngành xem phiếu của nhà máy mình), `repositories/department_repository.py`, `repositories/department_data.py`, `builders/department_builders.py`, `builders/file_readers.py` (OcFileReaderBuilder), `dto/department_dto.py`, services `list_department_reviews`, `review_document`, `search_oc`, `create_sales_requests`, `list_sales_requests`, `close_sales_request`, `preview_oc_file`, `save_oc_file`, `list_oc_uploads`, `get_oc_upload`, `bulk_review_oc_file`, `get_doc_review`, `export_department`, `list_my_tasks` (nhóm Ngành yêu cầu), `get_process_ref` / `suggest_process_stages` (BR-107 + file OC); `frontend/.../pages/department_review_page.py`, `pages/sales_request_page.py`, `pages/my_tasks_page.py`, `pages/costsheet_page.py`, `pages/dyeing_job_page.py`, `pages/norm_parameter_page.py`, `components/navigation.py`, `manifest.py`; test `tests/test_department_review_20261202.py` |
+| Mở rộng 2026-12-03 (đợt 2 – báo giá ngành Nhuộm TCDN): 4.5.14, 4.32..4.35, F-05 sheet mới, F-16..F-19, UC-72..UC-89, BR-132..BR-147, Screen 12..15, Screen 2 / 3 / 5 / 8; AC-146..AC-161 | `models/seed_quotes.py`, `models/norm_set.py` (TcdnMinuteRate), `models/chemical_price.py`, `models/chemical_quote.py`, `models/item_quote.py`, `models/quote_request.py`, `models/costsheet_input.py` (QuotePick), `models/dyeing_job.py`, `models/enums.py`, `models/access.py`, migration `migrations/0006_quote_tables_bao_gia_nganh_tcdn.py`, `business/chemical_price_business.py` (BR-132), `business/chemical_quote_business.py` (BR-133..BR-139, BR-146, BR-147), `business/item_quote_business.py` (BR-140, BR-141), `business/quote_pick_business.py` (BR-142, BR-143), `business/quote_request_business.py` (BR-144, BR-145), `business/dyeing_tcdn_business.py` (dòng "Sửa giá hóa chất"), `business/access_business.py`, `repositories/quote_repository.py`, `repositories/quote_data.py`, `builders/quote_builders.py`, `builders/quote_file_builders.py` (F-16..F-19), `builders/norm_file_builders.py`, `builders/costsheet_input_builder.py`, `builders/dyeing_job_builders.py`, `dto/quote_dto.py`, `dto/costsheet_dto.py`, `dto/dyeing_job_dto.py`, `dto/list_dto.py`, `dto/master_dto.py`, 27 services `*_chemical_*`, `*_quote*`, `*_item_quote*`, `submit_costsheet_service.py` / `submit_dyeing_job_service.py` (BR-142..BR-144), `list_my_tasks_service.py`, `preview_norm_set_service.py`, `view_norm_set_service.py`, `save_norm_set_service.py`; `frontend/.../pages/chemical_price_page.py`, `pages/chemical_quote_page.py`, `pages/item_quote_page.py`, `pages/quote_request_page.py`, `components/quote_picker.py`, `components/costsheet_dyeing.py`, `pages/costsheet_page.py`, `pages/dyeing_job_page.py`, `pages/my_tasks_page.py`, `pages/norm_parameter_page.py`, `manifest.py`; test `tests/test_quotes_20261203.py` |
+| Mở rộng 2026-12-03 (email): 4.36..4.38, UC-90..UC-96, BR-148..BR-158, BR-115 sửa, Screen 16, 17, Screen 3 / 8 / 13; AC-162..AC-173 | `models/email.py` (RecipientEmail, EmailPreference, EmailLog, SWITCHABLE_TYPES, to_users), migration `migrations/0007_*` (3 bảng), `business/email_business.py` (BR-148..BR-158, người nhận E-01..E-14, nội dung email), `repositories/email_data.py` (deliver, notify, outcome_texts), `dto/email_dto.py`, `email_note` / `email_warning` trong `dto/common_dto.py`, `costsheet_dto.py`, `dyeing_job_dto.py`, `list_dto.py`, `department_dto.py`, `quote_dto.py`, `revenue_dto.py`; services mới `list_recipient_emails`, `save_recipient_email`, `delete_recipient_email`, `get_my_email_settings`, `save_my_email_settings`, `list_email_recipient_options`, `send_manual_email`, `list_email_log`, `resend_email`, `send_morning_tasks` (lịch 07:30 thứ Hai..thứ Sáu); gửi email trong `submit_costsheet`, `approve_costsheet(s)`, `return_costsheet`, `submit_dyeing_job`, `approve_dyeing_job(s)`, `return_dyeing_job`, `review_document`, `bulk_review_items`, `bulk_review_oc_file`, `create_sales_requests`, `create_quote_request`, `update_quote_request`, `submit_quotes`, `reprice_quotes`, `review_quotes`, `save_chemical_prices`, `save_revenue_report`; `models/access.py` (UC-90..UC-96); `frontend/.../pages/recipient_email_page.py`, `pages/email_log_page.py`, `components/email_dialog.py`, `components/email_settings.py`, `components/flash.py` (with_mail), `pages/my_tasks_page.py`, `pages/dyeing_job_page.py`, `pages/chemical_quote_page.py`, `pages/costsheet_page.py` (mở phiếu từ đường dẫn email), `manifest.py`; test `tests/test_email_20261203.py` |
+| Mở rộng 2026-12-04 (sợi ngang se chung): BR-159, BR-86 / BR-100 b sửa, Screen 2 thẻ Ngành Dệt (dòng nhắc); AC-174..AC-180, AC-85 sửa | `models/costsheet_input.py` (YarnLine.raw_rate, trống với dòng lưu trước), `business/hint_business.py` (ticked_lines, weft_ply_groups, ply_warnings, suggest_twist_lines "<chi số>/n"; build_yarn_lines ghi raw_rate), `business/weaving_business.py` (cảnh báo BR-159), `builders/demand_chain_builder.py` (BR-159 -> thẻ Ngành Dệt); cone theo BR-100 không đổi mã (dòng Se "75D/2" là 1 sợi chính); test `tests/test_weft_ply_20261204.py` |
 | Section 5 (F-01..F-04, F-06) | `builders/file_readers.py` |
 | Section 5 (F-05) | `builders/norm_file_builders.py` |
 | Section 5 (F-07, F-08) | `builders/document_builders.py` |

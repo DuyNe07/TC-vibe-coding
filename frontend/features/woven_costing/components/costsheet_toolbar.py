@@ -18,7 +18,7 @@ from frontend.features.woven_costing.components.costsheet_request import build_i
 from frontend.features.woven_costing.components.dialogs import ActionResult, confirm_dialog
 from frontend.features.woven_costing.components.errors import attempt
 from frontend.features.woven_costing.components.fabric_form import override_dialog
-from frontend.features.woven_costing.components.flash import set_flash
+from frontend.features.woven_costing.components.flash import set_flash, with_mail
 from frontend.features.woven_costing.components.label_dialog import label_dialog
 from frontend.features.woven_costing.components.labels import pct_text
 from frontend.features.woven_costing.components.working import DIRTY, replace_working
@@ -68,7 +68,7 @@ def toolbar(page: BasePage, feature: WovenCostingController, w: CostsheetRespons
         def run(reason: str | None) -> ActionResult:
             response = id_request(reason)
             replace_working(state, response)
-            return response.message, (response.warning_texts if warnings else warning_hint(response))
+            return with_mail(response, response.warning_texts if warnings else warning_hint(response))
 
         return run
 

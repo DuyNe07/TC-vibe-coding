@@ -1,10 +1,13 @@
 """UC-21 Duyệt costsheet."""
 
+from typing import Any
+
 from backend.core.base import BaseService
 from backend.features.woven_costing.builders.costsheet_response_builder import CostsheetResponseBuilder
 from backend.features.woven_costing.business.access_business import AccessBusiness
 from backend.features.woven_costing.business.approval_business import ApprovalBusiness
 from backend.features.woven_costing.business.costsheet_business import CostsheetBusiness
+from backend.features.woven_costing.business.email_business import EmailBusiness
 from backend.features.woven_costing.business.workflow_business import WorkflowBusiness
 from backend.features.woven_costing.dto.costsheet_dto import CostsheetActionRequest, CostsheetResponse
 from backend.features.woven_costing.exceptions import CostsheetNotFoundError
@@ -14,11 +17,13 @@ from backend.features.woven_costing.repositories.costsheet_repository import (
     CostsheetHistoryRepository,
     CostsheetRepository,
 )
+from backend.features.woven_costing.repositories.email_data import notify, outcome_texts
 
 
 class ApproveCostsheetService(BaseService[CostsheetActionRequest, CostsheetResponse]):
-    def __init__(self, repository: CostsheetRepository | None = None) -> None:
+    def __init__(self, repository: CostsheetRepository | None = None, mailer: Any = None) -> None:
         self.repository = repository or CostsheetRepository()
+        self._mailer = mailer
 
     def execute(self, request: CostsheetActionRequest) -> CostsheetResponse:
         access = AccessBusiness()
@@ -38,10 +43,15 @@ class ApproveCostsheetService(BaseService[CostsheetActionRequest, CostsheetRespo
         self.repository.save_many([sheet, *business.superseded(sheet, self.repository.versions(sheet.costsheet_no))])
         CostsheetHistoryRepository().add(approval.approve_history(sheet, who, name, request.reason or ""))
         self.logger.info("UC-21 %s approved by %s", sheet.label, who)
+        emails = EmailBusiness()  # BR-148 E-02
+        outcome = notify(self._mailer or self.mailer, emails.resolve, emails.costsheet_decided(sheet, True, name),
+                         [sheet.sales_username], who, name)  # fmt: skip
+        note, warning = outcome_texts([outcome])
         view = load_costsheet_view(sheet)
-        return CostsheetResponseBuilder(
+        response = CostsheetResponseBuilder(
             sheet,
             view,
             actions=business.allowed_actions(sheet, user, view.versions, view.fabric_source),
             message=f"Đã duyệt costsheet {sheet.costsheet_no} v{sheet.version}.",
         ).build()
+        return response.model_copy(update={"email_note": note, "email_warning": warning})

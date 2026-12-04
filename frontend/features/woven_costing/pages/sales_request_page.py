@@ -21,7 +21,7 @@ from frontend.core.base_page import BasePage
 from frontend.core.components import data_table, download_button, empty_state, panel
 from frontend.features.woven_costing.components.dialogs import confirm_dialog
 from frontend.features.woven_costing.components.errors import attempt
-from frontend.features.woven_costing.components.flash import set_flash, show_flash
+from frontend.features.woven_costing.components.flash import set_flash, show_flash, with_mail
 from frontend.features.woven_costing.components.navigation import open_costsheet, open_job
 
 DEPARTMENT = "dept.department"  # same choice as Screen 9
@@ -131,5 +131,5 @@ class SalesRequestPage(BasePage):
             st.error(failed, icon="⛔")
         if result.created:
             self.state.pop("show_form")
-            set_flash(self.state, result.message)
+            set_flash(self.state, *with_mail(result))
             st.rerun()

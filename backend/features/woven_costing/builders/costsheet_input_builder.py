@@ -19,6 +19,7 @@ from backend.features.woven_costing.dto.costsheet_dto import (
     ExtraCostDTO,
     HcmDyeingInputDTO,
     PriceInputDTO,
+    QuotePickDTO,
     TcdnDyeingInputDTO,
 )
 from backend.features.woven_costing.models.cost_items import CostItems
@@ -29,6 +30,7 @@ from backend.features.woven_costing.models.costsheet_input import (
     HcmDyeingInput,
     NamedCost,
     PriceInput,
+    QuotePick,
     TcdnDyeingInput,
     TcdnOutsourcing,
     TcdnStageInput,
@@ -72,6 +74,14 @@ def hcm_input(dto: HcmDyeingInputDTO) -> HcmDyeingInput:
     )
 
 
+def quote_pick(dto: QuotePickDTO | None) -> QuotePick | None:
+    """2026-12-03 phase 2: the chosen TCDN quote of a line (BR-142, BR-143, BR-147)."""
+    if dto is None or not dto.code:
+        return None
+    items = CostItems(**dto.items.model_dump()) if dto.items is not None else None
+    return QuotePick(code=dto.code, price=dto.price, updated_on=dto.updated_on, reason=dto.reason.strip(), items=items)
+
+
 def tcdn_input(dto: TcdnDyeingInputDTO) -> TcdnDyeingInput:
     return TcdnDyeingInput(
         dye_material=dto.dye_material,
@@ -79,19 +89,26 @@ def tcdn_input(dto: TcdnDyeingInputDTO) -> TcdnDyeingInput:
         blend_ratios=[r or ZERO for r in (list(dto.blend_ratios) + [ZERO] * 5)[:5]],
         special_dye=dto.special_dye,
         special_dye_chemical_price=dto.special_dye_chemical_price,
+        special_dye_quote=quote_pick(dto.special_dye_quote) if dto.special_dye else None,
         wr_chemical=dto.wr_chemical,
         extra_stages=[
-            TcdnStageInput(name=s.name, chemical_price=s.chemical_price, repeat_count=min(max(s.repeat_count, 0), 9))
+            TcdnStageInput(
+                name=s.name,
+                chemical_price=s.chemical_price,
+                repeat_count=min(max(s.repeat_count, 0), 9),
+                quote=quote_pick(s.quote),
+            )
             for s in dto.extra_stages
             if s.name
         ][:MAX_TCDN_STAGES],  # fmt: skip
-        special_features=[NamedCost(name=f.name, amount=f.amount) for f in dto.special_features if f.name][
-            :MAX_TCDN_FEATURES
-        ],
+        special_features=[
+            NamedCost(name=f.name, amount=f.amount, quote=quote_pick(f.quote)) for f in dto.special_features if f.name
+        ][:MAX_TCDN_FEATURES],  # fmt: skip
         extra_cost_type=dto.extra_cost_type,
         extra_cost_loss_rate=dto.extra_cost_loss_rate,
         extra_cost=extra_cost(dto.extra_cost),
         extra_cost_reason=dto.extra_cost_reason,
+        item_quote=quote_pick(dto.item_quote),
         outsourcing_lines=[
             TcdnOutsourcing(name=o.name, amount=o.amount, loss_rate=o.loss_rate)
             for o in dto.outsourcing_lines

@@ -28,6 +28,7 @@ class YarnLine(BaseValueObject):
     yarn_kind: YarnKind | None = None
     twist_tpm: str = ""
     ratio: Decimal = ZERO
+    raw_rate: Decimal | None = None  # % of the fabric yarn row (BR-159, 2026-12-04); None = stored before
     price_currency: Currency = Currency.USD
     price_input: Decimal | None = None
     price_vnd: Decimal = ZERO
@@ -97,9 +98,21 @@ class WeavingInput(BaseValueObject):
     other_outsourcing_price: Decimal | None = None
 
 
+class QuotePick(BaseValueObject):
+    """Phase 2 (2026-12-03, BR-142 / BR-143 / BR-147): the TCDN quote Sales chose for a line: code, price and date at the
+    time of the choice (kept even when the quote changes, BR-139), reason when Sales typed another price."""
+
+    code: str
+    price: Decimal = ZERO
+    updated_on: date | None = None
+    reason: str = ""
+    items: CostItems | None = None  # BR-143: the 7 items of an item quote
+
+
 class NamedCost(BaseValueObject):
     name: str = ""
     amount: Decimal | None = None
+    quote: QuotePick | None = None  # 2026-12-03: TCDN special feature priced from a quote line (BR-142)
 
 
 class ExtraCost(BaseValueObject):
@@ -129,6 +142,7 @@ class TcdnStageInput(BaseValueObject):
     name: str = ""
     chemical_price: Decimal | None = None
     repeat_count: int = Field(default=0, ge=0, le=9)  # 4.22 (2026-11-25): "số lần xử lý thêm", dyeing job only
+    quote: QuotePick | None = None  # 2026-12-03: chemical price chosen from a quote line (BR-142)
 
 
 class TcdnOutsourcing(BaseValueObject):
@@ -145,6 +159,7 @@ class TcdnDyeingInput(BaseValueObject):
     blend_ratios: list[Decimal] = Field(default_factory=lambda: [ZERO] * 5)
     special_dye: str = ""
     special_dye_chemical_price: Decimal | None = None
+    special_dye_quote: QuotePick | None = None  # 2026-12-03 BR-147
     wr_chemical: str = ""
     extra_stages: list[TcdnStageInput] = Field(default_factory=list)
     special_features: list[NamedCost] = Field(default_factory=list)
@@ -152,6 +167,7 @@ class TcdnDyeingInput(BaseValueObject):
     extra_cost_loss_rate: Decimal | None = None
     extra_cost: ExtraCost | None = None
     extra_cost_reason: str = ""
+    item_quote: QuotePick | None = None  # 2026-12-03 BR-143: item quote used as the extra cost
     outsourcing_lines: list[TcdnOutsourcing] = Field(default_factory=list)
 
 

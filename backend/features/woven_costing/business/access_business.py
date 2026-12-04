@@ -22,6 +22,9 @@ DEPARTMENT_PLANTS = {"HCM": RoleCode.NGANH_NHUOM_HCM.value, "TCDN": RoleCode.NGA
 WEAVING_FORMS = (SaleForm.GREIGE, SaleForm.FINISHED, SaleForm.WEAVING_JOB)
 ADMIN_ROLES = frozenset({RoleCode.SO.value, RoleCode.TRUONG_DON_VI.value})
 SYSTEM_TEAM = RoleCode.FS1.value
+QUOTE_PLANT_ROLES = frozenset(
+    {RoleCode.TCDN_BAO_GIA_HC.value, RoleCode.TCDN_BAO_GIA_QT.value, RoleCode.TRUONG_NGANH_TCDN.value}
+)
 
 
 class RoleRule(BaseBusinessRule[Check]):
@@ -127,6 +130,9 @@ class AccessBusiness(BaseBusiness[Check]):
             return True
         # 2026-12-02 (BR-110): a dyeing department reads the documents of its own plant (never edits them)
         if DEPARTMENT_PLANTS.get(sheet.dye_plant.value, "") in roles:
+            return True
+        # 2026-12-03 phase 2 (Screen 15 "Mở phiếu"): the quoters of the TCDN plant read the TCDN documents
+        if roles & QUOTE_PLANT_ROLES and sheet.dye_plant.value == "TCDN":
             return True
         # BR-125: the weaving department reads the costsheets with a weaving part
         if RoleCode.NGANH_DET_HCM.value in roles and isinstance(sheet, Costsheet) and sheet.sale_form in WEAVING_FORMS:

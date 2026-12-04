@@ -28,7 +28,7 @@ from frontend.core.components import data_table, download_button, empty_state, f
 from frontend.core.formatting import format_number
 from frontend.features.woven_costing.components.dialogs import confirm_dialog
 from frontend.features.woven_costing.components.errors import attempt
-from frontend.features.woven_costing.components.flash import set_flash, show_flash
+from frontend.features.woven_costing.components.flash import set_flash, show_flash, with_mail
 
 DEPARTMENT = "rev.department"
 PREVIEW = "rev.preview"  # (file name, month, year, RevenueReportResponse) of the file being checked
@@ -54,7 +54,7 @@ def _row(line: RevenueLineDTO) -> dict[str, Any]:
     row: dict[str, Any] = {
         "STT": line.no, "Loại hàng": line.kind, "Số OC": line.oc_no, "Mặt hàng": line.item_code,
         "Quy trình": line.process, "Nguyên liệu": line.material, "Cấp màu": line.color_level,
-        "Khách hàng": line.customer, "Sản lượng (m)": line.meters, "Số kg": line.kg, "Nguồn đơn giá": line.source,
+        "Khách hàng": line.customer, "Sản lượng (m)": line.meters, "Số kg": format_number(line.kg, 2) if line.kg else "", "Nguồn đơn giá": line.source,
     }  # fmt: skip
     for label, field in COSTS:
         row[f"{label} (đ/m)"] = getattr(line.unit, field)
@@ -145,7 +145,7 @@ class RevenueReportPage(BasePage):
 
                 def run(_: str | None) -> tuple[str, tuple[()]]:
                     self.state.pop(PREVIEW)
-                    return feature.save_revenue_report(file_request).message, ()
+                    return with_mail(feature.save_revenue_report(file_request))
 
                 if data.exists:
                     confirm_dialog(self.state, self.key("replace"), "Lưu báo cáo",
@@ -155,7 +155,7 @@ class RevenueReportPage(BasePage):
                     saved = attempt(lambda: feature.save_revenue_report(file_request))
                     if saved is not None:
                         self.state.pop(PREVIEW)
-                        set_flash(self.state, saved.message)
+                        set_flash(self.state, *with_mail(saved))
                         st.rerun()
             if preview is not None:
                 st.info(f"Xem trước (chưa lưu): {preview[1].message}", icon="ℹ️")
@@ -227,7 +227,7 @@ class RevenueReportPage(BasePage):
                 for failed in result.failed:
                     st.error(failed, icon="⛔")
                 if result.created:
-                    set_flash(self.state, result.message)
+                    set_flash(self.state, *with_mail(result))
                     st.rerun()
 
     # ---- UC-67 / UC-68 ----------------------------------------------------------------------------------------------

@@ -11,6 +11,7 @@ from backend.core.base import EmptyRequest
 from backend.core.gateway import gateway
 from backend.features.woven_costing import WovenCostingController
 from backend.features.woven_costing.dto.common_dto import CostsheetAction, CostsheetStatus, DyePlant
+from backend.features.woven_costing.dto.costsheet_dto import QuotePickDTO
 from backend.features.woven_costing.dto.department_dto import DocReviewRequest, ReviewDocType
 from backend.features.woven_costing.dto.dyeing_job_dto import (
     CostItemsDTO,
@@ -23,16 +24,19 @@ from backend.features.woven_costing.dto.dyeing_job_dto import (
     GetDyeingJobRequest,
     ListDyeingJobsRequest,
 )
+from backend.features.woven_costing.dto.email_dto import SendManualEmailRequest
 from backend.features.woven_costing.dto.list_dto import CostsheetOptionsResponse, StandardProcessRequest
 from frontend.core.base_page import BasePage
 from frontend.core.components import data_table, download_button, editable_table, panel, section_title, stat_row
 from frontend.core.formatting import format_number
 from frontend.features.woven_costing.components.costsheet_dyeing import job_line_dyeing
 from frontend.features.woven_costing.components.dialogs import confirm_dialog
+from frontend.features.woven_costing.components.email_dialog import email_dialog
 from frontend.features.woven_costing.components.errors import attempt
-from frontend.features.woven_costing.components.flash import set_flash, show_flash
+from frontend.features.woven_costing.components.flash import set_flash, show_flash, with_mail
 from frontend.features.woven_costing.components.labels import dec, from_pct, index_of, num, pct_text, to_pct
 from frontend.features.woven_costing.components.process_reference import FORCE_CALC, ProcessRefView, process_ref_view
+from frontend.features.woven_costing.components.quote_picker import QuoteContext, item_quote_controls
 
 OPEN, WORKING, REV, DIRTY, BASE = "gc.open", "gc.working", "gc.rev", "gc.dirty", "gc.base"
 PLANTS = [p.value for p in DyePlant]
@@ -68,6 +72,11 @@ class DyeingJobPage(BasePage):
 
     def render(self) -> None:
         show_flash(self.state)
+        linked = st.query_params.get("job")  # 2026-12-03 BR-151: the link of an e-mail
+        if linked:
+            self.state.set(OPEN, linked)
+            self.state.pop(WORKING)
+            del st.query_params["job"]
         feature = gateway.open(WovenCostingController)
         options = feature.get_costsheet_options(EmptyRequest())
         self._list(feature, options)
@@ -324,7 +333,14 @@ class DyeingJobPage(BasePage):
             line = lines[index]
             dsfx = f"{sfx}.{index}.{plant}"
             view = reference(line) if reference is not None and plant == DyePlant.TCDN.value else None
-            dyeing = job_line_dyeing(self, line, w.editable, options, dsfx, plant, processes, view)
+            quotes = None
+            if plant == DyePlant.TCDN.value:  # 2026-12-03 phase 2: prices from the TCDN plant quotes
+                quotes = QuoteContext(feature=gateway.open(WovenCostingController), doc_type=ReviewDocType.JOB,
+                                      doc_id=w.id, line_no=index, tcfno=line.item_code, customer=w.input.customer_name,
+                                      quantity=line.quantity_m, sfx=self.key(f"quote.{dsfx}"))  # fmt: skip
+            dyeing = job_line_dyeing(self, line, w.editable, options, dsfx, plant, processes, view, quotes)
+            pick, chosen = (item_quote_controls(self, quotes, line.item_quote, w.editable) if quotes is not None
+                            else (None, False))  # fmt: skip
             quoted = self._quoted(line, w.editable, dsfx)
             if index < len(w.lines):
                 self._cost_lines(w, index)
@@ -334,6 +350,11 @@ class DyeingJobPage(BasePage):
             line = line.model_copy(update={key: current.model_validate(current.model_dump() | dyeing)})
         if quoted is not None:
             line = line.model_copy(update={"quoted_items": quoted})
+        if quotes is not None and w.editable:  # BR-143: the chosen item quote fills "báo giá riêng"
+            pick_dto = QuotePickDTO.model_validate(pick) if pick else None
+            line = line.model_copy(update={"item_quote": pick_dto})
+            if chosen and pick_dto is not None and pick_dto.items is not None:
+                line = line.model_copy(update={"quoted_items": CostItemsDTO(**pick_dto.items.model_dump())})
         return [line if i == index else ln for i, ln in enumerate(lines)]
 
     def _quoted(self, line: DyeingJobLineDTO, editable: bool, sfx: str) -> CostItemsDTO | None:
@@ -428,7 +449,13 @@ class DyeingJobPage(BasePage):
                 "Sao chép", icon=":material/content_copy:", key=self.key("copy"))  # fmt: skip
             download_button(lambda: feature.export_dyeing_job(GetDyeingJobRequest(job_id=w.id)), label="Xuất Excel",
                             key=self.key("export"), file_name=f"gia-cong-{w.job_no}.xlsx")  # fmt: skip
+            mail = st.button("Gửi email", icon=":material/mail:", key=self.key("mail"))  # 2026-12-03 UC-94 (F-09)
             close = st.button("Đóng phiếu", icon=":material/close:", key=self.key("close"))
+        if mail:
+            email_dialog(self, feature, self.key("mail_dialog"), f"Phiếu gia công {w.job_no}",
+                         lambda users, addresses, cc, message: SendManualEmailRequest(
+                             kind="F-09", job_id=w.id, usernames=users, addresses=addresses, cc=cc,
+                             message=message))  # fmt: skip
         reason_actions = [a for a in (CostsheetAction.RETURN, CostsheetAction.CANCEL) if a in allowed]
         returned = cancelled = False
         reason = ""
@@ -468,7 +495,7 @@ class DyeingJobPage(BasePage):
             st.rerun()
         if done is not None:
             self._replace(done)
-            set_flash(self.state, done.message)
+            set_flash(self.state, *with_mail(done))
             st.rerun()
 
     def _auto_calculate(self, feature: WovenCostingController, w: DyeingJobResponse, typed: DyeingJobInputDTO) -> None:

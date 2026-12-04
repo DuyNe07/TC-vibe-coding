@@ -90,7 +90,10 @@ class NormParameterPage(BasePage):
             st.rerun()
         if data.selected is not None and data.selected.tables:
             with panel(f"Các bảng của bộ {data.selected.norm_set_code}", icon="📊"):
-                self._norm_tables(data.selected.norm_set_code, [*data.selected.tables, *data.selected.optional_tables])
+                self._norm_tables(
+                    data.selected.norm_set_code,
+                    [*data.selected.tables, *data.selected.optional_tables, *data.selected.quote_tables],
+                )  # 4.5.14 (2026-12-03)
         if is_so:
             self._norm_upload(feature)
 

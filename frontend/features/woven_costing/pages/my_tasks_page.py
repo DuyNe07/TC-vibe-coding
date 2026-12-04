@@ -13,15 +13,29 @@ from backend.core.gateway import gateway
 from backend.features.woven_costing import WovenCostingController
 from backend.features.woven_costing.dto.costsheet_dto import CostsheetActionRequest
 from backend.features.woven_costing.dto.list_dto import BulkApproveRequest, TaskGroupDTO, TaskRowDTO
+from backend.features.woven_costing.dto.quote_dto import (
+    QuoteTarget,
+    RequestAction,
+    ReviewAction,
+    ReviewDocType,
+    ReviewQuotesRequest,
+    UpdateQuoteRequestRequest,
+)
 from frontend.core.base_page import BasePage
 from frontend.core.components import data_table, empty_state, panel, stat_row
 from frontend.core.formatting import format_number
 from frontend.features.woven_costing.components.dialogs import confirm_dialog
-from frontend.features.woven_costing.components.flash import show_flash
+from frontend.features.woven_costing.components.email_settings import my_email_box
+from frontend.features.woven_costing.components.flash import show_flash, with_mail
 from frontend.features.woven_costing.components.labels import RED_FLAG, to_pct
 from frontend.features.woven_costing.components.navigation import open_costsheet, open_job, prefill_costsheet
+from frontend.features.woven_costing.pages.chemical_quote_page import ChemicalQuotePage
 from frontend.features.woven_costing.pages.exchange_rate_page import ExchangeRatePage
 from frontend.features.woven_costing.pages.fabric_data_page import FabricDataPage
+from frontend.features.woven_costing.pages.item_quote_page import ItemQuotePage
+from frontend.features.woven_costing.pages.quote_request_page import QuoteRequestPage
+
+OPEN_REQUESTS = ("Mới", "Đang báo giá", "Chờ duyệt")
 
 ICONS = {
     "approve": "📝",
@@ -33,6 +47,10 @@ ICONS = {
     "job_approve": "🎨",
     "job_returned": "↩️",
     "dept_requests": "🔎",
+    "quote_approve": "🧴",
+    "quote_requests": "📬",
+    "quote_returned": "↩️",
+    "my_quote_requests": "📬",
 }
 
 
@@ -52,7 +70,10 @@ class MyTasksPage(BasePage):
         groups = [g for g in data.groups if g.rows]
         if not groups:
             empty_state("Không có việc nào đang chờ bạn.")
-            return
+        self._groups(feature, groups)
+        my_email_box(self, feature)  # 2026-12-03 email (UC-91)
+
+    def _groups(self, feature: WovenCostingController, groups: list[TaskGroupDTO]) -> None:
         for group in groups:
             with panel(f"{group.title} ({len(group.rows)})", icon=ICONS.get(group.code, "📌")):
                 if group.kind == "exchange_rate":
@@ -68,10 +89,90 @@ class MyTasksPage(BasePage):
                 elif group.kind == "dyeing_job":
                     self._jobs(group)
                 elif group.kind == "fabric":
-                    data_table([{"Mã vải": r.tcfno, "Lý do": r.reason} for r in group.rows])
+                    data_table([{"Mã vải": r.tcfno, "Lý do": r.reason or ""} for r in group.rows])
                     self.link_to(FabricDataPage, label="Đi tới Dữ liệu mã vải")
+                elif group.kind == "quote":  # 2026-12-03 phase 2
+                    self._quotes(feature, group)
+                elif group.kind == "quote_request":
+                    data_table([{"Số": r.request_no, "Loại": r.request_kind, "Phiếu": r.costsheet_no, "Mã vải": r.tcfno,
+                                 "Khách hàng": r.customer_name, "Sales": r.sales_name, "Nội dung": r.reason or "",
+                                 "Ngày": r.submitted_at} for r in group.rows],
+                               column_config={"Ngày": st.column_config.DatetimeColumn(format="DD/MM/YYYY HH:mm")})  # fmt: skip
+                    self.link_to(QuoteRequestPage, label="Đi tới Yêu cầu báo giá")
+                elif group.kind == "my_quote_request":
+                    self._my_requests(feature, group)
                 else:
                     self._costsheets(group)
+
+    def _quotes(self, feature: WovenCostingController, group: TaskGroupDTO) -> None:
+        """Phase 2: quotes waiting for the head of the TCDN plant (approve many at once) / returned to the quoter."""
+        picked = data_table(
+            [{"id": r.quote_id, "_t": r.quote_target, "Loại báo giá": r.quote_target, "Mã / số": r.quote_code,
+              "Tên SY / mã hàng": r.tcfno, "Giá (đ/m)": r.quote_price, "Ghi chú": r.reason or ""} for r in group.rows],
+            selection="multi", key=self.key(f"quotes.{group.code}"),
+            column_order=["Loại báo giá", "Mã / số", "Tên SY / mã hàng", "Giá (đ/m)", "Ghi chú"],
+            column_config={"Giá (đ/m)": st.column_config.NumberColumn(format="localized")},
+        )  # fmt: skip
+        with st.container(horizontal=True, gap="small"):
+            open_one = st.button("Mở", icon=":material/folder_open:", disabled=len(picked) != 1,
+                                 key=self.key(f"quotes.{group.code}.open"))  # fmt: skip
+            approve = group.code == "quote_approve" and st.button(
+                f"Duyệt các dòng đã chọn ({len(picked)})", type="primary", icon=":material/done_all:", disabled=not picked,
+                key=self.key("quotes.approve"))  # fmt: skip
+        if open_one:
+            row = picked[0]
+            if row["_t"] == QuoteTarget.ITEM.value:
+                self.state.set("iq.open", row["id"])
+                self.state.set("iq.rev", int(self.state.get("iq.rev", 0)) + 1)
+                self.go_to(ItemQuotePage)
+            else:
+                self.state.set("cq.open", row["id"])
+                self.state.set("cq.rev", int(self.state.get("cq.rev", 0)) + 1)
+                self.go_to(ChemicalQuotePage)
+        if approve:
+
+            def run(_: str | None) -> tuple[str, list[str]]:
+                messages, failed = [], []
+                for target in QuoteTarget:
+                    ids = [str(p["id"]) for p in picked if p["_t"] == target.value]
+                    if ids:
+                        result = feature.review_quotes(ReviewQuotesRequest(target=target, action=ReviewAction.APPROVE,
+                                                                           quote_ids=ids))  # fmt: skip
+                        message, notes = with_mail(result, list(result.failed))
+                        messages.append(message)
+                        failed += notes
+                return " ".join(messages), failed
+
+            confirm_dialog(self.state, self.key("quotes.approve_dialog"), "Duyệt báo giá",
+                           f"Duyệt {len(picked)} báo giá đã chọn?", "Duyệt", run)  # fmt: skip
+
+    def _my_requests(self, feature: WovenCostingController, group: TaskGroupDTO) -> None:
+        """Phase 2 (UC-89): the requests of this sales person and their answer."""
+        picked = data_table(
+            [{"rid": r.request_id, "doc": r.costsheet_id, "_d": r.doc_type, "Số": r.request_no, "Loại": r.request_kind,
+              "Phiếu": r.costsheet_no, "Mã vải": r.tcfno, "Trạng thái": r.request_status, "Mã đã trả lời": r.quote_code,
+              "Nội dung / lý do": r.reason or "", "Ngày": r.submitted_at} for r in group.rows],
+            selection="single", key=self.key("my_requests"),
+            column_order=["Số", "Loại", "Phiếu", "Mã vải", "Trạng thái", "Mã đã trả lời", "Nội dung / lý do", "Ngày"],
+            column_config={"Ngày": st.column_config.DatetimeColumn(format="DD/MM/YYYY HH:mm")},
+        )  # fmt: skip
+        st.caption('"Đã có giá": mở phiếu, bấm "Chọn giá" ở dòng cần giá và chọn mã đã trả lời (phiếu đã gửi duyệt '
+                   "thì làm ở phiên bản sau).")  # fmt: skip
+        row = picked[0] if picked else None
+        with st.container(horizontal=True, gap="small"):
+            open_doc = st.button("Mở phiếu", icon=":material/folder_open:", disabled=row is None,
+                                 key=self.key("my_requests.open"))  # fmt: skip
+            cancel = st.button("Hủy yêu cầu", icon=":material/close:", key=self.key("my_requests.cancel"),
+                               disabled=row is None or row["Trạng thái"] not in OPEN_REQUESTS)  # fmt: skip
+        if open_doc and row is not None:
+            if row["_d"] == ReviewDocType.JOB.value:
+                open_job(self, str(row["doc"]))
+            else:
+                open_costsheet(self, str(row["doc"]))
+        if cancel and row is not None:
+            confirm_dialog(self.state, self.key("my_requests.cancel_dialog"), "Hủy yêu cầu", f"Hủy yêu cầu {row['Số']}?",
+                           "Hủy yêu cầu", lambda _: (feature.update_quote_request(UpdateQuoteRequestRequest(
+                               request_id=str(row["rid"]), action=RequestAction.CANCEL)).message, ()))  # fmt: skip
 
     def _costsheets(self, group: TaskGroupDTO) -> None:
         picked = data_table(
@@ -86,7 +187,7 @@ class MyTasksPage(BasePage):
                     "Ngày tính giá": r.costing_date,
                     "GP%": to_pct(r.gp_pct),
                     "OP%": to_pct(r.op_pct),
-                    "Lý do": r.reason,
+                    "Lý do": r.reason or "",
                 }
                 for r in group.rows
             ],
@@ -119,7 +220,7 @@ class MyTasksPage(BasePage):
         picked = data_table(
             [{"_i": n, "Ngành": r.department, "Loại": r.request_kind, "Số OC": r.oc_no,
               "Số phiếu": f"{r.costsheet_no} v{r.version}" if r.version else r.costsheet_no, "Mã hàng": r.tcfno,
-              "Khách hàng": r.customer_name, "Lời nhắn / Lý do": r.reason, "Ngày": r.submitted_at}
+              "Khách hàng": r.customer_name, "Lời nhắn / Lý do": r.reason or "", "Ngày": r.submitted_at}
              for n, r in enumerate(rows)],
             column_config={"Ngày": st.column_config.DatetimeColumn("Ngày", format="DD/MM/YYYY HH:mm")},
             column_order=["Ngành", "Loại", "Số OC", "Số phiếu", "Mã hàng", "Khách hàng", "Lời nhắn / Lý do", "Ngày"],
@@ -145,7 +246,7 @@ class MyTasksPage(BasePage):
         """2026-11-25: dyeing job orders waiting (Screen 8)."""
         picked = data_table(
             [{"id": r.costsheet_id, "Số phiếu": r.costsheet_no, "Khách hàng": r.customer_name, "Sales": r.sales_name,
-              "Ngày tính giá": r.costing_date, "%GP": to_pct(r.gp_pct), "Lý do": r.reason} for r in group.rows],
+              "Ngày tính giá": r.costing_date, "%GP": to_pct(r.gp_pct), "Lý do": r.reason or ""} for r in group.rows],
             column_config={"Ngày tính giá": st.column_config.DateColumn("Ngày tính giá", format="DD/MM/YYYY"),
                            "%GP": st.column_config.NumberColumn("%GP", format="%.2f %%")},
             column_order=["Số phiếu", "Khách hàng", "Sales", "Ngày tính giá", "%GP", "Lý do"],
@@ -192,8 +293,8 @@ class MyTasksPage(BasePage):
                 confirm_dialog(
                     self.state, self.key("return_dialog"), "Trả lại costsheet",
                     f"Trả lại costsheet {label} cho người lập? Lý do: {reason.strip()}", "Trả lại",
-                    lambda _: (feature.return_costsheet(CostsheetActionRequest(
-                        costsheet_id=str(one.costsheet_id), reason=reason.strip())).message, ()),
+                    lambda _: with_mail(feature.return_costsheet(CostsheetActionRequest(
+                        costsheet_id=str(one.costsheet_id), reason=reason.strip()))),
                 )  # fmt: skip
 
     def _approve_jobs(self, feature: WovenCostingController, group: TaskGroupDTO) -> None:
@@ -231,7 +332,7 @@ class MyTasksPage(BasePage):
 
         def action(_: str | None) -> tuple[str, list[str]]:
             result = call()
-            return result.message, list(result.failed)
+            return with_mail(result, list(result.failed))
 
         confirm_dialog(self.state, self.key(f"approve_dialog.{what}"), title, question, "Duyệt", action, notes=notes)
 

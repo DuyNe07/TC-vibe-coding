@@ -69,7 +69,13 @@ NORM_SHEETS: Final = {
     "NhuomTCDN_HoaChat": ("Khóa", "Nhóm trọng lượng", "Chi phí hóa chất"),
     "DanhMuc": ("Loại danh mục", "Giá trị"),
     "Spandex": ("Loại spandex", "Cộng thêm"),
+    # 4.5.14 (2026-12-03): per-minute rates of the TCDN dyeing stages (báo giá từng mặt hàng, BR-140)
+    "NhuomTCDN_DonGiaPhut": (
+        "Xưởng", "Stage", "Công đoạn", "Công đoạn costsheet", "Nhân công", "Khấu hao", "Điện", "Nhiên liệu", "Vật tư",
+        "CPQL",
+    ),
 }  # fmt: skip
+TCDN_MINUTE_SHEET: Final = "NhuomTCDN_DonGiaPhut"
 NORM_SHEET_TITLES: Final = {
     "DonGiaPhut": "Đơn giá theo phút",
     "ThamSoSe": "Tham số Se",
@@ -84,6 +90,7 @@ NORM_SHEET_TITLES: Final = {
     "NhuomTCDN_HoaChat": "Nhuộm TCDN - hóa chất CPB / Tenter",
     "DanhMuc": "Danh mục chọn",
     "Spandex": "Spandex cộng thêm",
+    "NhuomTCDN_DonGiaPhut": "Nhuộm TCDN - đơn giá theo phút",
 }
 # Screen 5 (2026-11-23): sub-tab of each norm table
 NORM_GROUP_WEAVING: Final = "Dệt"
@@ -95,17 +102,17 @@ NORM_SHEET_GROUPS: Final = {
     "DinhMucHo": NORM_GROUP_WEAVING, "DinhMucDet": NORM_GROUP_WEAVING, "ChiSo": NORM_GROUP_WEAVING,
     "Spandex": NORM_GROUP_WEAVING, "NhuomHCM_TieuChuan": NORM_GROUP_HCM, "NhuomHCM_CongDoan": NORM_GROUP_HCM,
     "NhuomHCM_TinhNang": NORM_GROUP_HCM, "NhuomTCDN_QuyTrinh": NORM_GROUP_TCDN, "NhuomTCDN_HoaChat": NORM_GROUP_TCDN,
-    "DanhMuc": NORM_GROUP_LISTS,
+    "DanhMuc": NORM_GROUP_LISTS, "NhuomTCDN_DonGiaPhut": NORM_GROUP_TCDN,
 }  # fmt: skip
 NORM_GROUPS: Final = (NORM_GROUP_WEAVING, NORM_GROUP_HCM, NORM_GROUP_TCDN, NORM_GROUP_LISTS)
 # number of leading columns forming the unique key of each sheet (BR-63)
 NORM_KEY_COLUMNS: Final = {
     "DonGiaPhut": 1, "ThamSoSe": 1, "ThamSoMacKiem": 1, "DinhMucHo": 2, "DinhMucDet": 1, "ChiSo": 2,
     "NhuomHCM_TieuChuan": 2, "NhuomHCM_CongDoan": 1, "NhuomHCM_TinhNang": 2, "NhuomTCDN_QuyTrinh": 3,
-    "NhuomTCDN_HoaChat": 2, "DanhMuc": 2, "Spandex": 1,
+    "NhuomTCDN_HoaChat": 2, "DanhMuc": 2, "Spandex": 1, "NhuomTCDN_DonGiaPhut": 2,
 }  # fmt: skip
-# sheets of F-05 that may be missing (4.5.13, BR-63): the table of the set in force is kept
-NORM_OPTIONAL_SHEETS: Final = ("Spandex",)
+# sheets of F-05 that may be missing (4.5.13, 4.5.14, BR-63): the table of the set in force is kept
+NORM_OPTIONAL_SHEETS: Final = ("Spandex", "NhuomTCDN_DonGiaPhut")
 SPANDEX_SHEET: Final = "Spandex"
 SPANDEX_TYPE_COLUMN: Final = "Loại spandex"
 SPANDEX_ADD_COLUMN: Final = "Cộng thêm"
@@ -113,7 +120,7 @@ SPANDEX_ADD_COLUMN: Final = "Cộng thêm"
 NORM_TEXT_COLUMNS: Final = (
     "Công đoạn", "Tham số", "Nguyên liệu hồ", "Nhóm tổng canh", "Hệ sợi", "Chi số", "Loại vải", "Cấp màu",
     "Tính năng", "Hóa chất sử dụng", "Mã quy trình", "Thành phần nhuộm", "Nguyên liệu nhuộm", "Quy trình chuẩn",
-    "Xưởng", "Khóa", "Nhóm trọng lượng", "Loại danh mục",
+    "Xưởng", "Khóa", "Nhóm trọng lượng", "Loại danh mục", "Stage", "Công đoạn costsheet",
 )  # fmt: skip
 TWIST_PARAM_NAMES: Final = (
     "Đơn giá máy chạy (đ/phút)", "Đơn giá chuẩn bị (đ/lần)", "Sản lượng / lần chuẩn bị (kg)",

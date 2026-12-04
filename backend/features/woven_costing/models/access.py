@@ -15,6 +15,9 @@ ROLE_LABELS: Final = {
     RoleCode.NGANH_NHUOM_HCM: "Ngành Nhuộm HCM",
     RoleCode.NGANH_NHUOM_TCDN: "Ngành Nhuộm TCDN",
     RoleCode.NGANH_DET_HCM: "Ngành Dệt HCM",
+    RoleCode.TCDN_BAO_GIA_HC: "TCDN - người báo giá hóa chất",
+    RoleCode.TCDN_BAO_GIA_QT: "TCDN - người báo giá quy trình",
+    RoleCode.TRUONG_NGANH_TCDN: "Trưởng ngành TCDN",
 }
 TEAM_ROLES: Final = (RoleCode.FS1.value, RoleCode.FS2.value)
 _S, _T, _D, _SO, _PD = (
@@ -25,6 +28,10 @@ _HCM, _TCDN = RoleCode.NGANH_NHUOM_HCM.value, RoleCode.NGANH_NHUOM_TCDN.value
 DEPARTMENT_ROLES: Final = (_HCM, _TCDN)
 REVIEWERS: Final = (_HCM, _TCDN, RoleCode.NGANH_DET_HCM.value, _SO)  # BR-125: + weaving department
 REPORTERS: Final = (_HCM, _TCDN, RoleCode.NGANH_DET_HCM.value, _SO)  # BR-119 revenue report
+# 2026-12-03 phase 2 (BR-145): quotes of the TCDN dyeing plant
+_HC, _QT, _HEAD = RoleCode.TCDN_BAO_GIA_HC.value, RoleCode.TCDN_BAO_GIA_QT.value, RoleCode.TRUONG_NGANH_TCDN.value
+QUOTE_STAFF: Final = (_HC, _QT, _HEAD, _SO)  # see quotes in every status, the chemical price list
+QUOTE_READERS: Final = (*QUOTE_STAFF, _S, _T, _D)  # Sales: approved quotes only
 # BR-51 / BR-85: SO creates and works on costsheets like sales (mostly to try the app)
 CREATORS: Final = (_S, _T, _SO)
 SO_TEAM: Final = RoleCode.SO.value  # team of a costsheet made by a user with only the SO role (BR-51)
@@ -86,6 +93,31 @@ USE_CASE_ROLES: Final = {
     # 2026-12-02 costsheet from the sales Excel file (BR-127..BR-131): like UC-15
     "UC-69": CREATORS,
     "UC-70": CREATORS,
+    # 2026-12-03 phase 2 (BR-145)
+    "UC-72": (_SO,),
+    "UC-73": (_SO,),
+    "UC-74": QUOTE_READERS,
+    "UC-75": (_HC, _SO),
+    "UC-76": (_HC, _SO),
+    "UC-77": (_HC, _QT, _SO),
+    "UC-78": (_HEAD, _SO),
+    "UC-79": (_HC, _QT, _SO),
+    "UC-80": QUOTE_READERS,
+    "UC-81": (_HC, _SO),
+    "UC-82": (_QT, _SO),
+    "UC-83": (_QT, _SO),
+    "UC-84": QUOTE_READERS,
+    "UC-85": CREATORS,
+    "UC-86": CREATORS,
+    "UC-87": CREATORS,
+    "UC-88": (_HC, _QT, _HEAD, _SO),
+    "UC-89": (_S, _T, _D, _SO),
+    # 2026-12-03 e-mail (BR-158): every role of the app may set its own address; the rows each one sees are filtered
+    "UC-90": (_SO,),
+    "UC-91": tuple(r.value for r in RoleCode),
+    "UC-94": tuple(r.value for r in RoleCode),  # + the check of the file itself (F-18: UC-81, F-09: see the order)
+    "UC-95": tuple(r.value for r in RoleCode),
+    "UC-96": tuple(r.value for r in RoleCode),
 }
 USE_CASE_NAMES: Final = {
     "UC-01": "Kiểm tra dữ liệu vải",
@@ -138,4 +170,27 @@ USE_CASE_NAMES: Final = {
     "UC-68": "Xuất Excel báo cáo doanh thu",
     "UC-69": "Kiểm tra file costsheet Excel",
     "UC-70": "Tạo costsheet nháp từ file Excel",
+    "UC-72": "Kiểm tra file đơn giá hóa chất",
+    "UC-73": "Lưu bảng đơn giá hóa chất",
+    "UC-74": "Xem bảng đơn giá hóa chất",
+    "UC-75": "Tải báo giá hóa chất từ file",
+    "UC-76": "Lập / sửa báo giá hóa chất",
+    "UC-77": "Gửi duyệt báo giá",
+    "UC-78": "Duyệt / trả lại / ngưng dùng báo giá",
+    "UC-79": "Tính lại theo giá hóa chất mới",
+    "UC-80": "Xem báo giá hóa chất",
+    "UC-81": "Báo giá cho Sales",
+    "UC-82": "Lập / sửa báo giá từng mặt hàng",
+    "UC-83": "Tính báo giá từng mặt hàng",
+    "UC-84": "Xem báo giá từng mặt hàng",
+    "UC-85": "Chọn giá hóa chất",
+    "UC-86": "Chọn báo giá từng mặt hàng",
+    "UC-87": "Gửi yêu cầu báo giá",
+    "UC-88": "Trả lời yêu cầu báo giá",
+    "UC-89": "Theo dõi yêu cầu báo giá",
+    "UC-90": "Email người nhận",
+    "UC-91": "Email của tôi",
+    "UC-94": "Gửi email",
+    "UC-95": "Lịch sử email",
+    "UC-96": "Gửi lại email",
 }

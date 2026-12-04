@@ -104,6 +104,8 @@ class ReviewActionRequest(BaseRequestDTO):
 
 class ReviewActionResponse(BaseResponseDTO):
     message: str = ""
+    email_note: str = ""  # e-mail extension 2026-12-03: "Đã gửi email cho <n> người."
+    email_warning: str = ""  # BR-152
 
 
 class OcSearchRequest(BaseRequestDTO):
@@ -157,6 +159,8 @@ class CreateRequestsRequest(BaseRequestDTO):
 
 
 class CreateRequestsResponse(BaseResponseDTO):
+    email_note: str = ""  # e-mail extension 2026-12-03: "Đã gửi email cho <n> người."
+    email_warning: str = ""  # BR-152
     created: list[str] = Field(default_factory=list)
     failed: list[str] = Field(default_factory=list)
     message: str = ""
@@ -249,6 +253,8 @@ class BulkReviewItemsRequest(BaseRequestDTO):
 
 
 class BulkReviewResponse(BaseResponseDTO):
+    email_note: str = ""  # e-mail extension 2026-12-03: "Đã gửi email cho <n> người."
+    email_warning: str = ""  # BR-152
     approved: int = 0
     rejected: int = 0
     message: str = ""

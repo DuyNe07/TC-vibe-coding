@@ -1,22 +1,28 @@
 """UC-47 Duyệt nhiều costsheet một lần (2026-11-27, BR-102)."""
 
+from typing import Any
+
 from backend.core.base import BaseService
 from backend.core.exceptions import AppError
 from backend.features.woven_costing.business.access_business import AccessBusiness
 from backend.features.woven_costing.business.approval_business import ApprovalBusiness, failed_text
 from backend.features.woven_costing.business.costsheet_business import CostsheetBusiness
+from backend.features.woven_costing.business.email_business import EmailBusiness
 from backend.features.woven_costing.business.workflow_business import WorkflowBusiness
 from backend.features.woven_costing.dto.list_dto import BulkApproveRequest, BulkApproveResponse
+from backend.features.woven_costing.models.email import EmailOutcome
 from backend.features.woven_costing.models.enums import CostsheetStatus
 from backend.features.woven_costing.repositories.costsheet_repository import (
     CostsheetHistoryRepository,
     CostsheetRepository,
 )
+from backend.features.woven_costing.repositories.email_data import notify, outcome_texts
 
 
 class ApproveCostsheetsService(BaseService[BulkApproveRequest, BulkApproveResponse]):
-    def __init__(self, repository: CostsheetRepository | None = None) -> None:
+    def __init__(self, repository: CostsheetRepository | None = None, mailer: Any = None) -> None:
         self.repository = repository or CostsheetRepository()
+        self._mailer = mailer
 
     def execute(self, request: BulkApproveRequest) -> BulkApproveResponse:
         access, workflow, approval = AccessBusiness(), WorkflowBusiness(), ApprovalBusiness()
@@ -25,6 +31,7 @@ class ApproveCostsheetsService(BaseService[BulkApproveRequest, BulkApproveRespon
         who, name = access.username(user), access.display_name(user)
         approved: list[str] = []
         failed: list[str] = []
+        outcomes: list[EmailOutcome] = []
         for costsheet_id in dict.fromkeys(request.ids):
             sheet = self.repository.get(costsheet_id)
             if sheet is None:
@@ -42,7 +49,12 @@ class ApproveCostsheetsService(BaseService[BulkApproveRequest, BulkApproveRespon
             self.repository.save_many([done, *CostsheetBusiness().superseded(done, versions)])
             CostsheetHistoryRepository().add(approval.approve_history(done, who, name))
             approved.append(done.label)
+            emails = EmailBusiness()  # BR-148 E-02, one e-mail per costsheet
+            outcomes.append(notify(self._mailer or self.mailer, emails.resolve,
+                                   emails.costsheet_decided(done, True, name), [done.sales_username], who, name))  # fmt: skip
         self.logger.info("UC-47 %s approved %d costsheets, %d refused", who, len(approved), len(failed))
+        note, warning = outcome_texts(outcomes)
         return BulkApproveResponse(
-            approved=approved, failed=failed, message=approval.summary(len(approved), len(failed), "costsheet")
-        )
+            approved=approved, failed=failed, message=approval.summary(len(approved), len(failed), "costsheet"),
+            email_note=note, email_warning=warning,
+        )  # fmt: skip

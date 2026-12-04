@@ -1,11 +1,13 @@
 """UC-60 Gửi yêu cầu Sales (extension 2026-12-02, BR-115, BR-118): one or many (unmatched rows of an OC file)."""
 
 from datetime import date
+from typing import Any
 
 from backend.core.base import BaseService
 from backend.core.exceptions import AppError
 from backend.features.woven_costing.business.access_business import AccessBusiness
 from backend.features.woven_costing.business.department_review_business import DepartmentReviewBusiness
+from backend.features.woven_costing.business.email_business import EmailBusiness
 from backend.features.woven_costing.dto.department_dto import CreateRequestsRequest, CreateRequestsResponse
 from backend.features.woven_costing.models.department_review import SalesRequest
 from backend.features.woven_costing.models.enums import RequestKind
@@ -13,11 +15,13 @@ from backend.features.woven_costing.repositories.costsheet_repository import Cos
 from backend.features.woven_costing.repositories.department_data import live_costsheets
 from backend.features.woven_costing.repositories.department_repository import SalesRequestRepository
 from backend.features.woven_costing.repositories.dyeing_job_repository import DyeingJobRepository
+from backend.features.woven_costing.repositories.email_data import notify, outcome_texts
 
 
 class CreateSalesRequestsService(BaseService[CreateRequestsRequest, CreateRequestsResponse]):
-    def __init__(self, today: date | None = None) -> None:
+    def __init__(self, today: date | None = None, mailer: Any = None) -> None:
         self.today = today or date.today()
+        self._mailer = mailer
 
     def execute(self, request: CreateRequestsRequest) -> CreateRequestsResponse:
         access = AccessBusiness()
@@ -31,6 +35,7 @@ class CreateSalesRequestsService(BaseService[CreateRequestsRequest, CreateReques
         names |= {j.sales_username: j.sales_name for j in DyeingJobRepository().list_all()}
         created: list[str] = []
         failed: list[str] = []
+        by_sales: dict[str, list[SalesRequest]] = {}
         for item in request.items:
             label = item.oc_no or item.doc_id
             try:
@@ -51,7 +56,7 @@ class CreateSalesRequestsService(BaseService[CreateRequestsRequest, CreateReques
                         values |= {"doc_id": sheet.id, "doc_no": sheet.costsheet_no, "version": sheet.version,
                                    "item_code": sheet.tcfno, "buyer": sheet.customer_name}  # fmt: skip
                 number = business.next_request_no(department, repository.numbers(), self.today.year)
-                repository.add(
+                saved = repository.add(
                     SalesRequest(
                         request_no=number, department=department, kind=item.kind, sales_username=item.sales_username,
                         sales_name=names.get(item.sales_username, item.sales_username), note=item.note.strip(),
@@ -59,6 +64,7 @@ class CreateSalesRequestsService(BaseService[CreateRequestsRequest, CreateReques
                     )
                 )  # fmt: skip
                 created.append(number)
+                by_sales.setdefault(saved.sales_username, []).append(saved)
             except AppError as exc:
                 failed.append(f"{label}: {exc.message}" if label else exc.message)
         self.logger.info("UC-60 %s: %s created, %s refused", department.value, len(created), len(failed))
@@ -68,4 +74,12 @@ class CreateSalesRequestsService(BaseService[CreateRequestsRequest, CreateReques
             message = f"Đã gửi yêu cầu {created[0]} cho {sales}."
         else:
             message = f"Đã gửi {len(created)} yêu cầu." + (f" {len(failed)} yêu cầu không gửi được." if failed else "")
-        return CreateRequestsResponse(created=created, failed=failed, message=message)
+        emails = EmailBusiness()  # BR-148 E-06: one e-mail per sales person
+        who, name = access.username(user), access.display_name(user)
+        note, warning = outcome_texts(
+            notify(self._mailer or self.mailer, emails.resolve, emails.sales_requests(department.value, rows, name),
+                   [sales], who, name)
+            for sales, rows in by_sales.items()
+        )  # fmt: skip
+        return CreateRequestsResponse(created=created, failed=failed, message=message, email_note=note,
+                                      email_warning=warning)  # fmt: skip

@@ -1,16 +1,23 @@
 """UC-57 Ngành duyệt / UC-58 Ngành từ chối one costsheet version or dyeing job line (extension 2026-12-02)."""
 
+from typing import Any
+
 from backend.core.base import BaseService
 from backend.features.woven_costing.business.access_business import AccessBusiness
 from backend.features.woven_costing.business.department_review_business import DepartmentReviewBusiness
+from backend.features.woven_costing.business.email_business import EmailBusiness
 from backend.features.woven_costing.dto.department_dto import ReviewActionRequest, ReviewActionResponse
 from backend.features.woven_costing.exceptions import CostsheetNotFoundError
 from backend.features.woven_costing.models.department_review import DepartmentReview
 from backend.features.woven_costing.models.enums import CostsheetStatus, ReviewDocType, ReviewStatus
 from backend.features.woven_costing.repositories.department_data import load_review_sources, save_review
+from backend.features.woven_costing.repositories.email_data import notify, outcome_texts
 
 
 class ReviewDocumentService(BaseService[ReviewActionRequest, ReviewActionResponse]):
+    def __init__(self, mailer: Any = None) -> None:
+        self._mailer = mailer
+
     def execute(self, request: ReviewActionRequest) -> ReviewActionResponse:
         access = AccessBusiness()
         user = self.current_user
@@ -53,4 +60,10 @@ class ReviewDocumentService(BaseService[ReviewActionRequest, ReviewActionRespons
         self.logger.info("UC-%s %s %s: %s", "57" if request.approve else "58", department.value, label, reason or "ok")
         if request.approve:
             return ReviewActionResponse(message=f"Đã duyệt phần {department.value} của {label}.")
-        return ReviewActionResponse(message=f"Đã từ chối {label}, Sales đã nhận lý do.")
+        emails = EmailBusiness()  # BR-148 E-05 (a document waiting for approval gets only this e-mail)
+        outcome = notify(self._mailer or self.mailer, emails.resolve,
+                         emails.department_rejected(department.value, [(item, reason)]), [item.sales_username],
+                         access.username(user), access.display_name(user))  # fmt: skip
+        note, warning = outcome_texts([outcome])
+        return ReviewActionResponse(message=f"Đã từ chối {label}, Sales đã nhận lý do.", email_note=note,
+                                    email_warning=warning)  # fmt: skip

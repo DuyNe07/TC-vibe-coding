@@ -1,20 +1,28 @@
 """UC-65 "Lưu báo cáo": compute from the volume file and store the month (extension 2026-12-02, BR-120..BR-124)."""
 
+from typing import Any
+
 from backend.core.base import BaseService
 from backend.features.woven_costing.builders.file_readers import VolumeFileReaderBuilder
-from backend.features.woven_costing.builders.revenue_builders import RevenueResponseBuilder
+from backend.features.woven_costing.builders.revenue_builders import RevenueExcelBuilder, RevenueResponseBuilder
 from backend.features.woven_costing.business.access_business import AccessBusiness
+from backend.features.woven_costing.business.email_business import REPORT_ROLES, EmailBusiness
 from backend.features.woven_costing.business.revenue_report_business import RevenueReportBusiness
 from backend.features.woven_costing.dto.revenue_dto import RevenueFileRequest, RevenueReportResponse
 from backend.features.woven_costing.exceptions import CostsheetNotFoundError
+from backend.features.woven_costing.models.enums import RoleCode
 from backend.features.woven_costing.models.revenue_report import RevenueReport
 from backend.features.woven_costing.repositories.department_data import live_costsheets
 from backend.features.woven_costing.repositories.dyeing_job_repository import DyeingJobRepository
+from backend.features.woven_costing.repositories.email_data import notify, outcome_texts, report_mail_count
 from backend.features.woven_costing.repositories.master_repository import ExchangeRateRepository
 from backend.features.woven_costing.repositories.revenue_report_repository import RevenueReportRepository
 
 
 class SaveRevenueReportService(BaseService[RevenueFileRequest, RevenueReportResponse]):
+    def __init__(self, mailer: Any = None) -> None:
+        self._mailer = mailer
+
     def execute(self, request: RevenueFileRequest) -> RevenueReportResponse:
         access = AccessBusiness()
         user = self.current_user
@@ -48,6 +56,18 @@ class SaveRevenueReportService(BaseService[RevenueFileRequest, RevenueReportResp
         self.logger.info("UC-65 %s %02d/%s saved: %s OC", department.value, request.month, request.year, len(lines))
         message = (f"Đã lưu báo cáo doanh thu {department.value} tháng {request.month:02d}/{request.year}: "
                    f"{len(lines)} OC, ghép được {len(lines) - missing}, {missing} OC chưa có đơn giá.")  # fmt: skip
-        return RevenueResponseBuilder(report, department, departments, request.month, request.year,
-                                      repository.of_department(department), message,
-                                      report.exchange_rate).build()  # fmt: skip
+        emails = EmailBusiness()  # BR-155 E-12 on "Lưu báo cáo" only, F-14 attached
+        sent_before = report_mail_count(emails.report_key(report))
+        role = REPORT_ROLES[department.value]
+        outcome = notify(
+            self._mailer or self.mailer, emails.resolve, emails.revenue_report(report, sent_before + 1 if sent_before else 0),
+            lambda book: emails.holders(book, (role, RoleCode.TRUONG_DON_VI.value, RoleCode.SO.value)),
+            access.username(user), access.display_name(user), [RevenueExcelBuilder(report).build()],
+            attachment_kind="F-14",
+            attachment_ref={"department": department.value, "month": str(report.month), "year": str(report.year)},
+        )  # fmt: skip
+        note, warning = outcome_texts([outcome])
+        response = RevenueResponseBuilder(report, department, departments, request.month, request.year,
+                                          repository.of_department(department), message,
+                                          report.exchange_rate).build()  # fmt: skip
+        return response.model_copy(update={"email_note": note, "email_warning": warning})

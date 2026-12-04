@@ -3,7 +3,7 @@
 from decimal import Decimal
 
 from backend.core.base import BaseBuilder, FileDownloadDTO, MimeType
-from backend.features.woven_costing.builders.costsheet_input_builder import hcm_input, tcdn_input
+from backend.features.woven_costing.builders.costsheet_input_builder import hcm_input, quote_pick, tcdn_input
 from backend.features.woven_costing.builders.costsheet_response_builder import _extra
 from backend.features.woven_costing.dto.common_dto import WarningDTO
 from backend.features.woven_costing.dto.costsheet_dto import DyeingLineDTO
@@ -46,6 +46,7 @@ def line_from_dto(dto: DyeingJobLineDTO) -> DyeingJobLine:
         tcdn_dyeing=tcdn_input(dto.tcdn_dyeing),
         hcm_dyeing=hcm_input(dto.hcm_dyeing),
         quoted_items=CostItems(**{k: v or ZERO for k, v in dto.quoted_items.model_dump().items()}),
+        item_quote=quote_pick(dto.item_quote),
     )
 
 

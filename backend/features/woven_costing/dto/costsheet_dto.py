@@ -86,9 +86,30 @@ class WeavingInputDTO(BaseDTO):
     other_outsourcing_price: Decimal | None = None
 
 
+class QuoteItemsDTO(BaseDTO):
+    chemical: Decimal = ZERO
+    labor: Decimal = ZERO
+    depreciation: Decimal = ZERO
+    power: Decimal = ZERO
+    fuel: Decimal = ZERO
+    material: Decimal = ZERO
+    overhead: Decimal = ZERO
+
+
+class QuotePickDTO(BaseDTO):
+    """2026-12-03 phase 2: the TCDN quote chosen for a line (BR-142, BR-143, BR-147)."""
+
+    code: str
+    price: Decimal = ZERO
+    updated_on: date | None = None
+    reason: str = ""
+    items: QuoteItemsDTO | None = None
+
+
 class NamedCostDTO(BaseDTO):
     name: str = ""
     amount: Decimal | None = None
+    quote: QuotePickDTO | None = None
 
 
 class ExtraCostDTO(BaseDTO):
@@ -122,6 +143,7 @@ class TcdnStageInputDTO(BaseDTO):
     name: str = ""
     chemical_price: Decimal | None = None
     repeat_count: int = 0  # "số lần xử lý thêm" (dyeing job order only, 2026-11-25)
+    quote: QuotePickDTO | None = None
 
 
 class TcdnOutsourcingDTO(BaseDTO):
@@ -136,6 +158,7 @@ class TcdnDyeingInputDTO(BaseDTO):
     blend_ratios: list[Decimal] = Field(default_factory=lambda: [ZERO] * 5)
     special_dye: str = ""
     special_dye_chemical_price: Decimal | None = None
+    special_dye_quote: QuotePickDTO | None = None
     wr_chemical: str = ""
     extra_stages: list[TcdnStageInputDTO] = Field(default_factory=list)
     special_features: list[NamedCostDTO] = Field(default_factory=list)
@@ -143,6 +166,7 @@ class TcdnDyeingInputDTO(BaseDTO):
     extra_cost_loss_rate: Decimal | None = None
     extra_cost: ExtraCostDTO | None = None
     extra_cost_reason: str = ""
+    item_quote: QuotePickDTO | None = None
     outsourcing_lines: list[TcdnOutsourcingDTO] = Field(default_factory=list)
 
 
@@ -425,6 +449,8 @@ class HistoryDTO(BaseDTO):
 
 class CostsheetResponse(BaseResponseDTO):
     id: str = ""
+    email_note: str = ""  # e-mail extension 2026-12-03: "Đã gửi email cho <n> người."
+    email_warning: str = ""  # BR-152
     costsheet_no: str = ""
     version: int = 1
     status: CostsheetStatus = CostsheetStatus.NHAP

@@ -21,6 +21,7 @@ from backend.features.woven_costing.models.seed_norms import (
     SEED_WEAVE_NORMS,
     SEED_YARN_COUNTS,
 )
+from backend.features.woven_costing.models.seed_quotes import SEED_TCDN_MINUTE_RATES
 
 ZERO = Decimal(0)
 SEED_DATE = date(2026, 1, 1)
@@ -141,6 +142,31 @@ def seed_spandex() -> list[SpandexAddition]:
     return [SpandexAddition(spandex=Decimal(t), addition=Decimal(a)) for t, a in SEED_SPANDEX]
 
 
+class TcdnMinuteRate(BaseValueObject):
+    """4.5.14 (2026-12-03) one TCDN dyeing stage: workshop + stage (key), Vietnamese name, the 4.5.10 row that gives its
+    loss, and the cost per minute of the 6 items (BR-140)."""
+
+    workshop: str
+    stage: str
+    name: str = ""
+    costsheet_stage: str = ""
+    rates: CostItems = Field(default_factory=CostItems)
+
+    @property
+    def label(self) -> str:
+        return f"{self.stage} ({self.workshop})"
+
+
+def seed_tcdn_minute_rates() -> list[TcdnMinuteRate]:
+    """4.5.14 initial table (the version in force, sheet "Dinh muc"); also the value of norm sets stored before."""
+    rows = []
+    for r in SEED_TCDN_MINUTE_RATES:
+        v = [Decimal(x) for x in r[4:]]
+        items = CostItems(labor=v[0], depreciation=v[1], power=v[2], fuel=v[3], material=v[4], overhead=v[5])
+        rows.append(TcdnMinuteRate(workshop=r[0], stage=r[1], name=r[2], costsheet_stage=r[3], rates=items))
+    return rows
+
+
 class NormTables(BaseValueObject):
     """The 12 tables of one norm set (F-05 sheets) and the optional spandex table (sheet `Spandex`)."""
 
@@ -158,6 +184,7 @@ class NormTables(BaseValueObject):
     tcdn_chemicals: list[TcdnChemical] = Field(default_factory=list)
     lists: list[ListItem] = Field(default_factory=list)
     spandex: list[SpandexAddition] = Field(default_factory=seed_spandex)
+    tcdn_minute_rates: list[TcdnMinuteRate] = Field(default_factory=seed_tcdn_minute_rates)  # 4.5.14 (2026-12-03)
 
 
 class NormSet(BaseEntity):

@@ -27,6 +27,13 @@ ZERO = Decimal(0)
 TWIST_DIRECTION = {YarnDirection.WARP: "Dọc", YarnDirection.WEFT: "Ngang"}
 WEFT_TWIST = "Ngang"
 QTY_TOLERANCE = Decimal("0.0001")  # kg: a suggested quantity sent back through the screen is still "not edited"
+HUNDRED = Decimal(100)
+PLY_GAP = Decimal("1.1")  # BR-159 a: ratios "near-equal" = the biggest at most 1,1 x the smallest (gap under 10%)
+PLY_JOINED = "Sợi ngang {names} được coi là se chung thành 1 sợi {count}. Sửa dòng Se / cone nếu không đúng."
+PLY_CHECK = (
+    "Kiểm tra se chung: sợi ngang {names} cùng chi số, cùng độ săn, tỷ lệ gần bằng nhau. "
+    "Sửa dòng Se nếu các sợi này se chung."
+)
 REASON_NAME = "Tên vải có HO"
 REASON_SPUN_COUNT = "Sợi spun chi số ≥ 50"
 REASON_SPUN_PLAIN = "Sợi spun không se"
@@ -112,6 +119,7 @@ class HintBusiness(BaseBusiness[Decimal]):
                 yarn_kind=yarn.yarn_kind,
                 twist_tpm=yarn.twist_tpm,
                 ratio=yarn.ratio,
+                raw_rate=yarn.raw_rate,
                 is_twisted=self.twist_suggested(yarn),
                 is_sized=bool(reason) and yarn.direction == YarnDirection.WARP,
                 size_suggest_reason=reason if yarn.direction == YarnDirection.WARP else "",
@@ -184,26 +192,88 @@ class HintBusiness(BaseBusiness[Decimal]):
             joined.add(c)
         return partners, joined
 
+    def ticked_lines(
+        self, lines: list[YarnLine], estimates: dict[tuple[str, int], Decimal] | None = None
+    ) -> list[tuple[YarnLine, str, int | None, Decimal]]:
+        """The yarn lines ticked Se as (line, count read from the name, twist, estimated Se kg)."""
+        counts = CountBusiness()
+        return [
+            (line, self.twist_count(line),
+             counts.twist_from_text(line.twist_tpm) or counts.twist_in_name(line.source_yarn_name),
+             (estimates or {}).get((line.direction.value, line.seq), Decimal(0)))
+            for line in lines
+            if line.is_twisted
+        ]  # fmt: skip
+
+    def weft_ply_groups(
+        self, ticked: list[tuple[YarnLine, str, int | None, Decimal]]
+    ) -> tuple[list[list[int]], list[list[int]]]:
+        """BR-159 (2026-12-04): at least 2 Ngang lines ticked Se, each the whole fabric yarn row (raw rate 100%), with
+        the same one-part count (not carbon / spandex) and twist and near-equal ratios are twisted together. Returns
+        (groups joined into one "<count>/n" Se line, groups whose count already has "/k": only checked, BR-159 e)."""
+        counts, cones = CountBusiness(), ConeBusiness()
+        by_key: dict[tuple[str, int | None], list[int]] = {}
+        for i, (line, count, twist, _) in enumerate(ticked):
+            whole = line.raw_rate is not None and line.raw_rate >= HUNDRED
+            several = "+" in f"{count} {line.yarn_name} {line.source_yarn_name}"  # "TENCEL 45 + P75": not one count
+            if line.direction != YarnDirection.WEFT or not whole or not count or several:
+                continue
+            if cones.minor_kind(f"{line.yarn_name} {line.source_yarn_name}"):
+                continue
+            by_key.setdefault((counts.normalize(count), twist), []).append(i)
+        joined: list[list[int]] = []
+        checked: list[list[int]] = []
+        for group in by_key.values():
+            ratios = [ticked[i][0].ratio for i in group]
+            if len(group) < 2 or min(ratios) <= 0 or max(ratios) > min(ratios) * PLY_GAP:
+                continue
+            plied = any(
+                "/" in ticked[i][1] or "/" in counts.count_from_yarn_name(ticked[i][0].source_yarn_name) for i in group
+            )  # the bought yarn or the fabric yarn name already says "/k" (DTY 75D/36F/2): only checked, BR-159 e
+            (checked if plied else joined).append(group)
+        return joined, checked
+
+    def ply_warnings(self, lines: list[YarnLine], twist_lines: list[TwistLine]) -> list[str]:
+        """BR-159 f, e: reminders (not blocking) while the Ngang Se lines are still the app suggestion."""
+        suggested = [t for t in twist_lines if t.direction == WEFT_TWIST and t.suggested]
+        if not suggested:
+            return []
+        ticked = self.ticked_lines(lines)
+        joined, checked = self.weft_ply_groups(ticked)
+        counts = CountBusiness()
+        firsts = {counts.normalize(t.count.split("+")[0]) for t in suggested}
+        messages = []
+        for group in joined:
+            count = f"{ticked[group[0]][1]}/{len(group)}"
+            if counts.normalize(count) in firsts:
+                names = ", ".join(ticked[i][0].yarn_name for i in group)
+                messages.append(PLY_JOINED.format(names=names, count=count))
+        messages += [PLY_CHECK.format(names=", ".join(ticked[i][0].yarn_name for i in group)) for group in checked]
+        return messages
+
     def suggest_twist_lines(self, lines: list[YarnLine], estimates: dict[tuple[str, int], Decimal]) -> list[TwistLine]:
         """BR-86: one Se line per (direction, count, twist) of the yarn lines ticked Se. Direction Dọc / Ngang, twist =
         number before "T/M", count read from the yarn name ("" when not readable), fiber system by BR-83, quantity =
         estimated Se output (BR-19) of the yarn lines of the group (``estimates`` by (direction, seq)). A carbon yarn
-        twisted with a main yarn adds its kg to that line, whose count gets " + CB" (fix 2026-12-03)."""
+        twisted with a main yarn adds its kg to that line, whose count gets " + CB" (fix 2026-12-03). Ngang yarns
+        twisted together (BR-159, 2026-12-04) are one line "<count>/n" with their kg added."""
         counts = CountBusiness()
-        ticked = [
-            (line, self.twist_count(line),
-             counts.twist_from_text(line.twist_tpm) or counts.twist_in_name(line.source_yarn_name),
-             estimates.get((line.direction.value, line.seq), Decimal(0)))
-            for line in lines
-            if line.is_twisted
-        ]  # fmt: skip
+        ticked = self.ticked_lines(lines, estimates)
         partners, joined = self.carbon_partners(ticked)
+        plies, _ = self.weft_ply_groups(ticked)
+        heads = {group[0]: group for group in plies}
+        members = {i for group in plies for i in group[1:]}
         groups: dict[tuple[str, str, int | None], Decimal] = {}
         for i, (line, count, twist, qty) in enumerate(ticked):
-            if i in joined:
+            if i in joined or i in members:
                 continue
-            if partners.get(i):
-                qty += sum((ticked[c][3] for c in partners[i]), Decimal(0))
+            ply = heads.get(i, [i])
+            if len(ply) > 1:
+                count = f"{count}/{len(ply)}"
+                qty = sum((ticked[j][3] for j in ply), Decimal(0))
+            carbons = [c for j in ply for c in partners.get(j, [])]
+            if carbons:
+                qty += sum((ticked[c][3] for c in carbons), Decimal(0))
                 if CARBON_MARK not in [p.strip() for p in count.split("+")]:
                     count = f"{count} + {CARBON_MARK}" if count else CARBON_MARK
             key = (TWIST_DIRECTION[line.direction], count, twist)
@@ -251,7 +321,19 @@ class HintBusiness(BaseBusiness[Decimal]):
         skipped = set(skips) | (set(by_key) - present)
         still = [self.still_suggestion(line, by_key.get(line.suggestion_key)) for line in lines]
         skipped |= {line.suggestion_key for line, s in zip(lines, still, strict=True) if not s and line.suggestion_key}
-        fresh_by_key = {f.suggestion_key: f for f in fresh if f.suggestion_key not in skipped}
+        # BR-159 g (2026-12-04): a suggestion with the direction, count and twist of a line sales typed / edited is not
+        # added again (e.g. sales already wrote "75D/2" before the app suggested it)
+        kept = {
+            self.twist_key(line.direction, CountBusiness().normalize(line.count), line.twist)
+            for line, s in zip(lines, still, strict=True)
+            if not s
+        }
+        fresh_by_key = {
+            f.suggestion_key: f
+            for f in fresh
+            if f.suggestion_key not in skipped
+            and self.twist_key(f.direction, CountBusiness().normalize(f.count), f.twist) not in kept
+        }
         merged: list[TwistLine] = []
         for line, is_suggestion in zip(lines, still, strict=True):
             if not is_suggestion:

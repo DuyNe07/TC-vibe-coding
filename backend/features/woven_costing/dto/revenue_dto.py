@@ -73,6 +73,8 @@ class RevenueFileRequest(RevenueReportRequest):
 
 
 class RevenueReportResponse(BaseResponseDTO):
+    email_note: str = ""  # e-mail extension 2026-12-03: "Đã gửi email cho <n> người."
+    email_warning: str = ""  # BR-152
     department: ReportDepartment | None = None
     departments: list[ReportDepartment] = Field(default_factory=list)
     month: int = 1

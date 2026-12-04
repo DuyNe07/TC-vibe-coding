@@ -30,7 +30,9 @@ class PreviewCostsheetImportService(BaseService[CostsheetFileRequest, CostsheetI
         grid = CostsheetExcelReaderBuilder(request.file, request.sheet_name).build()
         choice = business.sheet_choice(grid)
         if choice:
-            self.logger.info("UC-69 %s: %s costing sheets, sales choose", request.file.filename, len(grid.sheet_options))
+            self.logger.info(
+                "UC-69 %s: %s costing sheets, sales choose", request.file.filename, len(grid.sheet_options)
+            )
             return SheetChoiceResponseBuilder(grid, request.price_type, choice).build()
         imported, errors = business.read(grid)
         data = load_costing_data(FabricBusiness().clean_code(imported.header.tcfno)[0])
