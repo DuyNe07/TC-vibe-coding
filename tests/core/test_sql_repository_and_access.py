@@ -38,6 +38,22 @@ def test_sql_repository_crud() -> None:
     assert repo.count() == 0
 
 
+def test_big_writes_go_in_chunks_but_stay_all_or_nothing(monkeypatch: pytest.MonkeyPatch) -> None:
+    from sqlalchemy.exc import IntegrityError
+
+    from backend.core.base import base_repository
+
+    monkeypatch.setattr(base_repository, "_WRITE_ROWS", 3)
+    repo = NoteRepository()
+    notes = [Note(text=str(i)) for i in range(10)]  # 4 chunks, the last one partial
+    repo.save_many(notes)
+    assert sorted(int(n.text) for n in repo.list_all()) == list(range(10))
+    batch = [Note(text=f"new{i}") for i in range(7)]
+    with pytest.raises(IntegrityError):  # the duplicate id fails the last chunk...
+        repo.save_many([*batch, batch[0].model_copy()])
+    assert repo.count() == 10  # ...and the chunks already sent are rolled back with it
+
+
 def test_effective_permissions_are_personal_plus_groups() -> None:
     access = AccessManager()
     access.ensure_admin()
