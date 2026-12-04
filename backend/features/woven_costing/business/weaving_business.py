@@ -5,6 +5,7 @@ from decimal import Decimal
 from backend.core.base import BaseBusiness
 from backend.features.woven_costing.business.cone_business import ConeBusiness
 from backend.features.woven_costing.business.count_business import CountBusiness
+from backend.features.woven_costing.business.hint_business import HintBusiness
 from backend.features.woven_costing.business.norm_lookup_business import NormLookupBusiness
 from backend.features.woven_costing.business.numbers import ONE, ZERO, div, num, round_half_up, round_up
 from backend.features.woven_costing.business.twist_business import TwistBusiness
@@ -202,6 +203,8 @@ class WeavingBusiness(BaseBusiness[CostingContext]):
                 msg = f"Cone dòng {n}: có {qty:.2f} kg sợi cone, vui lòng nhập chi số."
                 warnings.append(CostWarning(code="BR-22", message=msg, blocking=True))
         warnings += [CostWarning(code="BR-100", message=m) for m in ConeBusiness().check_warnings(self.sheet)]
+        plies = HintBusiness().ply_warnings(self.sheet.yarn_lines, self.sheet.twist_lines)  # BR-159
+        warnings += [CostWarning(code="BR-159", message=m) for m in plies]
         density = int(round_half_up(num(self.sheet.fabric_snapshot.specs.greige_weft_density) / TEN))
         weave_norm = self.lookup.weave_norm(density)
         if weave_norm is None:

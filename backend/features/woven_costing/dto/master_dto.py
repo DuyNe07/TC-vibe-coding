@@ -68,6 +68,7 @@ class NormChangeDTO(BaseDTO):
 class NormSetPreviewResponse(BaseResponseDTO):
     sheet_counts: list[SheetCountDTO] = Field(default_factory=list)  # the 12 required sheets
     optional_sheet_counts: list[SheetCountDTO] = Field(default_factory=list)  # sheet `Spandex` when present
+    quote_sheet_counts: list[SheetCountDTO] = Field(default_factory=list)  # 4.5.14 (2026-12-03) when present
     changes: list[NormChangeDTO] = Field(default_factory=list)
     errors: list[str] = Field(default_factory=list)
 
@@ -97,6 +98,7 @@ class NormSetDetailDTO(BaseDTO):
     norm_set_code: str
     tables: list[NormTableDTO] = Field(default_factory=list)  # the 12 tables of F-05
     optional_tables: list[NormTableDTO] = Field(default_factory=list)  # 4.5.13 "Spandex cộng thêm"
+    quote_tables: list[NormTableDTO] = Field(default_factory=list)  # 4.5.14 TCDN per-minute rates (2026-12-03)
 
 
 class NormSetResponse(BaseResponseDTO):

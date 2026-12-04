@@ -1,0 +1,896 @@
+"""BR-127..BR-131 (extension 2026-12-02): a costsheet from the sales Excel costing file F-15.
+
+The app reads only what sales typed in the file (BR-128) and decides the rest like a costsheet made by hand (Se / Hồ
+ticks, Se lines, cones: BR-06..BR-09, BR-86, BR-100); what the file says differently becomes an anomaly (BR-131)."""
+
+import re
+from datetime import date, datetime
+from decimal import Decimal, InvalidOperation
+from typing import Any
+
+from backend.core.base import BaseBusiness
+from backend.core.exceptions import AppError
+from backend.features.woven_costing.business.costsheet_business import CostsheetBusiness
+from backend.features.woven_costing.business.count_business import CountBusiness
+from backend.features.woven_costing.business.fabric_business import FabricBusiness
+from backend.features.woven_costing.business.hint_business import HintBusiness
+from backend.features.woven_costing.business.norm_lookup_business import NormLookupBusiness
+from backend.features.woven_costing.business.process_ref_business import ProcessRefBusiness, stage_key
+from backend.features.woven_costing.constants import (
+    BLENDED,
+    HCM_COLORS,
+    HCM_MATERIALS,
+    LIST_HCM_FEATURES,
+    LIST_HCM_STAGES,
+    LIST_SIZE_MATERIALS,
+    LIST_SPECIAL_DYES,
+    LIST_WR,
+    MAX_COGS_LINES,
+    TCDN_COLOR_ALL,
+    TCDN_COLORS,
+    TCDN_MATERIALS,
+    TCDN_STANDARD_PREFIX,
+)
+from backend.features.woven_costing.exceptions import WovenFileError
+from backend.features.woven_costing.models.cost_items import CostItems
+from backend.features.woven_costing.models.costing_data import CostingData
+from backend.features.woven_costing.models.costsheet import Costsheet, FabricSnapshot
+from backend.features.woven_costing.models.costsheet_import import (
+    Anomaly,
+    CompareRow,
+    ExcelGrid,
+    FileCone,
+    FileHeader,
+    FileTwist,
+    FileYarn,
+    ImportedSheet,
+    ImportOutcome,
+)
+from backend.features.woven_costing.models.costsheet_input import (
+    CogsLine,
+    ExtraCost,
+    HcmDyeingInput,
+    NamedCost,
+    PriceInput,
+    TcdnDyeingInput,
+    TcdnOutsourcing,
+    TcdnStageInput,
+    WeavingInput,
+    YarnLine,
+)
+from backend.features.woven_costing.models.costsheet_result import AppliedParameter
+from backend.features.woven_costing.models.enums import (
+    NO_DYEING_FORMS,
+    Currency,
+    DyePlant,
+    ExtraCostType,
+    Market,
+    OrderType,
+    PriceType,
+    SaleForm,
+    YarnDirection,
+)
+from backend.features.woven_costing.models.norm_set import NormTables
+from backend.features.woven_costing.models.parameter_set import APPLIED_FINISHED_BC, APPLIED_GREIGE_BC, ParameterValues
+from backend.features.woven_costing.models.process_reference import ProcessRefRow
+from backend.shared.utils import strip_accents
+
+ZERO = Decimal(0)
+HUNDRED = Decimal(100)
+FLAG_PCT = Decimal(1)  # BR-130 / BR-131 h: more than 1 %
+QTY_PCT = Decimal(1)  # BR-131 b, c: kg more than 1 % apart
+RATIO_GAP = Decimal("0.001")  # BR-131 d: 0,1 percentage point
+RATE_GAP = Decimal("0.5")
+TITLE = "BANG TINH GIA DON HANG VAI DET"
+NO_SHEET = "File không đúng mẫu tính giá vải dệt (không có sheet CostSheet)."
+NOT_TEMPLATE = 'File không đúng mẫu tính giá vải dệt (thiếu tiêu đề "BẢNG TÍNH GIÁ ĐƠN HÀNG VẢI DỆT").'
+UNKNOWN_PLANT = "Không nhận ra file là mẫu HCM hay TCDN."
+# fix 2026-12-03 (user choices 4a, 5a)
+CHOOSE_SHEET = "File có {count} trang tính giá: {names}. Chọn trang cần tải rồi bấm Kiểm tra file."
+JOB_TEMPLATE = ("File là mẫu tính giá gia công nhuộm, chưa nhận ở đây. Chức năng này chỉ nhận mẫu tính giá vải dệt "
+                "HCM / TCDN năm 2025–2026; phiếu gia công nhuộm nhập ở trang Gia công nhuộm.")  # fmt: skip
+OLD_TEMPLATE = ("File dùng mẫu tính giá cũ (cập nhật {day}), chưa nhận. App chỉ nhận mẫu tính giá năm 2025–2026: "
+                "hãy chép số sang mẫu mới rồi tải lại.")  # fmt: skip
+JOB_TITLE = "GIA CONG NHUOM"
+FIRST_TEMPLATE_YEAR = 2025
+_UPDATED = re.compile(r"(\d{1,2})\s*/\s*(\d{1,2})\s*/\s*(\d{4})")
+G_CUSTOMER = "Khách hàng"
+ITEMS = ("chemical", "labor", "depreciation", "power", "fuel", "material", "overhead")
+EXTRA_COLUMNS = {
+    DyePlant.TCDN: ("U", "V", "W", "X", "Y", "Z", "AA"),
+    DyePlant.HCM: ("V", "W", "X", "Y", "Z", "AA", "AB"),
+}
+WEFT_TWIST, WARP_TWIST = "Ngang", "Dọc"
+
+# ---- BR-128 cells of the two templates (same rows 1-80; dyeing and price parts differ) ------------------------------
+HEADER = {
+    "customer_name": ("E4", "Khách hàng"), "market": ("H4", "Thị Trường"), "order_type": ("L4", "Loại đơn hàng"),
+    "po_no": ("D5", "Số PO#"), "style": ("F5", "Style"), "sale_form": ("H5", "Hình thức bán"),
+    "delivery_date": ("L5", "Ngày giao hàng"), "greige_buy_price": ("H6", "Giá vải mộc (đ/M)"),
+    "costing_date": ("L6", "Ngày tính giá"), "tcfno": ("D9", "Mặt hàng"), "order_meters": ("D11", "Số Lượng (Mét)"),
+    "exchange_rate": ("D13", "Tỷ giá VNĐ"),
+}  # fmt: skip
+REQUIRED = ("customer_name", "market", "order_type", "sale_form", "tcfno", "order_meters")
+YARN_ROWS = {YarnDirection.WARP: range(21, 30), YarnDirection.WEFT: range(30, 39)}
+TWIST_ROWS = {WARP_TWIST: range(51, 60), WEFT_TWIST: range(60, 69)}
+CONE_ROWS = (73, 74)
+PRICE_CELLS = {
+    DyePlant.TCDN: {"sell": 119, "cogs": 120, "gp": 122, "sa": 123, "commission": 124, "freight": 125,
+                    "interest": 128, "vat": 129, "lines": range(119, 130)},
+    DyePlant.HCM: {"sell": 117, "cogs": 118, "gp": 120, "sa": 121, "commission": 122, "freight": 123,
+                   "interest": 126, "vat": 127, "lines": range(117, 128)},
+}  # fmt: skip
+
+# ---- BR-130 parts --------------------------------------------------------------------------------------------------
+PART_YARN, PART_TWIST, PART_WEAVING, PART_DYEING = "Sợi + tiêu hao", "Se", "Dệt", "Nhuộm"
+PART_COGS, PART_SELL, PART_GP = "Giá vốn", "Giá bán", "GP %"
+PARTS = (PART_YARN, PART_TWIST, PART_WEAVING, PART_DYEING, PART_COGS, PART_SELL, PART_GP)
+
+# ---- BR-131 groups --------------------------------------------------------------------------------------------------
+G_TWIST_TICK, G_SIZE_TICK, G_TWIST, G_CONE = "Se", "Hồ", "Bảng Se", "Cone"
+G_RATIO, G_RATE, G_PARAM, G_STAGE, G_PRICE = "Tỷ lệ sợi", "Tỷ giá", "Tham số", "Công đoạn nhuộm", "Giá"
+PARAM_LABELS = {
+    "yarn_waste_price": ("Giá thanh lý sợi cặn", False), "bc_fabric_price": ("Giá thanh lý TP B, C", False),
+    "sa_rate": ("S&A", True), "vat_rate": ("VAT", True), APPLIED_GREIGE_BC: ("% mộc B, C", True),
+    APPLIED_FINISHED_BC: ("% thành phẩm B, C", True),
+}  # fmt: skip
+_SPACES = re.compile(r"\s+")
+DRAFT_NUMBER = "(chưa lưu)"
+
+
+# ---- cell helpers ---------------------------------------------------------------------------------------------------
+def key(value: object) -> str:
+    """Lists compared without case, accents kept, extra spaces dropped (Giả định tải từ Excel)."""
+    return _SPACES.sub(" ", str(value or "")).strip().casefold()
+
+
+def name_key(value: object) -> str:
+    """Yarn names: without any space, without case (BR-128 b)."""
+    return _SPACES.sub("", strip_accents(str(value or ""))).upper()
+
+
+def is_error(value: Any) -> bool:
+    return isinstance(value, str) and value.strip().startswith("#")
+
+
+def text(value: Any) -> str:
+    if value is None or is_error(value):
+        return ""
+    if isinstance(value, float) and value.is_integer():
+        return str(int(value))
+    if isinstance(value, datetime):
+        return value.strftime("%d/%m/%Y")
+    return str(value).strip()
+
+
+def decimal(value: Any) -> Decimal | None:
+    """A number of the file; empty / formula error -> None; text that is no number -> ValueError."""
+    if value is None or is_error(value) or isinstance(value, bool):
+        return None
+    if isinstance(value, (int, float, Decimal)):
+        return Decimal(str(value))
+    raw = str(value).strip().replace(" ", "")
+    if not raw:
+        return None
+    if raw.endswith("%"):
+        return decimal(raw[:-1]) / HUNDRED if decimal(raw[:-1]) is not None else None  # type: ignore[operator]
+    try:
+        return Decimal(raw.replace(",", ""))
+    except InvalidOperation as exc:
+        raise ValueError(raw) from exc
+
+
+def to_date(value: Any) -> date | None:
+    if isinstance(value, datetime):
+        return value.date()
+    if isinstance(value, date):
+        return value
+    raw = text(value)
+    for pattern in ("%d/%m/%Y", "%Y-%m-%d", "%d-%m-%Y", "%Y/%m/%d"):
+        try:
+            return datetime.strptime(raw[:10], pattern).date()
+        except ValueError:
+            continue
+    if raw:
+        raise ValueError(raw)
+    return None
+
+
+def fmt(value: Decimal | None, percent: bool = False) -> str:
+    if value is None:
+        return ""
+    if percent:
+        return f"{(value * HUNDRED).quantize(Decimal('0.01')):,}%".replace(",", "X").replace(".", ",").replace("X", ".")
+    shown = value.quantize(Decimal("0.01")) if value != value.to_integral() else value.quantize(Decimal(1))
+    return f"{shown:,}".replace(",", "X").replace(".", ",").replace("X", ".")
+
+
+def _pct_gap(a: Decimal | None, b: Decimal | None) -> Decimal | None:
+    if a is None or b is None or a == 0:
+        return None
+    return (b - a) / abs(a) * HUNDRED
+
+
+class CostsheetImportBusiness(BaseBusiness[Costsheet]):
+    def __init__(self) -> None:
+        self.counts = CountBusiness()
+        self.errors: list[str] = []
+        self.notes: list[Anomaly] = []
+        self.cells: dict[str, Any] = {}
+
+    # ---- BR-127 ------------------------------------------------------------------------------------------------
+    def template(self, grid: ExcelGrid) -> DyePlant:
+        """BR-127: sheet CostSheet with the title; TCDN by "Nguyên liệu Nhuộm:" / "Ngoài QT tiêu chuẩn", HCM by
+        "Công đoạn đặc biệt" / "Chọn loại khổ". Fix 2026-12-03 (4a, 5a): several costing sheets -> sales choose one;
+        a dyeing-job file and a template updated before 2025 get their own message."""
+        choice = self.sheet_choice(grid)
+        if choice:
+            raise WovenFileError(choice)
+        if not grid.has_sheet:
+            if any(JOB_TITLE in strip_accents(t).upper() for t in grid.titles.values()):
+                raise WovenFileError(JOB_TEMPLATE)
+            raise WovenFileError(NO_SHEET)
+        if TITLE.replace(" ", "") not in name_key(grid.cells.get("B1")):
+            raise WovenFileError(NOT_TEMPLATE)
+        updated = _UPDATED.search(text(grid.cells.get("B3")))
+        if updated and int(updated.group(3)) < FIRST_TEMPLATE_YEAR:
+            raise WovenFileError(OLD_TEMPLATE.format(day=updated.group(0).replace(" ", "")))
+        labels = {
+            strip_accents(key(v)) for a, v in grid.cells.items() if isinstance(v, str) and _row(a) in range(84, 96)
+        }
+        tcdn = any("nguyen lieu nhuom:" in x for x in labels) and any("ngoai qt tieu chuan" in x for x in labels)
+        hcm = any("cong doan dac biet" in x for x in labels) and any("chon loai kho" in x for x in labels)
+        if tcdn == hcm:
+            raise WovenFileError(UNKNOWN_PLANT)
+        return DyePlant.TCDN if tcdn else DyePlant.HCM
+
+    def sheet_choice(self, grid: ExcelGrid) -> str:
+        """BR-127 (fix 2026-12-03, 4a): the message asking sales to choose the costing sheet ("" = nothing to choose)."""
+        if grid.sheet_name or len(grid.sheet_options) < 2:
+            return ""
+        return CHOOSE_SHEET.format(count=len(grid.sheet_options), names=", ".join(grid.sheet_options))
+
+    # ---- BR-128: read ------------------------------------------------------------------------------------------
+    def _num(self, address: str, label: str) -> Decimal | None:
+        try:
+            return decimal(self.cells.get(address))
+        except ValueError:
+            self.errors.append(f'Ô {address}: "{text(self.cells.get(address))}" không phải số. ({label})')
+            return None
+
+    def _date(self, address: str, label: str) -> date | None:
+        try:
+            return to_date(self.cells.get(address))
+        except ValueError:
+            self.errors.append(f'Ô {address}: "{text(self.cells.get(address))}" không phải ngày. ({label})')
+            return None
+
+    def _text(self, address: str) -> str:
+        return text(self.cells.get(address))
+
+    def read(self, grid: ExcelGrid) -> tuple[ImportedSheet, list[str]]:
+        """BR-127 + BR-128: the file in the words of the app, and the errors of the cells themselves (BR-129)."""
+        plant = self.template(grid)
+        self.cells, self.errors = grid.cells, []
+        header = self.header()
+        imported = ImportedSheet(
+            template=plant,
+            header=header,
+            yarns=self.yarns(),
+            twists=self.twists(),
+            cones=[
+                FileCone(count=self._text(f"G{r}"), quantity_kg=self._num(f"J{r}", "Cone"))
+                for r in CONE_ROWS
+                if self._text(f"G{r}") or self._num(f"J{r}", "Cone")
+            ],  # fmt: skip
+            weaving=self.weaving(),
+            hcm=self.hcm() if plant == DyePlant.HCM else HcmDyeingInput(),
+            tcdn=self.tcdn() if plant == DyePlant.TCDN else TcdnDyeingInput(),
+            price=self.price(plant),
+            params=self.params(plant),
+            results=self.results(plant),
+        )
+        return imported, list(dict.fromkeys(self.errors))
+
+    def header(self) -> FileHeader:
+        values: dict[str, Any] = {}
+        for field, (address, label) in HEADER.items():
+            if field in ("greige_buy_price", "order_meters", "exchange_rate"):
+                values[field] = self._num(address, label)
+            elif field in ("delivery_date", "costing_date"):
+                values[field] = self._date(address, label)
+            else:
+                values[field] = self._text(address)
+        for field in REQUIRED:
+            address, label = HEADER[field]
+            if values[field] in ("", None):
+                self.errors.append(f"Ô {address} ({label}): vui lòng nhập {label.lower()}.")
+        meters = values["order_meters"]
+        if meters is not None and meters <= 0:
+            self.errors.append(f"Ô {HEADER['order_meters'][0]} (Số Lượng (Mét)): số mét phải lớn hơn 0.")
+        values["tcfno"] = values["tcfno"].upper()
+        return FileHeader(**values)
+
+    def yarns(self) -> list[FileYarn]:
+        lines = []
+        for direction, rows in YARN_ROWS.items():
+            for row in rows:
+                name = self._text(f"D{row}")
+                if not name:
+                    continue
+                lines.append(
+                    FileYarn(
+                        direction=direction,
+                        row=row,
+                        name=name,
+                        price=_round(self._num(f"E{row}", "Giá sợi"), 2),
+                        ratio=_round(self._num(f"F{row}", "Tỷ lệ"), 6),
+                        waste_rate=_round(self._num(f"K{row}", "Sợi cặn"), 6),
+                        twisted=self._num(f"O{row}", "Se") == 1,
+                        sized=self._num(f"P{row}", "Hồ") == 1,
+                    )  # fmt: skip
+                )
+        return lines
+
+    def twists(self) -> list[FileTwist]:
+        lines = []
+        for direction, rows in TWIST_ROWS.items():
+            for row in rows:
+                count, qty = self._text(f"H{row}"), self._num(f"J{row}", "SL Se")
+                if not count and not qty:
+                    continue
+                twist = self._num(f"I{row}", "Độ săn")
+                lines.append(FileTwist(direction=direction, row=row, fiber_system=self._text(f"G{row}"), count=count,
+                                       twist=int(twist) if twist is not None else None, quantity_kg=qty))  # fmt: skip
+        return lines
+
+    def weaving(self) -> WeavingInput:
+        band = self._text("G72")
+        return WeavingInput(
+            size_material=self._text("G70"),
+            warping_band=band if band in ("Có", "Không") else "",
+            twist_outsourcing_qty=self._num("J69", "SL gia công Se"),
+            twist_outsourcing_price=self._num("K69", "Gia công Se"),
+            size_outsourcing_price=self._num("K71", "Gia công Hồ"),
+            weaving_outsourcing_price=self._num("K77", "Gia công Dệt"),
+            other_outsourcing_price=self._num("K78", "Chi phí gia công khác"),
+        )
+
+    def _blend(self) -> list[Decimal]:
+        return [self._num(f"Q{r}", "Tỷ trọng") or ZERO for r in range(85, 90)]
+
+    def _extra(self, plant: DyePlant, row: int) -> ExtraCost | None:
+        name = self._text(f"D{row}")
+        values = {item: self._num(f"{col}{row}", "Chi phí phát sinh") or ZERO
+                  for item, col in zip(ITEMS, EXTRA_COLUMNS[plant], strict=True)}  # fmt: skip
+        items = CostItems(**values)
+        if not name and items.total == 0:
+            return None
+        return ExtraCost(name=name, items=items)
+
+    def hcm(self) -> HcmDyeingInput:
+        width = self._num("J88", "Khổ")
+        return HcmDyeingInput(
+            dye_material=self._text("D88"),
+            color_level=self._text("F88"),
+            blend_ratios=self._blend(),
+            width_type=int(width) if width in (1, 2, 3) else 1,
+            dye_loss_rate=self._num("E91", "Tiêu hao nhuộm"),
+            special_stages=[self._text(f"D{r}") for r in range(92, 99) if self._text(f"D{r}")],
+            special_features=[self._text(f"D{r}") for r in range(99, 105) if self._text(f"D{r}")],
+            special_costs=[
+                NamedCost(name=self._text(f"D{r}"), amount=self._num(f"F{r}", "Chi phí đặc biệt"))
+                for r in (105, 106)
+                if self._text(f"D{r}") or self._num(f"F{r}", "")
+            ],  # fmt: skip
+            extra_cost=self._extra(DyePlant.HCM, 107),
+            outsourcing_lines=[
+                NamedCost(name=self._text(f"D{r}"), amount=self._num(f"F{r}", "Gia công"))
+                for r in (108, 109)
+                if self._text(f"D{r}") or self._num(f"F{r}", "")
+            ],  # fmt: skip
+        )
+
+    def tcdn(self) -> TcdnDyeingInput:
+        extra = self._extra(DyePlant.TCDN, 111)
+        kind = self._text("AD111")
+        return TcdnDyeingInput(
+            dye_material=self._text("D86"),
+            color_level=self._text("G86"),
+            blend_ratios=self._blend(),
+            special_dye=self._text("D87"),
+            special_dye_chemical_price=self._num("E87", "Giá hóa chất phẩm nhuộm"),
+            wr_chemical=self._text("E91"),
+            extra_stages=[
+                TcdnStageInput(name=self._text(f"D{r}"), chemical_price=self._num(f"E{r}", "Giá hóa chất"))
+                for r in range(92, 104)
+                if self._text(f"D{r}")
+            ],  # fmt: skip
+            special_features=[
+                NamedCost(name=self._text(f"D{r}"), amount=self._num(f"E{r}", "Giá hóa chất"))
+                for r in range(105, 111)
+                if self._text(f"D{r}")
+            ],  # fmt: skip
+            extra_cost=extra,
+            extra_cost_type=(
+                ExtraCostType.DYEING if key(kind) == key(ExtraCostType.DYEING.value) else ExtraCostType.PARTIAL
+            )
+            if extra is not None and kind
+            else None,  # fmt: skip
+            extra_cost_loss_rate=self._num("F90", "Tiêu hao quy trình") if extra is not None else None,
+            outsourcing_lines=[
+                TcdnOutsourcing(
+                    name=self._text(f"D{r}"),
+                    amount=self._num(f"G{r}", "Gia công ngoài"),
+                    loss_rate=self._num(f"F{r}", "Tiêu hao gia công"),
+                )
+                for r in (112, 113)
+                if self._text(f"D{r}") or self._num(f"G{r}", "")
+            ],  # fmt: skip
+        )
+
+    def price(self, plant: DyePlant) -> PriceInput:
+        cells = PRICE_CELLS[plant]
+        vnd, usd = self._num(f"F{cells['sell']}", "Giá bán"), self._num(f"G{cells['sell']}", "Giá bán USD")
+        lines = []
+        for row in cells["lines"]:
+            name, amount = self._text(f"J{row}"), self._num(f"K{row}", "Chi phí vào giá vốn")
+            if amount:
+                lines.append(CogsLine(name=name, amount=amount, note=self._text(f"L{row}")))
+        vnd, usd = vnd or None, usd or None  # 0 = not typed (the USD cell is a formula of the VND one)
+        return PriceInput(
+            sell_price_currency=Currency.VND if vnd is not None or usd is None else Currency.USD,
+            sell_price_input=vnd if vnd is not None else usd,
+            cogs_extra_lines=lines[:MAX_COGS_LINES],
+            commission=self._num(f"F{cells['commission']}", "Commission") or ZERO,
+            freight_insurance=self._num(f"F{cells['freight']}", "Vận chuyển và bảo hiểm") or ZERO,
+            interest_cost=self._num(f"F{cells['interest']}", "Lãi vay") or ZERO,
+        )
+
+    def params(self, plant: DyePlant) -> dict[str, Decimal]:
+        cells = PRICE_CELLS[plant]
+        found = {
+            "yarn_waste_price": self._num("L41", "Giá thanh lý sợi cặn"),
+            "bc_fabric_price": self._num("L43", "Giá thanh lý TP B, C"),
+            APPLIED_GREIGE_BC: self._num("E43", "% mộc B, C"),
+            APPLIED_FINISHED_BC: self._num("H43", "% thành phẩm B, C"),
+            "sa_rate": self._num(f"H{cells['sa']}", "S&A"),
+            "vat_rate": self._num(f"H{cells['vat']}", "VAT"),
+        }
+        return {code: value for code, value in found.items() if value is not None}
+
+    def _under(self, row: int, label: str) -> Decimal | None:
+        """The VND value (row 11) of the column whose header (row 8 / 9) is ``label``."""
+        wanted = key(label)
+        for address, value in self.cells.items():
+            if _row(address) == row and key(value) == wanted:
+                try:
+                    return decimal(self.cells.get(f"{_column(address)}11"))
+                except ValueError:
+                    return None
+        return None
+
+    def results(self, plant: DyePlant) -> dict[str, Decimal | None]:
+        cells = PRICE_CELLS[plant]
+
+        def value(address: str) -> Decimal | None:
+            try:
+                return decimal(self.cells.get(address))
+            except ValueError:
+                return None
+
+        return {
+            PART_YARN: self._under(8, "CP Sợi + Tiêu Hao"),
+            PART_TWIST: self._under(9, "CM Se"),
+            PART_WEAVING: self._under(9, "CM Dệt"),
+            PART_DYEING: value("K84"),
+            PART_COGS: value(f"F{cells['cogs']}"),
+            PART_SELL: value(f"F{cells['sell']}"),
+            PART_GP: value(f"F{cells['gp']}"),
+        }
+
+    # ---- BR-129: lists and masters -------------------------------------------------------------------------------
+    def _pick(self, value: str, options: list[str] | tuple[str, ...], address: str, list_name: str) -> str:
+        if not value:
+            return ""
+        found = next((o for o in options if key(o) == key(value)), None)
+        if found is None:
+            self.errors.append(f'Ô {address}: "{value}" không có trong danh sách {list_name}.')
+            return value
+        return found
+
+    def check(
+        self,
+        imported: ImportedSheet,
+        customers: list[str],
+        snapshot: FabricSnapshot | None,
+        tables: NormTables | None,
+    ) -> tuple[ImportedSheet, list[str]]:
+        """BR-129: values of the lists, the customer, the fabric code and its yarns. Returns the file with the
+        values written like the lists of the app."""
+        self.errors, self.notes = [], []
+        h = imported.header
+        customer = h.customer_name
+        if customer:
+            customer = self.customer(customer, customers)
+        header = h.model_copy(update={
+            "customer_name": customer,
+            "market": self._pick(h.market, [m.value for m in Market], "H4", "thị trường"),
+            "order_type": self._pick(h.order_type, [o.value for o in OrderType], "L4", "loại đơn hàng"),
+            "sale_form": self._pick(h.sale_form, [s.value for s in SaleForm], "H5", "hình thức bán"),
+        })  # fmt: skip
+        if h.tcfno and snapshot is None:
+            self.errors.append(f"Mã vải {h.tcfno} chưa có trong dữ liệu gốc. Liên hệ SO hoặc PD nhập nhanh mã này.")
+        if snapshot is not None:
+            self._check_yarns(imported.yarns, snapshot)
+        imported = imported.model_copy(update={"header": header})
+        if tables is not None:
+            imported = self._check_lists(imported, tables)
+        return imported, list(dict.fromkeys(self.errors))
+
+    def customer(self, name: str, customers: list[str]) -> str:
+        """BR-129: the customer of the list with the same name; fix 2026-12-03 (user choice 3a): else the only name of
+        the list that holds the file name (no accents, no case: "Shikibo" -> "SHIKIBO GROUP"), noted as an anomaly;
+        none or several -> error."""
+        same = next((c for c in customers if key(c) == key(name)), "")
+        if same:
+            return same
+        wanted = strip_accents(key(name))
+        holding = [c for c in customers if wanted in strip_accents(key(c))]
+        if len(holding) == 1:
+            self.notes.append(Anomaly(group=G_CUSTOMER, content="Tên khách hàng trong file lấy theo danh mục",
+                                      in_file=name, app_value=holding[0]))  # fmt: skip
+            return holding[0]
+        if holding:
+            self.errors.append(f'Ô E4: khách hàng "{name}" khớp nhiều tên trong danh mục ({", ".join(holding[:5])}). '
+                               "Hãy ghi đúng tên khách hàng.")  # fmt: skip
+        else:
+            self.errors.append(f'Ô E4: khách hàng "{name}" chưa có trong danh mục khách hàng.')
+        return ""
+
+    def _app_lines(self, snapshot: FabricSnapshot) -> list[tuple[YarnDirection, str, str, Decimal]]:
+        return [(y.direction, y.raw_yarn_name or y.yarn_name, y.yarn_name, y.ratio) for y in snapshot.yarns]
+
+    def pair_yarns(self, lines: list[YarnLine], files: list[FileYarn]) -> dict[tuple[YarnDirection, int], FileYarn]:
+        """BR-128 b: app line -> file line of the same direction and name; a name used twice (same yarn, two
+        twists) is paired in table order (fix 2026-12-02 after the DT T10 files)."""
+        used: set[int] = set()
+        pairs: dict[tuple[YarnDirection, int], FileYarn] = {}
+        for line in lines:
+            names = {name_key(line.yarn_name), name_key(line.source_yarn_name)} - {""}
+            found = next((i for i, f in enumerate(files) if i not in used and f.direction == line.direction
+                          and name_key(f.name) in names), None)  # fmt: skip
+            if found is not None:
+                used.add(found)
+                pairs[(line.direction, line.seq)] = files[found]
+        return pairs
+
+    def _check_yarns(self, files: list[FileYarn], snapshot: FabricSnapshot) -> None:
+        """BR-129: the yarns of the file = the yarns of the fabric code (same direction, same name)."""
+        code = snapshot.tcfno
+        for direction in (YarnDirection.WARP, YarnDirection.WEFT):
+            apps = [a for a in self._app_lines(snapshot) if a[0] == direction]
+            used: set[int] = set()
+            for _, name, source, ratio in apps:
+                found = next((i for i, f in enumerate(files) if f.direction == direction and i not in used
+                              and name_key(f.name) in {name_key(name), name_key(source)}), None)  # fmt: skip
+                if found is None:
+                    self.errors.append(
+                        f'Dòng sợi {direction.value}: mã vải {code} có sợi "{name}" nhưng file không có.'
+                    )
+                    continue
+                used.add(found)
+                f = files[found]
+                if ratio > 0 and not f.price:
+                    self.errors.append(f'Ô E{f.row}: sợi "{f.name}" chưa có giá.')
+            for i, f in enumerate(files):
+                if f.direction == direction and i not in used:
+                    self.errors.append(
+                        f'Dòng sợi {direction.value}: file có "{f.name}" (dòng {f.row}) nhưng mã vải {code} không có sợi này.'
+                    )
+
+    def _check_lists(self, imported: ImportedSheet, tables: NormTables) -> ImportedSheet:
+        lookup = NormLookupBusiness(tables)
+        size_options = lookup.list_values(LIST_SIZE_MATERIALS) or [n.material for n in tables.size_norms]
+        weaving = imported.weaving.model_copy(
+            update={"size_material": self._pick(imported.weaving.size_material, size_options, "G70", "nguyên liệu hồ")}
+        )
+        imported = imported.model_copy(update={"weaving": weaving})
+        if imported.header.sale_form in [s.value for s in NO_DYEING_FORMS]:
+            return imported
+        if imported.template == DyePlant.HCM:
+            d = imported.hcm
+            stages = lookup.list_values(LIST_HCM_STAGES) or [s.name for s in tables.hcm_stages]
+            features = lookup.list_values(LIST_HCM_FEATURES) or [f.feature for f in tables.hcm_features]
+            hcm = d.model_copy(update={
+                "dye_material": self._pick(d.dye_material, HCM_MATERIALS, "D88", "nguyên liệu nhuộm"),
+                "color_level": self._pick(d.color_level, [*HCM_COLORS, BLENDED], "F88", "cấp màu"),
+                "special_stages": [self._pick(s, stages, f"D{92 + i}", "công đoạn đặc biệt")
+                                   for i, s in enumerate(d.special_stages)],
+                "special_features": [self._pick(s, features, f"D{99 + i}", "tính năng đặc biệt")
+                                     for i, s in enumerate(d.special_features)],
+            })  # fmt: skip
+            return imported.model_copy(update={"hcm": hcm})
+        d = imported.tcdn
+        stages = [p.code for p in tables.tcdn_processes if not p.code.startswith(TCDN_STANDARD_PREFIX)]
+        tcdn = d.model_copy(update={
+            "dye_material": self._pick(d.dye_material, TCDN_MATERIALS, "D86", "nguyên liệu nhuộm"),
+            "color_level": self._pick(d.color_level, [*TCDN_COLORS, TCDN_COLOR_ALL, BLENDED], "G86", "cấp màu"),
+            "special_dye": self._pick(d.special_dye, lookup.list_values(LIST_SPECIAL_DYES), "D87", "phẩm nhuộm đặc biệt"),
+            "wr_chemical": self._pick(d.wr_chemical, lookup.list_values(LIST_WR), "E91", "hóa chất WR"),
+            "extra_stages": [s.model_copy(update={"name": self._pick(s.name, stages, f"D{92 + i}", "công đoạn TCDN")})
+                             for i, s in enumerate(d.extra_stages)],
+        })  # fmt: skip
+        return imported.model_copy(update={"tcdn": tcdn})
+
+    # ---- UC-69 / UC-70: the whole check + calculation ----------------------------------------------------------------
+    def prepare(
+        self,
+        imported: ImportedSheet,
+        data: CostingData,
+        customers: list[str],
+        rows: list[ProcessRefRow],
+        sales: tuple[str, str, str],
+        price_type: PriceType,
+        today: date,
+    ) -> ImportOutcome:
+        """BR-129 checks, then a draft costsheet like UC-15 + UC-16 with the cells of the file (BR-128), the
+        comparison (BR-130) and the anomalies (BR-131). Nothing is stored here."""
+        fabric_biz, costing = FabricBusiness(), CostsheetBusiness()
+        snapshot = fabric_biz.snapshot(data.fabric) if data.fabric is not None else None
+        day = imported.header.costing_date or today
+        tables: NormTables | None = None
+        errors: list[str] = []
+        try:
+            tables = costing.norm_set_on(data, day).tables
+            costing.rate_on(data, day)
+        except AppError as exc:
+            errors.append(exc.message)
+        imported, found = self.check(imported, customers, snapshot, tables)
+        errors = list(dict.fromkeys(found + errors))
+        if errors or snapshot is None or tables is None:
+            return ImportOutcome(imported=imported, errors=errors)
+        h = imported.header
+        username, name, team = sales
+        sheet = Costsheet(
+            costsheet_no=DRAFT_NUMBER, dye_plant=imported.template, customer_name=h.customer_name,
+            market=Market(h.market), order_type=OrderType(h.order_type), style=h.style[:100],
+            sale_form=SaleForm(h.sale_form), greige_buy_price=h.greige_buy_price, delivery_date=h.delivery_date,
+            sales_username=username, sales_name=name, team=team, costing_date=day, tcfno=snapshot.tcfno,
+            order_meters=h.order_meters, price_type=price_type, fabric_snapshot=snapshot,
+            yarn_lines=HintBusiness().build_yarn_lines(snapshot), created_by=username,
+        )  # fmt: skip
+        sheet = costing.recalculate(self.apply(sheet, imported), data, today)
+        values = costing.parameter_set_on(data, day).values
+        defaults = self.param_defaults(values, sheet.result.applied_parameters)
+        wanted = self.overrides(imported, values, sheet.result.applied_parameters)
+        if wanted:
+            sheet = costing.recalculate(sheet, data, today, wanted)
+        compare = self.compare(imported, sheet)
+        hint = None
+        material = sheet.tcdn_dyeing.dye_material  # no dyeing material: no standard chain to leave out -> no check
+        if imported.template == DyePlant.TCDN and sheet.sale_form not in NO_DYEING_FORMS and material:
+            lookup = NormLookupBusiness(tables)
+            standard = lookup.tcdn_standard_processes().get(sheet.tcdn_dyeing.dye_material, "")
+            options = [p.code for p in tables.tcdn_processes if not p.code.startswith(TCDN_STANDARD_PREFIX)]
+            hint = self.stage_hint(rows, sheet.tcfno, standard, options)
+        anomalies = self.notes + self.anomalies(imported, sheet, defaults, compare, hint)
+        return ImportOutcome(imported=imported, sheet=sheet, compare=compare, anomalies=anomalies)
+
+    # ---- BR-128: apply to a new costsheet --------------------------------------------------------------------------
+    def apply(self, sheet: Costsheet, imported: ImportedSheet) -> Costsheet:
+        """BR-128: the yarn lines of the app keep their Se / Hồ ticks (app decision, BR-128 c) and get price + waste of
+        the file; Se and cone tables are left empty so the app suggests them (BR-86, BR-100)."""
+        day = sheet.costing_date
+        lines = []
+        pairs = self.pair_yarns(sheet.yarn_lines, imported.yarns)
+        for line in sheet.yarn_lines:
+            f = pairs.get((line.direction, line.seq))
+            if f is None:
+                lines.append(line)
+                continue
+            waste = f.waste_rate if f.waste_rate is not None and ZERO <= f.waste_rate < 1 else ZERO
+            lines.append(line.model_copy(update={"price_currency": Currency.VND, "price_input": f.price,
+                                                 "price_entered_on": day, "waste_rate": waste}))  # fmt: skip
+        h = imported.header
+        note = f"PO: {h.po_no}" if h.po_no else ""
+        return sheet.model_copy(
+            update={
+                "yarn_lines": lines,
+                "weaving": imported.weaving,
+                "hcm_dyeing": imported.hcm,
+                "tcdn_dyeing": imported.tcdn,
+                "price": imported.price,
+                "note": note,
+            }
+        )
+
+    def overrides(
+        self, imported: ImportedSheet, values: ParameterValues, applied: list[AppliedParameter]
+    ) -> dict[str, Decimal]:
+        """BR-128 d: parameters of the file that differ from the parameter set (or from the table value of this
+        costsheet for % B/C) are kept as sales overrides (4.18)."""
+        defaults = self.param_defaults(values, applied)
+        return {code: value for code, value in imported.params.items()
+                if code in defaults and defaults[code] is not None and value != defaults[code]}  # fmt: skip
+
+    def param_defaults(self, values: ParameterValues, applied: list[AppliedParameter]) -> dict[str, Decimal | None]:
+        found: dict[str, Decimal | None] = {code: values.get(code) for code in PARAM_LABELS if code not in
+                                            (APPLIED_GREIGE_BC, APPLIED_FINISHED_BC)}  # fmt: skip
+        for code in (APPLIED_GREIGE_BC, APPLIED_FINISHED_BC):
+            found[code] = next((a.default_value for a in applied if a.code == code), None)
+        return found
+
+    # ---- BR-130 -----------------------------------------------------------------------------------------------------
+    def app_parts(self, sheet: Costsheet) -> dict[str, Decimal | None]:
+        r = sheet.result
+        meters = sheet.order_meters or ZERO
+        good_greige = r.greige_meters * (1 - r.greige_bc_rate)  # Excel U10 = M39 / (E47 x (1 - E43)): đ/m mộc đạt
+        items = {row.stage: row.items.total for row in r.cost_items}
+        return {
+            PART_YARN: r.yarn_total / good_greige if good_greige else None,
+            PART_TWIST: items.get("Se"),
+            PART_WEAVING: items.get("Dệt"),
+            PART_DYEING: r.dyeing_total / meters if meters else None,
+            PART_COGS: r.cogs_vnd,
+            PART_SELL: r.sell_price_vnd,
+            PART_GP: r.gp_pct,
+        }
+
+    def compare(self, imported: ImportedSheet, sheet: Costsheet) -> list[CompareRow]:
+        """BR-130: Excel vs app, đ/m (GP % in percent), more than 1 % apart is flagged."""
+        app = self.app_parts(sheet)
+        rows = []
+        for part in PARTS:
+            excel, mine = imported.results.get(part), app.get(part)
+            percent = part == PART_GP
+            diff = mine - excel if excel is not None and mine is not None else None
+            if percent:
+                pct = diff * HUNDRED if diff is not None else None  # percentage points
+                flagged = pct is not None and abs(pct) > FLAG_PCT
+            else:
+                pct = _pct_gap(excel, mine)
+                flagged = pct is not None and abs(pct) > FLAG_PCT
+            rows.append(CompareRow(part=part, excel=excel, app=mine, difference=diff, flagged=flagged,
+                                   difference_pct=pct.quantize(Decimal("0.01")) if pct is not None else None,
+                                   is_percent=percent))  # fmt: skip
+        return rows
+
+    # ---- BR-131 -----------------------------------------------------------------------------------------------------
+    def anomalies(
+        self,
+        imported: ImportedSheet,
+        sheet: Costsheet,
+        defaults: dict[str, Decimal | None],
+        compare: list[CompareRow],
+        stage_hint: list[str] | None,
+    ) -> list[Anomaly]:
+        found: list[Anomaly] = []
+        found += self._tick_anomalies(imported, sheet)
+        found += self._twist_anomalies(imported.twists, sheet)
+        found += self._cone_anomalies(imported.cones, sheet)
+        rate = imported.header.exchange_rate
+        if rate is not None and abs(rate - sheet.exchange_rate) > RATE_GAP:
+            found.append(Anomaly(group=G_RATE, content=f"Tỷ giá tháng {sheet.costing_date:%m/%Y}", in_file=fmt(rate),
+                                 app_value=fmt(sheet.exchange_rate)))  # fmt: skip
+        for code, value in imported.params.items():
+            default = defaults.get(code)
+            if default is not None and value != default:
+                label, percent = PARAM_LABELS[code]
+                found.append(Anomaly(group=G_PARAM, content=f"{label}: phiếu dùng số của file",
+                                     in_file=fmt(value, percent), app_value=fmt(default, percent)))  # fmt: skip
+        if stage_hint is not None:
+            found += self._stage_anomalies([s.name for s in imported.tcdn.extra_stages], stage_hint)
+        for row in compare:
+            if row.flagged:
+                found.append(Anomaly(group=G_PRICE, content=f"{row.part} lệch {fmt(row.difference_pct)}"
+                                     f"{' điểm %' if row.is_percent else '%'}",
+                                     in_file=fmt(row.excel, row.is_percent), app_value=fmt(row.app, row.is_percent)))  # fmt: skip
+        return found
+
+    def _tick_anomalies(self, imported: ImportedSheet, sheet: Costsheet) -> list[Anomaly]:
+        found = []
+        pairs = self.pair_yarns(sheet.yarn_lines, imported.yarns)
+        for line in sheet.yarn_lines:
+            f = pairs.get((line.direction, line.seq))
+            if f is None:
+                continue
+            label = f"Sợi {line.yarn_name} ({'dọc' if line.direction == YarnDirection.WARP else 'ngang'})"
+            if f.twisted != line.is_twisted:
+                found.append(Anomaly(group=G_TWIST_TICK, content=label, in_file=_yes(f.twisted),
+                                     app_value=_yes(line.is_twisted)))  # fmt: skip
+            if line.direction == YarnDirection.WARP and f.sized != line.is_sized:
+                found.append(Anomaly(group=G_SIZE_TICK, content=label, in_file=_yes(f.sized),
+                                     app_value=_yes(line.is_sized)))  # fmt: skip
+            if f.ratio is not None and abs(f.ratio - line.ratio) > RATIO_GAP:
+                found.append(Anomaly(group=G_RATIO, content=label, in_file=fmt(f.ratio, True),
+                                     app_value=fmt(line.ratio, True)))  # fmt: skip
+        return found
+
+    def _twist_key(self, direction: str, count: str, twist: int | None) -> tuple[str, str, int | None]:
+        return direction, self.counts.normalize(count), twist
+
+    def _twist_anomalies(self, files: list[FileTwist], sheet: Costsheet) -> list[Anomaly]:
+        apps = {self._twist_key(t.direction, t.count, t.twist): t.quantity_kg for t in sheet.twist_lines}
+        mine = {self._twist_key(f.direction, f.count, f.twist): f.quantity_kg for f in files}
+        found = []
+        for k, qty in mine.items():
+            label = f"Se {k[0].lower()} {k[1]} {k[2] or ''} T/M".replace("  ", " ")
+            if k not in apps:
+                found.append(Anomaly(group=G_TWIST, content=label, in_file=f"{fmt(qty)} kg", app_value="Không có"))
+                continue
+            gap = _pct_gap(qty, apps[k])
+            if gap is not None and abs(gap) > QTY_PCT:
+                found.append(Anomaly(group=G_TWIST, content=label, in_file=f"{fmt(qty)} kg",
+                                     app_value=f"{fmt(apps[k])} kg"))  # fmt: skip
+        for k, qty in apps.items():
+            if k not in mine:
+                label = f"Se {k[0].lower()} {k[1]} {k[2] or ''} T/M".replace("  ", " ")
+                found.append(Anomaly(group=G_TWIST, content=label, in_file="Không có", app_value=f"{fmt(qty)} kg"))
+        return found
+
+    def _cone_anomalies(self, files: list[FileCone], sheet: Costsheet) -> list[Anomaly]:
+        apps = {self.counts.normalize(c.count): c for c in sheet.weaving.cone_lines if c.count or c.quantity_kg}
+        mine = {self.counts.normalize(c.count): c for c in files}
+        found = []
+        for k, cone in mine.items():
+            if k not in apps:
+                found.append(Anomaly(group=G_CONE, content=f"Cone {cone.count}", in_file=f"{fmt(cone.quantity_kg)} kg",
+                                     app_value="Không có"))  # fmt: skip
+                continue
+            gap = _pct_gap(cone.quantity_kg, apps[k].quantity_kg)
+            if gap is not None and abs(gap) > QTY_PCT:
+                found.append(Anomaly(group=G_CONE, content=f"Cone {cone.count}", in_file=f"{fmt(cone.quantity_kg)} kg",
+                                     app_value=f"{fmt(apps[k].quantity_kg)} kg"))  # fmt: skip
+        for k, cone in apps.items():
+            if k not in mine:
+                found.append(Anomaly(group=G_CONE, content=f"Cone {cone.count}", in_file="Không có",
+                                     app_value=f"{fmt(cone.quantity_kg)} kg"))  # fmt: skip
+        return found
+
+    def stage_hint(self, rows: list[ProcessRefRow], code: str, standard: str, options: list[str]) -> list[str] | None:
+        """BR-131 g: the extra TCDN stages the plant process of the fabric code asks for (None = no process)."""
+        business = ProcessRefBusiness()
+        found = business.find(rows, code, "", True)
+        if not found:
+            return None
+        result = business.suggest(found[0].process, standard, options, [], [], [], False)
+        return [s.name for s in result.extra_stages]
+
+    def _stage_anomalies(self, in_file: list[str], wanted: list[str]) -> list[Anomaly]:
+        found = []
+        left = [stage_key(s) for s in in_file]
+        for name in wanted:
+            k = stage_key(name)
+            if k in left:
+                left.remove(k)
+            else:
+                found.append(Anomaly(group=G_STAGE, content=f"Thiếu công đoạn {name} (theo quy trình ngành)",
+                                     in_file="Không có", app_value=name))  # fmt: skip
+        for name in in_file:
+            if stage_key(name) in left:
+                left.remove(stage_key(name))
+                found.append(Anomaly(group=G_STAGE, content=f"Dư công đoạn {name} (quy trình ngành không có)",
+                                     in_file=name, app_value="Không có"))  # fmt: skip
+        return found
+
+
+def _round(value: Decimal | None, places: int) -> Decimal | None:
+    """Excel floats (53463.99999999999) -> the number sales typed."""
+    if value is None:
+        return None
+    rounded = value.quantize(Decimal(1).scaleb(-places))
+    return rounded.quantize(Decimal(1)) if rounded == rounded.to_integral() else rounded.normalize()
+
+
+def _yes(value: bool) -> str:
+    return "Có" if value else "Không"
+
+
+def _row(address: str) -> int:
+    digits = "".join(ch for ch in address if ch.isdigit())
+    return int(digits) if digits else 0
+
+
+def _column(address: str) -> str:
+    return "".join(ch for ch in address if ch.isalpha())

@@ -40,7 +40,7 @@ def test_ac84_carbon_twisted_with_main_yarn_is_one_cone() -> None:
     yarns = [_weft_yarn(1, "BR1 30D/6F/1"), _weft_yarn(2, "DTY 150D/48F/1 HIM")]
     se = [_se("75D", "919", direction="Dọc"), _se("30D", "12.50"), _se("150D", "64.01")]
     lines, warnings = ConeBusiness().suggest_lines(se, yarns)
-    assert _rows(lines) == [("150D + 30D", D("76.51"))]
+    assert _rows(lines) == [("150D + CB", D("76.51"))]  # AC-84 changed 2026-12-02: BR1 is a carbon yarn -> "CB"
     assert lines[0].members == "150D (400 T/M) + 30D (400 T/M)" and lines[0].suggested
     assert warnings == []
 

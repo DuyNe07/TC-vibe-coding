@@ -1,35 +1,44 @@
 """UC-20 Gửi duyệt (saves the typed cells first when they are sent, then checks and sends)."""
 
 from datetime import date
+from typing import Any
 
 from backend.core.base import BaseService, utc_now
 from backend.features.woven_costing.builders.costsheet_input_builder import CostsheetInputBuilder
 from backend.features.woven_costing.builders.costsheet_response_builder import CostsheetResponseBuilder
 from backend.features.woven_costing.business.access_business import AccessBusiness
 from backend.features.woven_costing.business.costsheet_business import CostsheetBusiness
+from backend.features.woven_costing.business.email_business import EmailBusiness
 from backend.features.woven_costing.business.fabric_business import FabricBusiness
 from backend.features.woven_costing.business.hint_business import HintBusiness
+from backend.features.woven_costing.business.quote_pick_business import QuotePickBusiness
+from backend.features.woven_costing.business.quote_request_business import QuoteRequestBusiness
 from backend.features.woven_costing.business.submission_business import SubmissionBusiness
 from backend.features.woven_costing.business.workflow_business import WorkflowBusiness
 from backend.features.woven_costing.dto.costsheet_dto import CostsheetActionRequest, CostsheetResponse
 from backend.features.woven_costing.exceptions import CostsheetNotFoundError, CostsheetValidationError
 from backend.features.woven_costing.models.access import SO_TEAM
 from backend.features.woven_costing.models.costsheet import CostsheetHistory
-from backend.features.woven_costing.models.enums import CostsheetStatus, HistoryAction
+from backend.features.woven_costing.models.enums import CostsheetStatus, DyePlant, HistoryAction
 from backend.features.woven_costing.models.parameter_set import ParameterValues
 from backend.features.woven_costing.repositories.costing_data import load_costing_data, load_costsheet_view
 from backend.features.woven_costing.repositories.costsheet_repository import (
     CostsheetHistoryRepository,
     CostsheetRepository,
 )
+from backend.features.woven_costing.repositories.email_data import notify, outcome_texts
 from backend.features.woven_costing.repositories.master_repository import CustomerRepository
 from backend.features.woven_costing.repositories.norm_repository import ParameterSetRepository
+from backend.features.woven_costing.repositories.quote_repository import QuoteRequestRepository
 
 
 class SubmitCostsheetService(BaseService[CostsheetActionRequest, CostsheetResponse]):
-    def __init__(self, repository: CostsheetRepository | None = None, today: date | None = None) -> None:
+    def __init__(
+        self, repository: CostsheetRepository | None = None, today: date | None = None, mailer: Any = None
+    ) -> None:
         self.repository = repository or CostsheetRepository()
         self.today = today or date.today()
+        self._mailer = mailer
 
     def execute(self, request: CostsheetActionRequest) -> CostsheetResponse:
         access = AccessBusiness()
@@ -64,6 +73,9 @@ class SubmitCostsheetService(BaseService[CostsheetActionRequest, CostsheetRespon
         valid_days = int((params.values if params else ParameterValues()).yarn_price_valid_days)
         holidays = {h.date for h in data.holidays}
         errors = SubmissionBusiness().submit_errors(sheet, self.today, holidays, valid_days)
+        if sheet.dye_plant == DyePlant.TCDN:  # 2026-12-03 phase 2: BR-142 / BR-143 reasons, BR-144 open requests
+            errors += QuotePickBusiness().reason_errors(sheet.tcdn_dyeing)
+            errors += QuoteRequestBusiness().open_errors(QuoteRequestRepository().of_document(sheet.id), sheet.id)
         if errors:
             self.repository.update(sheet)
             self.logger.info("UC-20 %s blocked: %s", sheet.label, errors)
@@ -93,8 +105,15 @@ class SubmitCostsheetService(BaseService[CostsheetActionRequest, CostsheetRespon
                 f"Người duyệt: {approver} hoặc trưởng đơn vị."
             )
         self.logger.info("UC-20 %s -> %s (auto=%s)", sheet.label, sheet.status, auto)
+        note = warning = ""
+        if not auto:  # BR-148 E-01 (no e-mail when approved automatically)
+            emails = EmailBusiness()
+            team = sheet.team
+            outcome = notify(self._mailer or self.mailer, emails.resolve, emails.costsheet_waiting(sheet),
+                             lambda book: emails.approvers(book, team), who, name)  # fmt: skip
+            note, warning = outcome_texts([outcome])
         view = load_costsheet_view(sheet)
-        return CostsheetResponseBuilder(
+        response = CostsheetResponseBuilder(
             sheet,
             view,
             actions=business.allowed_actions(sheet, user, view.versions, view.fabric_source),
@@ -102,3 +121,4 @@ class SubmitCostsheetService(BaseService[CostsheetActionRequest, CostsheetRespon
             message=message,
             auto_approved=auto,
         ).build()
+        return response.model_copy(update={"email_note": note, "email_warning": warning})

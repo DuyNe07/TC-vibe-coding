@@ -8,7 +8,7 @@ from pydantic import Field
 from backend.core.base import BaseEntity, BaseValueObject
 from backend.features.woven_costing.models.cost_items import CostItems
 from backend.features.woven_costing.models.costsheet import EDITABLE_STATUSES
-from backend.features.woven_costing.models.costsheet_input import HcmDyeingInput, TcdnDyeingInput
+from backend.features.woven_costing.models.costsheet_input import HcmDyeingInput, QuotePick, TcdnDyeingInput
 from backend.features.woven_costing.models.costsheet_result import CostWarning, DyeingLine
 from backend.features.woven_costing.models.enums import CostsheetStatus, DyePlant
 
@@ -32,6 +32,7 @@ class DyeingJobLine(BaseValueObject):
     tcdn_dyeing: TcdnDyeingInput = Field(default_factory=TcdnDyeingInput)
     hcm_dyeing: HcmDyeingInput = Field(default_factory=HcmDyeingInput)
     quoted_items: CostItems = Field(default_factory=CostItems)
+    item_quote: QuotePick | None = None  # 2026-12-03 BR-143: item quote used as "báo giá riêng từng mặt hàng"
 
     @property
     def has_data(self) -> bool:

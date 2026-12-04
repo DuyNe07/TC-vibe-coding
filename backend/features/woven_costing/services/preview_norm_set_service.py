@@ -6,7 +6,7 @@ from backend.features.woven_costing.builders.norm_file_builders import NormSheet
 from backend.features.woven_costing.business.access_business import AccessBusiness
 from backend.features.woven_costing.business.master_business import MasterBusiness
 from backend.features.woven_costing.business.norm_business import NormBusiness
-from backend.features.woven_costing.constants import NORM_OPTIONAL_SHEETS
+from backend.features.woven_costing.constants import NORM_OPTIONAL_SHEETS, TCDN_MINUTE_SHEET
 from backend.features.woven_costing.dto.master_dto import (
     NormChangeDTO,
     NormSetPreviewResponse,
@@ -42,7 +42,12 @@ class PreviewNormSetService(BaseService[SaveNormSetRequest, NormSetPreviewRespon
                 SheetCountDTO(sheet=s.name, rows=len(s.rows)) for s in book.sheets if s.name not in NORM_OPTIONAL_SHEETS
             ],
             optional_sheet_counts=[
-                SheetCountDTO(sheet=s.name, rows=len(s.rows)) for s in book.sheets if s.name in NORM_OPTIONAL_SHEETS
+                SheetCountDTO(sheet=s.name, rows=len(s.rows))
+                for s in book.sheets
+                if s.name in NORM_OPTIONAL_SHEETS and s.name != TCDN_MINUTE_SHEET
+            ],
+            quote_sheet_counts=[
+                SheetCountDTO(sheet=s.name, rows=len(s.rows)) for s in book.sheets if s.name == TCDN_MINUTE_SHEET
             ],
             changes=[NormChangeDTO(**c.model_dump()) for c in changes],
             errors=errors,

@@ -10,11 +10,8 @@ from backend.features.woven_costing.constants import TCDN_STANDARD_PREFIX
 from backend.features.woven_costing.dto.costsheet_dto import NamedCostDTO, TcdnOutsourcingDTO, TcdnStageInputDTO
 from backend.features.woven_costing.dto.process_ref_dto import SuggestStagesRequest, SuggestStagesResponse
 from backend.features.woven_costing.models.costsheet_input import NamedCost, TcdnOutsourcing, TcdnStageInput
+from backend.features.woven_costing.repositories.department_data import reference_rows
 from backend.features.woven_costing.repositories.norm_repository import NormSetRepository
-from backend.features.woven_costing.repositories.process_ref_repository import (
-    ProcessRefRowRepository,
-    ProcessRefUploadRepository,
-)
 
 
 class SuggestProcessStagesService(BaseService[SuggestStagesRequest, SuggestStagesResponse]):
@@ -24,8 +21,7 @@ class SuggestProcessStagesService(BaseService[SuggestStagesRequest, SuggestStage
 
     def execute(self, request: SuggestStagesRequest) -> SuggestStagesResponse:
         AccessBusiness().ensure_use_case(self.current_user, "UC-55")
-        current = ProcessRefUploadRepository().current()  # BR-107: the latest upload is the one in use
-        rows = ProcessRefRowRepository().of_upload(current.id) if current is not None else []
+        rows = reference_rows()  # BR-107: the latest plant file + the OC files of the TCDN dyeing department
         found = ProcessRefBusiness().find(rows, request.code, request.oc_no, request.by_prefix)
         if not found:
             return SuggestStagesResponse(

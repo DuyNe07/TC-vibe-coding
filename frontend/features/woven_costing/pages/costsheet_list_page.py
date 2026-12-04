@@ -1,4 +1,5 @@
-"""Screen 1 - Danh sách costsheet (landing page): lọc, xem, tạo mới, xuất Excel (UC-27, UC-28)."""
+"""Screen 1 - Danh sách costsheet (landing page): lọc, xem, tạo mới, xuất Excel (UC-27, UC-28); 2026-12-02 tải
+costsheet từ file Excel (UC-69, UC-70)."""
 
 from datetime import date, timedelta
 from typing import Any
@@ -15,16 +16,21 @@ from backend.features.woven_costing.dto.common_dto import (
     PriceType,
     RoleCode,
 )
+from backend.features.woven_costing.dto.costsheet_import_dto import CostsheetFileRequest, CostsheetImportResponse
 from backend.features.woven_costing.dto.list_dto import ListCostsheetsRequest
 from frontend.core.base_page import BasePage
-from frontend.core.components import data_table, download_button, panel, stat_row
+from frontend.core.components import data_table, download_button, file_upload, panel, stat_row
 from frontend.core.formatting import format_number
-from frontend.features.woven_costing.components.flash import show_flash
+from frontend.features.woven_costing.components.errors import attempt
+from frontend.features.woven_costing.components.excel_import import anomaly_table, compare_table
+from frontend.features.woven_costing.components.flash import set_flash, show_flash
 from frontend.features.woven_costing.components.labels import enum_values, num, status_column, text, to_pct
 from frontend.features.woven_costing.components.navigation import new_costsheet, open_costsheet
 from frontend.features.woven_costing.components.roles import has_any
 
 RECENT_DAYS = 90
+IMPORT_PREVIEW = "cs_list.import_preview"
+IMPORT_SHEETS = "cs_list.import_sheets"  # (file, costing sheets of the file) - fix 2026-12-03 (4a)
 COLUMNS = {
     "Số costsheet": st.column_config.TextColumn("Số costsheet", pinned=True),
     "Phiên bản": st.column_config.NumberColumn("Phiên bản", format="v%d", width="small"),
@@ -103,6 +109,96 @@ class CostsheetListPage(BasePage):
             new_costsheet(self)
         if open_ and picked:
             open_costsheet(self, str(picked[0]["id"]))
+        if can_create:
+            self._excel_import(feature)
+
+    # ---- UC-69 / UC-70 (2026-12-02) -------------------------------------------------------------------------------
+    def _excel_import(self, feature: WovenCostingController) -> None:
+        preview = self.state.get(IMPORT_PREVIEW)
+        with st.expander("📥 Tải costsheet từ Excel", expanded=preview is not None):
+            st.caption(
+                "Chọn file tính giá Sales đã điền (mẫu HCM hoặc TCDN năm 2025–2026). App tự đọc, tự xác định Se / Hồ / "
+                "cone, tính lại giá theo app và so với file. Phiếu tạo ra ở trạng thái Nháp."
+            )
+            c1, c2 = st.columns([3, 1], vertical_alignment="bottom")
+            with c1:
+                file = file_upload("File tính giá (.xlsm / .xlsx)", types=[".xlsm", ".xlsx"], key=self.key("xl_file"))
+            price_type = c2.selectbox("Loại giá", enum_values(PriceType), key=self.key("xl_price_type"))
+            key = (file.filename, len(file.content)) if file else None
+            sheets = self.state.get(IMPORT_SHEETS)
+            options = sheets[1] if sheets is not None and sheets[0] == key else []
+            sheet = (
+                st.selectbox("Trang tính giá", options, key=self.key("xl_sheet"),
+                             help="File có nhiều trang tính giá: chọn trang cần tải.")
+                if len(options) > 1 else ""
+            )  # fmt: skip
+            if preview is not None and preview[0] != (key, price_type, sheet):
+                self.state.pop(IMPORT_PREVIEW)
+                preview = None
+            result: CostsheetImportResponse | None = preview[1] if preview is not None else None
+            with st.container(horizontal=True, gap="small"):
+                check = st.button("Kiểm tra file", icon=":material/fact_check:", disabled=file is None,
+                                  key=self.key("xl_check"))  # fmt: skip
+                create = st.button("Tạo phiếu nháp", type="primary", icon=":material/note_add:",
+                                   disabled=result is None or not result.can_create, key=self.key("xl_create"))  # fmt: skip
+            if file is None:
+                return
+            request = CostsheetFileRequest(file=file, price_type=PriceType(price_type), sheet_name=sheet or "")
+            if check:
+                checked = attempt(lambda: feature.preview_costsheet_import(request))
+                if checked is not None:
+                    self.state.set(IMPORT_SHEETS, (key, checked.sheet_options))
+                    # sales must choose a sheet: the choice box shows the first one next, keep the message for it
+                    shown = sheet or (checked.sheet_options[0] if len(checked.sheet_options) > 1 else "")
+                    self.state.set(IMPORT_PREVIEW, ((key, price_type, shown), checked))
+                    st.rerun()
+            if create and result is not None and result.can_create:
+                made = attempt(lambda: feature.create_costsheet_from_excel(request))
+                if made is not None:
+                    self.state.pop(IMPORT_PREVIEW)
+                    set_flash(self.state, made.message)
+                    open_costsheet(self, made.costsheet_id)
+            if result is not None:
+                self._import_result(result)
+
+    def _import_result(self, r: CostsheetImportResponse) -> None:
+        if r.errors:
+            st.error(r.message, icon="⛔")
+            data_table([{"STT": i, "Lỗi trong file": e} for i, e in enumerate(r.errors, 1)], key=self.key("xl_errors"))
+            return
+        st.info(r.message, icon="ℹ️")
+        stat_row(
+            [
+                ("Nhà máy nhuộm", r.template.value if r.template else ""),
+                ("Khách hàng", r.customer_name),
+                ("Mã vải", r.tcfno),
+                ("Số mét", format_number(r.order_meters)),
+                ("Hình thức bán", r.sale_form),
+                ("Điểm bất thường", format_number(len(r.anomalies))),
+            ]
+        )
+        st.markdown("**So sánh Excel – App**")
+        compare_table(r.compare_rows, self.key("xl_compare"))
+        st.markdown("**Điểm bất thường** (phiếu dùng số app tự xác định; tham số lấy theo file)")
+        anomaly_table(r.anomalies, self.key("xl_anomalies"))
+        with st.expander("Sợi, Se, cone, công đoạn nhuộm app đọc / xác định"):
+            data_table(
+                [{"Hướng": y.direction, "Tên sợi": y.yarn_name, "Tỷ lệ %": to_pct(y.ratio),
+                  "Giá (đ/kg)": num(y.price_vnd), "Sợi cặn %": to_pct(y.waste_rate),
+                  "Se": "Có" if y.is_twisted else "", "Hồ": "Có" if y.is_sized else ""} for y in r.yarns],
+                key=self.key("xl_yarns"),
+            )  # fmt: skip
+            data_table(
+                [{"Se": t.direction, "Hệ sợi": t.fiber_system, "Chi số": t.count, "Độ săn": t.twist,
+                  "SL (kg)": num(t.quantity_kg)} for t in r.twists],
+                key=self.key("xl_twists"), empty_message="Không có dòng Se.",
+            )  # fmt: skip
+            data_table(
+                [{"Cone": c.count, "SL (kg)": num(c.quantity_kg)} for c in r.cones],
+                key=self.key("xl_cones"), empty_message="Không có cone.",
+            )  # fmt: skip
+            if r.dyeing_stages:
+                st.caption("Công đoạn nhuộm: " + ", ".join(r.dyeing_stages))
 
     def _filters(self, options: Any) -> ListCostsheetsRequest:
         today = date.today()

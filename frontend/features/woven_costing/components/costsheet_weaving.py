@@ -21,6 +21,7 @@ from frontend.features.woven_costing.components.labels import (
     with_value,
 )
 from frontend.features.woven_costing.components.marks import apply_table, heading
+from frontend.features.woven_costing.components.numbers import number_text
 
 TWIST_DIRECTIONS = ["Dọc", "Ngang"]
 TWIST_COLUMNS = ["Hướng", "Hệ sợi", "Chi số", "Độ săn", "SL yêu cầu (kg)"]
@@ -214,7 +215,7 @@ def weaving_tab(
             [
                 ("Sản lượng Se ước tính (kg)", format_number(r.twist_estimated_kg, 2)),
                 ("Tổng SL Se nhập (kg)", format_number(r.twist_entered_kg, 2)),
-                ("Chênh lệch (kg)", format_number(r.twist_difference_kg, 2)),
+                ("Chênh lệch (kg)", number_text(r.twist_difference_kg, 2)),
             ]
         )
         for line in r.twist_lines:

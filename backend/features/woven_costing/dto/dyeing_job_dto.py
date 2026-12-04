@@ -7,7 +7,12 @@ from pydantic import Field
 
 from backend.core.base import BaseDTO, BaseRequestDTO, BaseResponseDTO
 from backend.features.woven_costing.dto.common_dto import WarningDTO
-from backend.features.woven_costing.dto.costsheet_dto import DyeingLineDTO, HcmDyeingInputDTO, TcdnDyeingInputDTO
+from backend.features.woven_costing.dto.costsheet_dto import (
+    DyeingLineDTO,
+    HcmDyeingInputDTO,
+    QuotePickDTO,
+    TcdnDyeingInputDTO,
+)
 from backend.features.woven_costing.models.enums import CostsheetAction, CostsheetStatus, DyePlant
 
 ZERO = Decimal(0)
@@ -41,6 +46,7 @@ class DyeingJobLineDTO(BaseDTO):
     tcdn_dyeing: TcdnDyeingInputDTO = Field(default_factory=TcdnDyeingInputDTO)
     hcm_dyeing: HcmDyeingInputDTO = Field(default_factory=HcmDyeingInputDTO)
     quoted_items: CostItemsDTO = Field(default_factory=CostItemsDTO)
+    item_quote: QuotePickDTO | None = None  # 2026-12-03 BR-143
 
 
 class DyeingJobLineResultDTO(BaseDTO):
@@ -96,6 +102,8 @@ class GetDyeingJobRequest(BaseRequestDTO):
 
 class DyeingJobResponse(BaseResponseDTO):
     id: str = ""
+    email_note: str = ""  # e-mail extension 2026-12-03: "Đã gửi email cho <n> người."
+    email_warning: str = ""  # BR-152
     job_no: str = ""
     status: CostsheetStatus = CostsheetStatus.NHAP
     editable: bool = False

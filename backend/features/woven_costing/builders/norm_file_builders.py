@@ -8,6 +8,7 @@ from backend.features.woven_costing.builders.file_readers import read_raw_rows, 
 from backend.features.woven_costing.constants import (
     NORM_SHEETS,
     SPANDEX_SHEET,
+    TCDN_MINUTE_SHEET,
     TWIST_HOURS_NAME,
     TWIST_PARAM_NAMES,
     TWIST_STAFF_NAME,
@@ -26,6 +27,7 @@ from backend.features.woven_costing.models.norm_set import (
     SizeNorm,
     SpandexAddition,
     TcdnChemical,
+    TcdnMinuteRate,
     TcdnProcess,
     TwistParams,
     TwistSystemParams,
@@ -33,6 +35,7 @@ from backend.features.woven_costing.models.norm_set import (
     WeaveNorm,
     YarnCount,
     seed_spandex,
+    seed_tcdn_minute_rates,
 )
 from backend.shared.file_io import ExcelReader, ExcelWriter
 
@@ -48,6 +51,7 @@ HCM7 = (
     "overhead",
 )  # HCTN, Lương, KH, Điện, NL, VT, QL
 TCDN7 = ("chemical", "labor", "depreciation", "power", "fuel", "material", "overhead")  # HC, NC, KH, Điện, NL, VT, CPQL
+MINUTE6 = ("labor", "depreciation", "power", "fuel", "material", "overhead")  # 4.5.14: NC, KH, Điện, NL, VT, CPQL
 
 
 def _s(value: Decimal) -> str:
@@ -134,6 +138,8 @@ class NormSheetsBuilder(BaseBuilder[NormWorkbook]):
             "NhuomTCDN_HoaChat": [[c.key, c.weight_group, _s(c.cost)] for c in t.tcdn_chemicals],
             "DanhMuc": [[i.category, i.value] for i in t.lists],
             "Spandex": [[_s(s.spandex), _s(s.addition)] for s in t.spandex],
+            TCDN_MINUTE_SHEET: [[m.workshop, m.stage, m.name, m.costsheet_stage, *_cells(m.rates, MINUTE6)]
+                                for m in t.tcdn_minute_rates],
         }  # fmt: skip
         return NormWorkbook(
             sheets=[NormSheet(name=name, columns=list(NORM_SHEETS[name]), rows=rows) for name, rows in sheets.items()]
@@ -196,7 +202,15 @@ class NormTablesBuilder(BaseBuilder[NormTables]):
                             for r in self._rows("NhuomTCDN_HoaChat") if r[0]],
             lists=[ListItem(category=r[0], value=r[1]) for r in self._rows("DanhMuc") if r[0] and r[1]],
             spandex=self._spandex(),
+            tcdn_minute_rates=self._minute_rates(),
         )  # fmt: skip
+
+    def _minute_rates(self) -> list[TcdnMinuteRate]:
+        """4.5.14: without the sheet the initial table (the service then copies the table of the set in force)."""
+        if self.book.sheet(TCDN_MINUTE_SHEET) is None:
+            return seed_tcdn_minute_rates()
+        return [TcdnMinuteRate(workshop=r[0], stage=r[1], name=r[2], costsheet_stage=r[3], rates=_items(r[4:10], MINUTE6))
+                for r in self._rows(TCDN_MINUTE_SHEET) if r[1]]  # fmt: skip
 
     def _spandex(self) -> list[SpandexAddition]:
         if self.book.sheet(SPANDEX_SHEET) is None:
@@ -208,7 +222,8 @@ def _cell_value(column: str, value: str) -> Any:
     """Numbers are written as numbers in the template."""
     if column in ("Công đoạn", "Tham số", "Nguyên liệu hồ", "Nhóm tổng canh", "Hệ sợi", "Chi số", "Loại vải",
                   "Cấp màu", "Tính năng", "Hóa chất sử dụng", "Mã quy trình", "Thành phần nhuộm", "Nguyên liệu nhuộm",
-                  "Quy trình chuẩn", "Xưởng", "Khóa", "Nhóm trọng lượng", "Loại danh mục", "Giá trị_text"):  # fmt: skip
+                  "Quy trình chuẩn", "Xưởng", "Khóa", "Nhóm trọng lượng", "Loại danh mục", "Giá trị_text", "Stage",
+                  "Công đoạn costsheet"):  # fmt: skip
         return value
     if value == "":
         return None

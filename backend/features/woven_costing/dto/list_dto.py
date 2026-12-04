@@ -113,6 +113,19 @@ class TaskRowDTO(BaseDTO):
     contract_no: str | None = None
     total_quantity: Decimal | None = None
     total_revenue: Decimal | None = None
+    # 2026-12-02 group "Ngành yêu cầu" (BR-113, BR-115)
+    department: str | None = None
+    request_kind: str | None = None
+    oc_no: str | None = None
+    doc_type: str | None = None  # "Costsheet" / "Phiếu gia công"; None = a request without a document yet
+    # 2026-12-03 phase 2: groups "Báo giá chờ duyệt", "Yêu cầu báo giá mới", "Yêu cầu báo giá" (BR-144)
+    quote_id: str | None = None
+    quote_code: str | None = None
+    quote_target: str | None = None  # "Báo giá hóa chất" / "Báo giá từng mặt hàng"
+    quote_price: Decimal | None = None
+    request_id: str | None = None
+    request_no: str | None = None
+    request_status: str | None = None
 
 
 class TaskGroupDTO(BaseDTO):
@@ -133,6 +146,8 @@ class BulkApproveRequest(BaseRequestDTO):
 
 
 class BulkApproveResponse(BaseResponseDTO):
+    email_note: str = ""  # e-mail extension 2026-12-03: "Đã gửi email cho <n> người."
+    email_warning: str = ""  # BR-152
     approved: list[str] = Field(default_factory=list)  # labels, e.g. "CS-ASTY-2026-00007 v1"
     failed: list[str] = Field(default_factory=list)  # "Không duyệt được <label>: <lý do>"
     message: str = ""

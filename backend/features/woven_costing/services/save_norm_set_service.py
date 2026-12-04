@@ -5,7 +5,7 @@ from backend.features.woven_costing.builders.norm_file_builders import NormTable
 from backend.features.woven_costing.business.access_business import AccessBusiness
 from backend.features.woven_costing.business.master_business import MasterBusiness
 from backend.features.woven_costing.business.norm_business import NormBusiness
-from backend.features.woven_costing.constants import SPANDEX_SHEET
+from backend.features.woven_costing.constants import SPANDEX_SHEET, TCDN_MINUTE_SHEET
 from backend.features.woven_costing.dto.master_dto import SaveNormSetRequest, SaveNormSetResponse
 from backend.features.woven_costing.exceptions import WovenFileError
 from backend.features.woven_costing.models.norm_set import NormSet
@@ -32,9 +32,11 @@ class SaveNormSetService(BaseService[SaveNormSetRequest, SaveNormSetResponse]):
         used = [s.norm_set_code for s in sets if s.norm_set_code.startswith(prefix)]
         code = f"{prefix}-{len(used) + 1:02d}"
         tables = NormTablesBuilder(book).build()
+        current = self.repository.effective_on(request.effective_from) or sets[-1]
         if book.sheet(SPANDEX_SHEET) is None:  # 4.5.13: a file without sheet Spandex keeps the table in force
-            current = self.repository.effective_on(request.effective_from) or sets[-1]
             tables = tables.model_copy(update={"spandex": current.tables.spandex})
+        if book.sheet(TCDN_MINUTE_SHEET) is None:  # 4.5.14 (2026-12-03): same for the TCDN per-minute rates
+            tables = tables.model_copy(update={"tcdn_minute_rates": current.tables.tcdn_minute_rates})
         norm_set = NormSet(
             norm_set_code=code,
             effective_from=request.effective_from,

@@ -70,6 +70,8 @@ __all__ = [
 
 class MessageResponse(BaseResponseDTO):
     message: str
+    email_note: str = ""  # e-mail extension 2026-12-03: "Đã gửi email cho <n> người."
+    email_warning: str = ""  # BR-152
 
 
 class WarningDTO(BaseDTO):

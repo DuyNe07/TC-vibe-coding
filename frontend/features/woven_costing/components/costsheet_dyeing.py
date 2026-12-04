@@ -31,6 +31,7 @@ from frontend.features.woven_costing.components.process_reference import (
     process_ref_lines,
     suggest_button,
 )
+from frontend.features.woven_costing.components.quote_picker import QuoteContext, quote_block
 
 BLENDED = "Blended"
 REPEAT = "Số lần xử lý thêm"
@@ -220,6 +221,23 @@ def _tcdn(
     job: bool = False,
     processes: dict[str, str] | None = None,
     reference: ProcessRefView | None = None,
+    quotes: QuoteContext | None = None,
+) -> dict[str, Any] | None:
+    """2026-12-03 phase 2: ``quotes`` = where the prices of the TCDN plant are chosen (quote_block)."""
+    values = _tcdn_inputs(page, w, options, sfx, job, processes, reference)
+    if quotes is None:
+        return values
+    return quote_block(page, quotes, w.input.tcdn_dyeing, values, job=job)
+
+
+def _tcdn_inputs(
+    page: BasePage,
+    w: Any,
+    options: CostsheetOptionsResponse,
+    sfx: str,
+    job: bool = False,
+    processes: dict[str, str] | None = None,
+    reference: ProcessRefView | None = None,
 ) -> dict[str, Any] | None:
     """``job`` (2026-11-25, dyeing job order): + "Số lần xử lý thêm", no extra cost / outside processing.
     ``reference`` (2026-11-30): the plant's process of the article (BR-107) + the button of UC-55."""
@@ -364,11 +382,12 @@ def dyeing_tab(
     plant: str | None,
     processes: dict[str, str] | None = None,
     reference: ProcessRefView | None = None,
+    quotes: QuoteContext | None = None,
 ) -> tuple[dict[str, Any] | None, dict[str, Any] | None]:
     """Draws the plant chosen in block A. Returns (hcm, tcdn) inputs; None = keep the stored values."""
     if plant == DyePlant.TCDN.value:
         st.caption("Nhà máy nhuộm TCDN (theo khối Thông tin đơn).")
-        tcdn = _tcdn(page, w, options, sfx, processes=processes, reference=reference)
+        tcdn = _tcdn(page, w, options, sfx, processes=processes, reference=reference, quotes=quotes)
         _result(w, DyePlant.TCDN.value)
         return None, tcdn
     st.caption("Nhà máy nhuộm HCM (theo khối Thông tin đơn).")
@@ -386,10 +405,11 @@ def job_line_dyeing(
     plant: str,
     processes: dict[str, str] | None = None,
     reference: ProcessRefView | None = None,
+    quotes: QuoteContext | None = None,
 ) -> dict[str, Any] | None:
     """Screen 8 "Chi tiết dòng" (2026-11-25): the TCDN (4.16) or HCM (4.15) inputs of one job line; None = read only."""
     holder = SimpleNamespace(input=SimpleNamespace(tcdn_dyeing=line.tcdn_dyeing, hcm_dyeing=line.hcm_dyeing),
                              editable=editable)  # fmt: skip
     if plant == DyePlant.TCDN.value:
-        return _tcdn(page, holder, options, sfx, job=True, processes=processes, reference=reference)
+        return _tcdn(page, holder, options, sfx, job=True, processes=processes, reference=reference, quotes=quotes)
     return _hcm(page, holder, options, sfx)

@@ -193,37 +193,43 @@ def test_ac62_suggested_se_lines_follow_the_ticks_and_meters() -> None:
     FabricRepository().add(_ef_fabric())
     with as_user(SALES_FS1):
         created = CreateCostsheetService(today=TODAY).handle(create_request(tcfno="EF35320026"))
-    assert created.input.twist_lines_live and [t.count for t in created.input.twist_lines] == ["20D + CB", "75D"]
+    # changed 2026-12-03 (BR-86 fix, user choice 1a): carbon twisted with the 75D yarn -> one "75D + CB" line
+    assert created.input.twist_lines_live and [t.count for t in created.input.twist_lines] == ["75D + CB"]
     assert all(t.suggested and t.suggestion_key for t in created.input.twist_lines)
-    # untick Se on the carbon warp yarn -> its suggested line goes, the other follows
+    # untick Se on the carbon warp yarn -> the "75D + CB" suggestion goes, a "75D" line follows the 75D yarn alone
     yarns = [
         y.model_copy(update={"is_twisted": False}) if y.seq == 2 and y.direction == YarnDirection.WARP else y
         for y in created.input.yarn_lines
     ]
     unticked = _calc(created, yarn_lines=yarns)
     assert [t.count for t in unticked.input.twist_lines] == ["75D"] and _estimated_matches(unticked)
+    assert unticked.input.twist_lines[0].quantity_kg < created.input.twist_lines[0].quantity_kg
     assert not [w for w in unticked.warnings if w.code == "BR-21"]
     # more meters -> suggested quantities follow
     more = _calc(created, order_meters=D(20000))
     assert _estimated_matches(more)
-    assert more.input.twist_lines[1].quantity_kg > created.input.twist_lines[1].quantity_kg
-    # sales edits the 75D quantity -> kept, not suggested again; the 20D line still follows
+    assert more.input.twist_lines[0].quantity_kg > created.input.twist_lines[0].quantity_kg
+    # sales edits the quantity -> kept, not suggested again; a sales Ngang line beside it stays
     lines = list(more.input.twist_lines)
-    lines[1] = lines[1].model_copy(update={"quantity_kg": D(7)})
+    lines[0] = lines[0].model_copy(update={"quantity_kg": D(7)})
     edited = _calc(more, twist_lines=lines, order_meters=D(30000))
     counts = [(t.count, t.suggested) for t in edited.input.twist_lines]
-    assert counts == [("20D + CB", True), ("75D", False)]
-    assert edited.input.twist_lines[1].quantity_kg == D(7)
-    assert edited.input.twist_lines[0].quantity_kg > more.input.twist_lines[0].quantity_kg
-    # sales deletes the 20D line -> not made again
-    deleted = _calc(edited, twist_lines=[edited.input.twist_lines[1]], order_meters=D(30000))
+    assert counts == [("75D + CB", False)]
+    assert edited.input.twist_lines[0].quantity_kg == D(7)
+    # sales deletes the line -> not made again
+    deleted = _calc(edited, twist_lines=[], order_meters=D(30000))
     again = _calc(deleted, order_meters=D(40000))
-    assert [t.count for t in again.input.twist_lines] == ["75D"]
+    assert again.input.twist_lines == []
+    # the deleted suggestion stays away while a suggestion of another group still comes: untick carbon -> "75D"
+    fresh = _calc(again, yarn_lines=yarns, order_meters=D(40000))
+    assert [(t.count, t.suggested) for t in fresh.input.twist_lines] == [("75D", True)] and _estimated_matches(fresh)
+    again = _calc(again, twist_lines=[edited.input.twist_lines[0]], order_meters=D(40000))
+    assert [t.count for t in again.input.twist_lines] == ["75D + CB"]
     assert again.input.twist_lines[0].quantity_kg == D(7)
     # a sales-added line stays
     added = [*again.input.twist_lines, TwistLineDTO(direction="Ngang", count="150D", twist=300, quantity_kg=D(5))]
     with_added = _calc(again, twist_lines=added)
-    assert [(t.direction, t.count) for t in with_added.input.twist_lines] == [("Dọc", "75D"), ("Ngang", "150D")]
+    assert [(t.direction, t.count) for t in with_added.input.twist_lines] == [("Dọc", "75D + CB"), ("Ngang", "150D")]
 
 
 def test_ac62_se_lines_stored_before_stay_unchanged() -> None:
