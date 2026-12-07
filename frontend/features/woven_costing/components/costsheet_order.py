@@ -139,7 +139,9 @@ def order_block(
             )
         needs_reason = bool(low and not data.shrinkage_reason)
         more = "Thông tin thêm" + (" · ⚠️ Độ co thấp – cần lý do" if needs_reason else "")
-        with st.expander(more, expanded=needs_reason, icon=":material/tune:"):
+        # UI change 2026-12-07: opened by default (folded, "Số OC" was not seen and "Lưu OC" saved an empty OC); the
+        # user may fold it
+        with st.expander(more, expanded=True, icon=":material/tune:"):
             c1, c2, c3, c4 = st.columns(4)
             with c1:
                 market = _select("Thị trường", MARKETS, data.market, key("market"), disabled=off)

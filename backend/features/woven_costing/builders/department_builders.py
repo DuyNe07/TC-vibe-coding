@@ -1,6 +1,7 @@
 """DTOs and the F-12 Excel file of the department review (extension 2026-12-02)."""
 
 from collections.abc import Sequence
+from datetime import datetime
 
 from backend.core.base import BaseBuilder, FileDownloadDTO, MimeType
 from backend.features.woven_costing.dto.department_dto import (
@@ -62,7 +63,10 @@ class OcUploadsBuilder(BaseBuilder[list[OcUploadDTO]]):
 
 
 def _naive(value: object) -> object:
-    return value.replace(tzinfo=None) if hasattr(value, "tzinfo") and value is not None else value  # type: ignore[union-attr]
+    """Fix 2026-12-07: a stored time (world time, UTC) goes into Excel as the local clock, not 7 hours early."""
+    if isinstance(value, datetime) and value.tzinfo is not None:
+        return value.astimezone().replace(tzinfo=None)
+    return value
 
 
 class DepartmentExportBuilder(BaseBuilder[FileDownloadDTO]):

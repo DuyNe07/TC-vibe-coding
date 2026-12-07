@@ -77,7 +77,8 @@ class CostsheetExportBuilder(BaseBuilder[FileDownloadDTO]):
                 "OP%": round(float(r.op_pct) * 100, 2),
                 "Cảnh báo": r.warning_text,
                 "Người duyệt": r.approved_by_name,
-                "Ngày duyệt": r.approved_at.replace(tzinfo=None) if r.approved_at else None,
+                # fix 2026-12-07: local clock (stored in world time)
+                "Ngày duyệt": r.approved_at.astimezone().replace(tzinfo=None) if r.approved_at else None,
             }
             for r in self.rows
         ]

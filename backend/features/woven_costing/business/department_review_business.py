@@ -440,7 +440,8 @@ class DepartmentReviewBusiness(BaseBusiness[ReviewItem]):
         approved = [i for i in items if i.status == ReviewStatus.APPROVED]
         if len(approved) == len(items):
             last = max(approved, key=lambda i: i.reviewed_at.timestamp() if i.reviewed_at else 0.0)
-            when = f", {last.reviewed_at:%d/%m/%Y %H:%M}" if last.reviewed_at else ""
+            # fix 2026-12-07: local clock (stored in world time, was shown 7 hours early)
+            when = f", {last.reviewed_at.astimezone():%d/%m/%Y %H:%M}" if last.reviewed_at else ""
             return f"{head} – Đã duyệt ({last.reviewed_by_name}{when})"
         if len(items) > 1:
             return f"{head} – Chờ kiểm ({len(approved)}/{len(items)} dòng đã duyệt)"
