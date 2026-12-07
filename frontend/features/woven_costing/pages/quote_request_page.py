@@ -20,6 +20,7 @@ from frontend.features.woven_costing.components.dialogs import confirm_dialog
 from frontend.features.woven_costing.components.errors import attempt
 from frontend.features.woven_costing.components.flash import set_flash, show_flash, with_mail
 from frontend.features.woven_costing.components.navigation import open_costsheet, open_job
+from frontend.features.woven_costing.components.numbers import local_dt
 from frontend.features.woven_costing.pages.chemical_quote_page import ChemicalQuotePage
 from frontend.features.woven_costing.pages.item_quote_page import ItemQuotePage
 
@@ -54,7 +55,7 @@ class QuoteRequestPage(BasePage):
               "Mã vải": r.tcfno, "Tên SY": r.sy_item, "Khách hàng": r.customer_name, "Dòng cần giá": r.target,
               "Quy trình": r.process, "Số mét": r.quantity_m, "Lời nhắn": r.sales_note, "Trạng thái": r.status.value,
               "Người nhận": r.assignee_name, "Mã đã trả lời": r.answer_code, "Lý do từ chối": r.reject_reason,
-              "Ngày": r.created_at} for r in data.rows],
+              "Ngày": local_dt(r.created_at)} for r in data.rows],
             selection="single", key=self.key("grid"), column_order=[
                 "Số", "Loại", "Phiếu", "Sales", "Mã vải", "Tên SY", "Khách hàng", "Dòng cần giá", "Quy trình", "Số mét",
                 "Lời nhắn", "Trạng thái", "Người nhận", "Mã đã trả lời", "Lý do từ chối", "Ngày"],

@@ -26,6 +26,7 @@ from frontend.features.woven_costing.components.excel_import import anomaly_tabl
 from frontend.features.woven_costing.components.flash import set_flash, show_flash
 from frontend.features.woven_costing.components.labels import enum_values, num, status_column, text, to_pct
 from frontend.features.woven_costing.components.navigation import new_costsheet, open_costsheet
+from frontend.features.woven_costing.components.numbers import local_dt
 from frontend.features.woven_costing.components.roles import has_any
 
 RECENT_DAYS = 90
@@ -307,5 +308,5 @@ class CostsheetListPage(BasePage):
             "OP%": to_pct(r.op_pct),
             "Cảnh báo": r.warning_text,
             "Người duyệt": r.approved_by_name,
-            "Ngày duyệt": r.approved_at,
+            "Ngày duyệt": local_dt(r.approved_at),
         }

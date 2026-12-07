@@ -20,6 +20,7 @@ from frontend.features.woven_costing.components.flash import show_flash
 from frontend.features.woven_costing.components.label_dialog import label_dialog
 from frontend.features.woven_costing.components.labels import enum_values, num, pct_text, text, to_pct
 from frontend.features.woven_costing.components.multi_upload import multi_file_upload
+from frontend.features.woven_costing.components.numbers import local_dt
 from frontend.features.woven_costing.components.roles import has_any
 
 ALL = "Tất cả"
@@ -76,7 +77,7 @@ class FabricDataPage(BasePage):
             data_table(
                 [
                     {
-                        "Thời điểm": r.imported_at,
+                        "Thời điểm": local_dt(r.imported_at),
                         "Người tải": r.imported_by,
                         "Tên file": r.file_names,
                         "Mới": r.new_count,
@@ -169,7 +170,7 @@ class FabricDataPage(BasePage):
                     "Độ co (%)": to_pct(r.shrinkage),
                     "Độ co mắc (%)": to_pct(r.warping_loss_rate),
                     "Ngày tạo": r.created_date,
-                    "Cập nhật lúc": r.updated_at,
+                    "Cập nhật lúc": local_dt(r.updated_at),
                 }
                 for r in data.rows
             ],

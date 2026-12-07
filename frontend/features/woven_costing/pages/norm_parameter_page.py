@@ -26,6 +26,7 @@ from frontend.features.woven_costing.components.dialogs import confirm_dialog
 from frontend.features.woven_costing.components.errors import attempt
 from frontend.features.woven_costing.components.flash import set_flash, show_flash
 from frontend.features.woven_costing.components.labels import dec, enum_values, index_of, num, text
+from frontend.features.woven_costing.components.numbers import local_dt
 from frontend.features.woven_costing.components.parameter_editor import parameter_sets_tab
 from frontend.features.woven_costing.components.roles import has_any
 
@@ -69,7 +70,7 @@ class NormParameterPage(BasePage):
                         "Hiệu lực từ": s.effective_from,
                         "Ghi chú": s.note,
                         "Người tải": s.uploaded_by,
-                        "Lúc tải": s.uploaded_at,
+                        "Lúc tải": local_dt(s.uploaded_at),
                         "Đang hiệu lực": s.is_current,
                     }
                     for s in data.sets
@@ -341,7 +342,7 @@ class NormParameterPage(BasePage):
                    description="Quy trình theo mã hàng / OC do ngành cung cấp; app dùng lần tải mới nhất."):  # fmt: skip
             data_table(
                 [
-                    {"Tên file": u.file_name, "Người tải": u.uploaded_by, "Lúc tải": u.uploaded_at,
+                    {"Tên file": u.file_name, "Người tải": u.uploaded_by, "Lúc tải": local_dt(u.uploaded_at),
                      "Số dòng": u.row_count, "Bỏ qua": u.skipped_count, "Số mã hàng": u.article_count,
                      "Đang dùng": i == 0}
                     for i, u in enumerate(uploads)

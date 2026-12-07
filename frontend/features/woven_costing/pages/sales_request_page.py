@@ -23,6 +23,7 @@ from frontend.features.woven_costing.components.dialogs import confirm_dialog
 from frontend.features.woven_costing.components.errors import attempt
 from frontend.features.woven_costing.components.flash import set_flash, show_flash, with_mail
 from frontend.features.woven_costing.components.navigation import open_costsheet, open_job
+from frontend.features.woven_costing.components.numbers import local_dt
 
 DEPARTMENT = "dept.department"  # same choice as Screen 9
 ALL = "Tất cả"
@@ -68,7 +69,7 @@ class SalesRequestPage(BasePage):
                 {"id": r.id, "Số yêu cầu": r.request_no, "Loại": r.kind.value, "Số OC": r.oc_no,
                  "Mã hàng": r.item_code, "Khách hàng": r.buyer,
                  "Phiếu": f"{r.doc_no} v{r.version}" if r.doc_no else "", "Sales": r.sales_name, "Lời nhắn": r.note,
-                 "Trạng thái": r.status.value, "Ngày tạo": r.created_at, "Ngày hoàn thiện": r.done_at,
+                 "Trạng thái": r.status.value, "Ngày tạo": local_dt(r.created_at), "Ngày hoàn thiện": local_dt(r.done_at),
                  "Phiếu hoàn thiện": r.done_doc_no}
                 for r in rows
             ],

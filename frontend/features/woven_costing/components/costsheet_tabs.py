@@ -22,6 +22,7 @@ from frontend.features.woven_costing.components.labels import (
     to_pct,
 )
 from frontend.features.woven_costing.components.marks import apply_table, heading
+from frontend.features.woven_costing.components.numbers import local_dt
 
 WARP = YarnDirection.WARP.value
 YARN_EDITABLE = ["Đơn vị giá", "Giá", "Sợi cặn (%)", "Se"]
@@ -235,7 +236,7 @@ def history_tab(page: BasePage, w: CostsheetResponse) -> str | None:
                 "Giá vốn (VND/m)": num(v.cogs_vnd),
                 "GP%": to_pct(v.gp_pct),
                 "Người duyệt": v.approved_by_name,
-                "Ngày duyệt": v.approved_at,
+                "Ngày duyệt": local_dt(v.approved_at),
             }
             for v in w.versions
         ],
@@ -272,7 +273,13 @@ def history_tab(page: BasePage, w: CostsheetResponse) -> str | None:
     section_title("Lịch sử thao tác")
     data_table(
         [
-            {"Phiên bản": h.version, "Thao tác": text(h.action), "Người": h.by_name, "Lúc": h.at, "Ghi chú": h.comment}
+            {
+                "Phiên bản": h.version,
+                "Thao tác": text(h.action),
+                "Người": h.by_name,
+                "Lúc": local_dt(h.at),
+                "Ghi chú": h.comment,
+            }
             for h in w.history
         ],
         column_config={

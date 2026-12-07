@@ -14,6 +14,7 @@ from frontend.core.components import data_table, panel
 from frontend.features.woven_costing.components.errors import attempt
 from frontend.features.woven_costing.components.flash import set_flash, show_flash
 from frontend.features.woven_costing.components.labels import dec, num
+from frontend.features.woven_costing.components.numbers import local_dt
 from frontend.features.woven_costing.components.roles import has_any
 
 
@@ -59,7 +60,7 @@ class ExchangeRatePage(BasePage):
                         "Năm": r.year,
                         "Tỷ giá": num(r.rate),
                         "Người cập nhật": r.updated_by,
-                        "Lúc cập nhật": r.updated_at,
+                        "Lúc cập nhật": local_dt(r.updated_at),
                     }
                     for r in feature.list_exchange_rates(EmptyRequest()).rows
                 ],

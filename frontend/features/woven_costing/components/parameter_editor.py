@@ -23,6 +23,7 @@ from frontend.core.components import data_table, editable_table, empty_state, pa
 from frontend.features.woven_costing.components.errors import attempt
 from frontend.features.woven_costing.components.flash import set_flash
 from frontend.features.woven_costing.components.labels import dec, enum_values, from_pct, num, text, to_pct
+from frontend.features.woven_costing.components.numbers import local_dt
 
 # sub-tab -> department of its discount table (None = no discount table)
 GROUP_DEPARTMENT = {
@@ -203,7 +204,10 @@ def parameter_sets_tab(page: BasePage, feature: WovenCostingController, is_so: b
     data = feature.list_parameter_sets(EmptyRequest())
     with panel("Các bộ tham số", icon="🗂️"):
         data_table(
-            [{"Hiệu lực từ": s.effective_from, "Người lưu": s.created_by, "Lúc lưu": s.created_at} for s in data.sets],
+            [
+                {"Hiệu lực từ": s.effective_from, "Người lưu": s.created_by, "Lúc lưu": local_dt(s.created_at)}
+                for s in data.sets
+            ],
             column_config={
                 "Hiệu lực từ": st.column_config.DateColumn("Hiệu lực từ", format="DD/MM/YYYY"),
                 "Lúc lưu": st.column_config.DatetimeColumn("Lúc lưu", format="DD/MM/YYYY HH:mm"),

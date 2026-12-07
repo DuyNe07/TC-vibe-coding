@@ -29,6 +29,7 @@ from frontend.features.woven_costing.components.email_settings import my_email_b
 from frontend.features.woven_costing.components.flash import show_flash, with_mail
 from frontend.features.woven_costing.components.labels import RED_FLAG, to_pct
 from frontend.features.woven_costing.components.navigation import open_costsheet, open_job, prefill_costsheet
+from frontend.features.woven_costing.components.numbers import local_dt
 from frontend.features.woven_costing.pages.chemical_quote_page import ChemicalQuotePage
 from frontend.features.woven_costing.pages.exchange_rate_page import ExchangeRatePage
 from frontend.features.woven_costing.pages.fabric_data_page import FabricDataPage
@@ -96,7 +97,7 @@ class MyTasksPage(BasePage):
                 elif group.kind == "quote_request":
                     data_table([{"Số": r.request_no, "Loại": r.request_kind, "Phiếu": r.costsheet_no, "Mã vải": r.tcfno,
                                  "Khách hàng": r.customer_name, "Sales": r.sales_name, "Nội dung": r.reason or "",
-                                 "Ngày": r.submitted_at} for r in group.rows],
+                                 "Ngày": local_dt(r.submitted_at)} for r in group.rows],
                                column_config={"Ngày": st.column_config.DatetimeColumn(format="DD/MM/YYYY HH:mm")})  # fmt: skip
                     self.link_to(QuoteRequestPage, label="Đi tới Yêu cầu báo giá")
                 elif group.kind == "my_quote_request":
@@ -151,7 +152,7 @@ class MyTasksPage(BasePage):
         picked = data_table(
             [{"rid": r.request_id, "doc": r.costsheet_id, "_d": r.doc_type, "Số": r.request_no, "Loại": r.request_kind,
               "Phiếu": r.costsheet_no, "Mã vải": r.tcfno, "Trạng thái": r.request_status, "Mã đã trả lời": r.quote_code,
-              "Nội dung / lý do": r.reason or "", "Ngày": r.submitted_at} for r in group.rows],
+              "Nội dung / lý do": r.reason or "", "Ngày": local_dt(r.submitted_at)} for r in group.rows],
             selection="single", key=self.key("my_requests"),
             column_order=["Số", "Loại", "Phiếu", "Mã vải", "Trạng thái", "Mã đã trả lời", "Nội dung / lý do", "Ngày"],
             column_config={"Ngày": st.column_config.DatetimeColumn(format="DD/MM/YYYY HH:mm")},
@@ -220,7 +221,7 @@ class MyTasksPage(BasePage):
         picked = data_table(
             [{"_i": n, "Ngành": r.department, "Loại": r.request_kind, "Số OC": r.oc_no,
               "Số phiếu": f"{r.costsheet_no} v{r.version}" if r.version else r.costsheet_no, "Mã hàng": r.tcfno,
-              "Khách hàng": r.customer_name, "Lời nhắn / Lý do": r.reason or "", "Ngày": r.submitted_at}
+              "Khách hàng": r.customer_name, "Lời nhắn / Lý do": r.reason or "", "Ngày": local_dt(r.submitted_at)}
              for n, r in enumerate(rows)],
             column_config={"Ngày": st.column_config.DatetimeColumn("Ngày", format="DD/MM/YYYY HH:mm")},
             column_order=["Ngành", "Loại", "Số OC", "Số phiếu", "Mã hàng", "Khách hàng", "Lời nhắn / Lý do", "Ngày"],
@@ -379,7 +380,7 @@ def _approval_row(r: TaskRowDTO) -> dict[str, Any]:
         "Loại giá": r.price_type,
         "Số lượng đặt (m)": r.order_meters,
         "Ngày tính giá": r.costing_date,
-        "Ngày gửi duyệt": r.submitted_at,
+        "Ngày gửi duyệt": local_dt(r.submitted_at),
         "Ngày giao hàng": r.delivery_date,
         "Giá bán": _money(r.sell_price, r.sell_currency),
         "Giá vốn (đ/m)": r.cogs_vnd,

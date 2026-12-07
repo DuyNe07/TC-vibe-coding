@@ -417,7 +417,8 @@ class CostsheetImportBusiness(BaseBusiness[Costsheet]):
             )
             if extra is not None and kind
             else None,  # fmt: skip
-            extra_cost_loss_rate=self._num("F90", "Tiêu hao quy trình") if extra is not None else None,
+            # fix 2026-12-07: the loss of the extra process is the file's "Tiêu Hao Nhuộm" E41 (BR-17), not F90
+            extra_cost_loss_rate=self._num("E41", "Tiêu hao nhuộm") if extra is not None else None,
             outsourcing_lines=[
                 TcdnOutsourcing(
                     name=self._text(f"D{r}"),
