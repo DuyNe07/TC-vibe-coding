@@ -11,6 +11,7 @@ from frontend.core.components import data_table, stat_row
 from frontend.features.woven_costing.components.dialogs import confirm_dialog
 from frontend.features.woven_costing.components.errors import attempt
 from frontend.features.woven_costing.components.flash import set_flash, show_flash
+from frontend.features.woven_costing.components.numbers import local_dt
 
 
 class RecipientEmailPage(BasePage):
@@ -34,7 +35,7 @@ class RecipientEmailPage(BasePage):
         st.caption('Chọn 1 dòng để sửa hoặc xoá email. Mỗi người cũng tự điền được ở ô "Email của tôi" (Việc chờ tôi).')
         picked = data_table(
             [{"id": r.username, "Họ tên": r.display_name, "Tài khoản": r.username, "Vai trò": r.roles,
-              "Email": r.email or "— chưa có —", "Người sửa": r.updated_by_name, "Ngày sửa": r.updated_at}
+              "Email": r.email or "— chưa có —", "Người sửa": r.updated_by_name, "Ngày sửa": local_dt(r.updated_at)}
              for r in data.rows],
             selection="single", key=self.key("grid"),
             column_order=["Họ tên", "Tài khoản", "Vai trò", "Email", "Người sửa", "Ngày sửa"],

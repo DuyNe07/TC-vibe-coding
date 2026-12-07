@@ -29,6 +29,7 @@ from frontend.core.formatting import format_number
 from frontend.features.woven_costing.components.dialogs import confirm_dialog
 from frontend.features.woven_costing.components.errors import attempt
 from frontend.features.woven_costing.components.flash import set_flash, show_flash, with_mail
+from frontend.features.woven_costing.components.numbers import local_dt
 
 DEPARTMENT = "rev.department"
 PREVIEW = "rev.preview"  # (file name, month, year, RevenueReportResponse) of the file being checked
@@ -253,7 +254,7 @@ class RevenueReportPage(BasePage):
         with panel("Các tháng đã lưu", icon="🗓️"):
             data_table(
                 [{"Tháng": f"{m.month:02d}/{m.year}", "Trạng thái": m.status.value, "Tổng doanh thu": m.total_revenue,
-                  "Người chốt": m.locked_by_name, "Lúc chốt": m.locked_at} for m in data.months],
+                  "Người chốt": m.locked_by_name, "Lúc chốt": local_dt(m.locked_at)} for m in data.months],
                 column_config={"Tổng doanh thu": MONEY,
                                "Lúc chốt": st.column_config.DatetimeColumn("Lúc chốt", format="DD/MM/YYYY HH:mm")},
             )  # fmt: skip

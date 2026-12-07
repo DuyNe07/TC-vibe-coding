@@ -47,6 +47,7 @@ from frontend.features.woven_costing.components.dialogs import confirm_dialog
 from frontend.features.woven_costing.components.errors import attempt
 from frontend.features.woven_costing.components.flash import set_flash, show_flash, with_mail
 from frontend.features.woven_costing.components.navigation import open_costsheet, open_job
+from frontend.features.woven_costing.components.numbers import local_dt
 
 DEPARTMENT = "dept.department"
 SEARCH = "dept.search"  # (oc, OcSearchResponse) of the last search
@@ -78,7 +79,7 @@ def _row(item: ReviewItemDTO) -> dict[str, Any]:
         "Nguyên liệu": item.dye_material,
         "Cấp màu": item.color_level,
         "Công đoạn Sales nhập": ", ".join(item.stages),
-        "Ngày gửi duyệt": item.submitted_at,
+        "Ngày gửi duyệt": local_dt(item.submitted_at),
         "TT phiếu": item.doc_status.value,
         "TT ngành": item.status.value,
         GAP_COLUMN: ("⚠️ " + "; ".join(item.gaps)) if item.gaps else item.note,
@@ -138,7 +139,7 @@ def _wide_row(item: ReviewItemDTO) -> dict[str, Any]:
         " · ".join(x for x in (plant.dye_material, plant.color_level, plant.process) if x) if plant else ""
     )
     row[GAP_COLUMN] = ("⚠️ " + "; ".join(item.gaps)) if item.gaps else item.note
-    row |= {"Ngày gửi duyệt": item.submitted_at, "TT phiếu": item.doc_status.value, "TT ngành": item.status.value,
+    row |= {"Ngày gửi duyệt": local_dt(item.submitted_at), "TT phiếu": item.doc_status.value, "TT ngành": item.status.value,
             "Lý do đã ghi": item.reason, "Người kiểm": item.reviewed_by_name}  # fmt: skip
     return row
 
@@ -377,7 +378,9 @@ class DepartmentReviewPage(BasePage):
         uploads = feature.list_oc_uploads(OcUploadRequest(department=department)).uploads
         if not uploads:
             return
-        names = {u.id: f"{u.file_name} · {u.created_at:%d/%m/%Y %H:%M} · {u.uploaded_by_name}" for u in uploads}
+        names = {
+            u.id: f"{u.file_name} · {local_dt(u.created_at):%d/%m/%Y %H:%M} · {u.uploaded_by_name}" for u in uploads
+        }
         current = self.state.get(UPLOAD) if self.state.get(UPLOAD) in names else uploads[0].id
         chosen = st.selectbox("Lần tải", list(names), index=list(names).index(current), format_func=names.get,
                               key=self.key(f"upload.{current}"))  # fmt: skip

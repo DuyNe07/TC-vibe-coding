@@ -13,6 +13,7 @@ from frontend.core.components import data_table, stat_row
 from frontend.features.woven_costing.components.dialogs import confirm_dialog
 from frontend.features.woven_costing.components.errors import attempt
 from frontend.features.woven_costing.components.flash import show_flash, with_mail
+from frontend.features.woven_costing.components.numbers import local_dt
 
 ALL = "Tất cả"
 STATUSES = ("Đã gửi", "Không gửi được", "Không có người nhận")
@@ -20,7 +21,7 @@ MARKS = {"Đã gửi": "🟢 Đã gửi", "Không gửi được": "🔴 Không 
 
 
 def _row(r: EmailLogRowDTO) -> dict[str, object]:
-    return {"id": r.id, "Thời gian": r.sent_at, "Loại": r.type_label, "Tiêu đề": r.subject, "Người nhận": r.recipients,
+    return {"id": r.id, "Thời gian": local_dt(r.sent_at), "Loại": r.type_label, "Tiêu đề": r.subject, "Người nhận": r.recipients,
             "Phiếu / số": r.document, "File": r.attachment, "Trạng thái": MARKS.get(r.status, r.status),
             "Lý do": r.error, "Bỏ qua": r.skipped, "Người gửi": r.sent_by_name, "Gửi từ": r.sent_from,
             "Gửi lại": "Có" if r.resent else ""}  # fmt: skip

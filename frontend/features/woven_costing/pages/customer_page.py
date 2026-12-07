@@ -18,6 +18,7 @@ from frontend.core.formatting import format_number
 from frontend.features.woven_costing.components.errors import attempt
 from frontend.features.woven_costing.components.flash import set_flash, show_flash
 from frontend.features.woven_costing.components.labels import enum_values, text
+from frontend.features.woven_costing.components.numbers import local_dt
 from frontend.features.woven_costing.components.roles import has_any
 
 PREVIEW = "cust.preview"
@@ -46,7 +47,7 @@ class CustomerPage(BasePage):
                     "Tên": c.name,
                     "Team": text(c.team),
                     "Người tạo": c.created_by,
-                    "Ngày tạo": c.created_at,
+                    "Ngày tạo": local_dt(c.created_at),
                     "Đang dùng": c.active,
                 }
                 for c in data.rows
