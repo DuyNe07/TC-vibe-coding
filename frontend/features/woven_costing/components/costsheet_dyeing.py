@@ -192,7 +192,8 @@ def _hcm(page: BasePage, w: Any, options: CostsheetOptionsResponse, sfx: str) ->
                            options.hcm_special_features, off)  # fmt: skip
     special_costs = _cost_table("Chi phí đặc biệt (tối đa 2)", key("special_costs"), data.special_costs,
                                 {"Tên": "name", "Đơn giá (đ/kg)": "amount"}, off)  # fmt: skip
-    with st.expander("Chi phí phát sinh do ngành báo giá", expanded=data.extra_cost is not None, key=key("extra")):
+    # fix 2026-12-07: no key (a folded box with a key left dead grey copies on the page)
+    with st.expander("Chi phí phát sinh do ngành báo giá", expanded=data.extra_cost is not None):
         extra, reason = _extra_cost(data.extra_cost, data.extra_cost_reason, HCM_EXTRA_LABELS, "đ/kg", key, off)
     outsourcing = _cost_table("Gia công (tối đa 2)", key("outsourcing"), data.outsourcing_lines,
                               {"Tên": "name", "Đơn giá (đ/kg)": "amount"}, off)  # fmt: skip
@@ -308,7 +309,8 @@ def _tcdn_inputs(
                 "special_dye_chemical_price": special_price, "wr_chemical": wr, "extra_stages": stages or [],
                 "special_features": features or []}  # fmt: skip
         return apply_suggestion(page, reference, line) if take and reference is not None else line
-    with st.expander("Chi phí phát sinh do ngành báo giá", expanded=data.extra_cost is not None, key=key("extra")):
+    # fix 2026-12-07: no key (a folded box with a key left dead grey copies on the page)
+    with st.expander("Chi phí phát sinh do ngành báo giá", expanded=data.extra_cost is not None):
         types = enum_values(ExtraCostType)
         extra_type = st.segmented_control(
             "Loại quy trình", types, default=text(data.extra_cost_type) or None, key=key("extra_type"), disabled=off

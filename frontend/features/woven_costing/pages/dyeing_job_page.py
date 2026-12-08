@@ -106,7 +106,7 @@ class DyeingJobPage(BasePage):
     # ---- list + create (UC-44, UC-40) ------------------------------------------------------------------------------
     def _list(self, feature: WovenCostingController, options: CostsheetOptionsResponse) -> None:
         today = date.today()
-        with st.expander("📋 Danh sách phiếu gia công", expanded=self.state.get(OPEN) is None, key=self.key("list")):
+        with st.expander("📋 Danh sách phiếu gia công", expanded=self.state.get(OPEN) is None):
             c1, c2, c3 = st.columns([2, 2, 2])
             keyword = c1.text_input("Từ khóa", placeholder="Số phiếu, hợp đồng, mã hàng, OC", key=self.key("kw"))
             statuses = c2.multiselect("Trạng thái", [s.value for s in CostsheetStatus], key=self.key("st"))
@@ -164,7 +164,7 @@ class DyeingJobPage(BasePage):
             )
             if st.button("Mở phiếu đã chọn", icon=":material/folder_open:", key=self.key("open"), disabled=not picked):
                 self._open(str(picked[0]["id"]))
-        with st.expander("➕ Tạo phiếu gia công (đơn vị gia công mặc định TCDN)", key=self.key("create")):
+        with st.expander("➕ Tạo phiếu gia công (đơn vị gia công mặc định TCDN)"):
             with st.form(self.key("new"), border=False):
                 c1, c2, c3, c4 = st.columns(4)
                 names = [c.name for c in options.customers]
@@ -359,8 +359,7 @@ class DyeingJobPage(BasePage):
 
     def _quoted(self, line: DyeingJobLineDTO, editable: bool, sfx: str) -> CostItemsDTO | None:
         with st.expander("Báo giá riêng từng mặt hàng (thay cho phần tự tính)",
-                         expanded=line.quoted_items.model_dump() != CostItemsDTO().model_dump(),
-                         key=self.key(f"quoted.{sfx}")):  # fmt: skip
+                         expanded=line.quoted_items.model_dump() != CostItemsDTO().model_dump()):  # fmt: skip
             values = {}
             for column, (field, label) in zip(st.columns(7), ITEM_LABELS.items(), strict=True):
                 values[field] = dec(column.number_input(f"{label} (đ/m)", min_value=0.0,
@@ -396,7 +395,7 @@ class DyeingJobPage(BasePage):
     def _results(self, w: DyeingJobResponse) -> None:
         if not w.lines:
             return
-        with st.expander("📊 Bảng giá (như sheet Output)", key=self.key("output")):
+        with st.expander("📊 Bảng giá (như sheet Output)"):
             data_table(
                 [
                     {
@@ -460,7 +459,7 @@ class DyeingJobPage(BasePage):
         returned = cancelled = False
         reason = ""
         if reason_actions:
-            with st.expander("Trả lại / Hủy phiếu", key=self.key("reason.box")):
+            with st.expander("Trả lại / Hủy phiếu"):  # fix 2026-12-07: no key (it left grey copies)
                 reason = st.text_input("Lý do", max_chars=300, key=self.key("reason"))
                 with st.container(horizontal=True, gap="small"):
                     returned = CostsheetAction.RETURN in allowed and st.button(

@@ -197,7 +197,7 @@ class DepartmentReviewPage(BasePage):
 
     # ---- filters (UC-56) -------------------------------------------------------------------------------------------
     def _filters(self) -> dict[str, Any]:
-        with st.expander("Bộ lọc", icon=":material/filter_list:", key=self.key("filters_box")):
+        with st.expander("Bộ lọc", icon=":material/filter_list:"):  # fix 2026-12-07: no key (grey copies)
             c1, c2, c3 = st.columns(3)
             keyword = c1.text_input("Từ khóa (số phiếu, mã vải, OC)", max_chars=100, key=self.key("keyword"))
             customer = c2.text_input("Khách hàng", max_chars=200, key=self.key("customer"))
