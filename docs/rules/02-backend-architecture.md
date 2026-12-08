@@ -261,5 +261,12 @@ JSON document in table `<developer>__<feature_key>__item` (created automatically
   `roles=(("SO", "Phòng SO"), ("XS1", "Xưởng S1"), ...)`. The administrator ticks them per user / group on `/admin`
   (key `"<key>/@<CODE>"`). The business rule reads `self.current_user.roles_in("<key>")` (a set of codes); a `None`
   user is system code / tests (allowed); administrators get no role automatically, the rule decides (usually "admin =
-  every role"). NEVER build a login, an access code, a "who are you" picker or a user list inside a feature: who acted
+  every role").
+- **Rows shared inside a group** ("a team sees each other's rows, only the creator edits"): store `owner_username`
+  and `group_id` (the id, never the group name) on each row. See: `row.group_id in self.current_user.group_ids or
+  row.owner_username == username`; edit / delete: `row.owner_username == username` - checked in the service (or a
+  BR-xx rule), not only by hiding buttons. Read with `repo.find_by(group_id=g)` per group (indexed), not `find(lambda)`
+  over the whole table. Such a read depends on the user: never `@cached_query`. `group_ids` counts every live group
+  of the user on `/admin`; when only groups with rights in this app should count, the business document says so.
+  NEVER build a login, an access code, a "who are you" picker or a user list inside a feature: who acted
   is `self.current_user` (record `username` + `display_name`).

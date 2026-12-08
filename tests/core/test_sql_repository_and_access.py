@@ -318,3 +318,17 @@ def test_shared_database_rows_keep_the_format_older_app_versions_read() -> None:
     db.run(write())
     db.table_changed("core__user")
     assert access.users.get(future["id"]) is not None, "unknown keys from a newer version are ignored"
+
+
+def test_current_user_knows_its_live_groups() -> None:
+    access = AccessManager()
+    access.ensure_admin()
+    assert access.authenticate(ADMIN_USERNAME, "u-admin") is not None
+    a = access.save_group(UserGroup(name="Team A"))
+    b = access.save_group(UserGroup(name="Team B"))
+    access.save_user(User(username="an", group_ids=[a.id, b.id]), "pw")
+    user = access.authenticate("an", "pw")
+    assert user is not None and user.group_ids == {a.id, b.id} and user.in_group(a.id)
+    access.delete_group(b.id)
+    user = access.refresh("an")
+    assert user is not None and user.group_ids == {a.id}, "a deleted group no longer counts"

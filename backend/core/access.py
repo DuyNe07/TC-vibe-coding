@@ -200,6 +200,7 @@ class AccessManager:
         return CurrentUser(
             user.username, user.full_name, user.is_admin or user.is_master, frozenset(permissions),
             is_master=user.is_master, admin_scoped=user.is_admin and not user.is_master and self.has_master(),
+            group_ids=frozenset(g for g in user.group_ids if g in groups),
         )  # fmt: skip
 
     # ---- administration ----
