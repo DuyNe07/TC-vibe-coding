@@ -6,6 +6,9 @@ Permission keys (stored on users and groups):
     "<feature_key>/@<ROLE>"      a role the feature declares in its manifest (e.g. "yarn_costing/@SO"); the feature's
                                  own business rules decide what a role may do (``CurrentUser.roles_in``)
 
+``group_ids`` (the user's live groups on /admin) is for data rules such as "a group sees each other's rows"; opening
+apps and pages still goes only through ``permissions``.
+
 ``None`` (no user set) means system code: tests, scripts. The UI never runs a page without a logged-in user.
 """
 
@@ -42,6 +45,10 @@ class CurrentUser:
     is_master: bool = False
     admin_scoped: bool = False
     origin: str = ""  # where this user opens the app ("http://host:port", set by the UI): links in mails point there
+    group_ids: frozenset[str] = field(default_factory=frozenset)  # ids of the user's groups on /admin (live ones only)
+
+    def in_group(self, group_id: str) -> bool:
+        return group_id in self.group_ids
 
     @property
     def all_apps(self) -> bool:
