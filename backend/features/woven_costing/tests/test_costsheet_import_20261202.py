@@ -135,10 +135,12 @@ def test_ac134_file_creates_a_draft_with_app_decisions_and_anomalies() -> None:
 # ---- AC-135, AC-136: errors -> no costsheet -------------------------------------------------------------------------
 def test_ac135_ac136_errors_block_the_costsheet() -> None:
     seed_master()
+    # changed 2026-12-08 (BR-161, user choice 1a 2a): an empty or unknown customer is no error any more; sales choose
+    # the customer on the screen, the costsheet cannot be created before (test_viec4_7_20261208)
     result = _preview(_cells(E4=None))
-    assert "Ô E4 (Khách hàng): vui lòng nhập khách hàng." in result.errors and not result.can_create
+    assert result.errors == [] and result.customer_missing and not result.can_create
     result = _preview(_cells(E4="Khách lạ", D30="DTY 300D/96F/1"))
-    assert 'Ô E4: khách hàng "Khách lạ" chưa có trong danh mục khách hàng.' in result.errors
+    assert not any("Khách lạ" in e for e in result.errors) and result.customer_missing
     assert f'Dòng sợi WEFT: mã vải {FABRIC} có sợi "DTY 150D/48F/1 SIM" nhưng file không có.' in result.errors
     assert any(e.startswith('Dòng sợi WEFT: file có "DTY 300D/96F/1" (dòng 30)') for e in result.errors)
     assert result.compare_rows == [] and result.anomalies == []
@@ -146,7 +148,7 @@ def test_ac135_ac136_errors_block_the_costsheet() -> None:
     assert 'Ô E22: sợi "DTY 75D/36F/1 HIM" chưa có giá.' in result.errors
     assert any(e.startswith('Ô D11: "nhiều" không phải số.') for e in result.errors)
     assert 'Ô G86: "Xanh" không có trong danh sách cấp màu.' in result.errors
-    with as_user(SALES_FS1), pytest.raises(WovenFileError, match="File chưa tạo được phiếu"):
+    with as_user(SALES_FS1), pytest.raises(WovenFileError, match="Vui lòng chọn khách hàng trước khi tạo phiếu."):
         CreateCostsheetFromExcelService(today=TODAY).handle(_request(_cells(E4=None)))
     assert CostsheetRepository().list_all() == []
 

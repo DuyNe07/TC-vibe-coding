@@ -42,6 +42,7 @@ class CreateCostsheetService(BaseService[CreateCostsheetRequest, CostsheetRespon
         oc_no = workflow.clean_oc(request.oc_no) if request.oc_no.strip() else ""
         if oc_no:
             workflow.ensure_oc(oc_no)
+            workflow.ensure_oc_one_costsheet(oc_no, "", self.repository.latest_versions())  # BR-169 (2026-12-09)
         snapshot = fabric_biz.snapshot(fabric)
         number = workflow.costsheet_number(
             customer.customer_code, self.today.year, [c.costsheet_no for c in self.repository.list_all()]
@@ -56,6 +57,10 @@ class CreateCostsheetService(BaseService[CreateCostsheetRequest, CostsheetRespon
             style=request.style,
             sale_form=request.sale_form,
             greige_buy_price=request.greige_buy_price,
+            greige_buy_currency=request.greige_buy_currency,  # BR-175 (2026-12-09)
+            greige_buy_input=request.greige_buy_input
+            if request.greige_buy_input is not None
+            else request.greige_buy_price,
             delivery_date=request.delivery_date,
             sales_username=access.username(user),
             sales_name=access.display_name(user),

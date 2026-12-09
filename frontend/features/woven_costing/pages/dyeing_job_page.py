@@ -8,6 +8,7 @@ from typing import Any
 import streamlit as st
 
 from backend.core.base import EmptyRequest
+from backend.core.exceptions import InvalidInputError
 from backend.core.gateway import gateway
 from backend.features.woven_costing import WovenCostingController
 from backend.features.woven_costing.dto.common_dto import CostsheetAction, CostsheetStatus, DyePlant
@@ -30,11 +31,22 @@ from frontend.core.base_page import BasePage
 from frontend.core.components import data_table, download_button, editable_table, panel, section_title, stat_row
 from frontend.core.formatting import format_number
 from frontend.features.woven_costing.components.costsheet_dyeing import job_line_dyeing
+from frontend.features.woven_costing.components.department_box import department_box
 from frontend.features.woven_costing.components.dialogs import confirm_dialog
 from frontend.features.woven_costing.components.email_dialog import email_dialog
 from frontend.features.woven_costing.components.errors import attempt
 from frontend.features.woven_costing.components.flash import set_flash, show_flash, with_mail
-from frontend.features.woven_costing.components.labels import dec, from_pct, index_of, num, pct_text, to_pct
+from frontend.features.woven_costing.components.job_import import job_import_box, job_import_view
+from frontend.features.woven_costing.components.labels import (
+    dec,
+    from_pct,
+    index_of,
+    num,
+    pct_text,
+    req,
+    required_note,
+    to_pct,
+)
 from frontend.features.woven_costing.components.process_reference import FORCE_CALC, ProcessRefView, process_ref_view
 from frontend.features.woven_costing.components.quote_picker import QuoteContext, item_quote_controls
 
@@ -60,6 +72,9 @@ RESULT_COLUMNS = ("Định mức (đ/m)", "Định mức TP (đ/m)", "Chi phí (
 ITEM_LABELS = {"chemical": "Hóa chất", "labor": "Nhân công", "depreciation": "Khấu hao", "power": "Điện",
                "fuel": "Nhiên liệu", "material": "Vật tư", "overhead": "CPQL"}  # fmt: skip
 MONEY = st.column_config.NumberColumn(format="localized")
+
+MIN_REASON = 5
+NO_APPROVE_REASON = "Vui lòng nhập lý do không duyệt (ít nhất 5 ký tự)."  # BR-164
 
 
 class DyeingJobPage(BasePage):
@@ -89,6 +104,7 @@ class DyeingJobPage(BasePage):
         for text_line in review.lines:
             st.caption(f"🔎 Kiểm của ngành: {text_line}")
         self.department_lines = review.by_line
+        department_box(self, feature, ReviewDocType.JOB, working.id)  # UC-100 (2026-12-08)
         # UC-51 (2026-11-30): standard dyeing chains of the job's norm set (BR-105)
         processes = feature.get_standard_processes(StandardProcessRequest(norm_set_code=working.norm_set_code))
 
@@ -98,6 +114,7 @@ class DyeingJobPage(BasePage):
                                     norm_set_code=working.norm_set_code, editable=working.editable)  # fmt: skip
 
         typed = self._editor(working, options, sfx, processes.processes, reference)
+        job_import_view(self, feature, working.id)  # UC-99 (2026-12-08): only for a job order created from a file
         self._results(working)
         self._toolbar(feature, working, typed)
         if typed is not None:
@@ -165,16 +182,19 @@ class DyeingJobPage(BasePage):
             if st.button("Mở phiếu đã chọn", icon=":material/folder_open:", key=self.key("open"), disabled=not picked):
                 self._open(str(picked[0]["id"]))
         with st.expander("➕ Tạo phiếu gia công (đơn vị gia công mặc định TCDN)"):
+            required_note()  # BR-174 (2026-12-09)
             with st.form(self.key("new"), border=False):
                 c1, c2, c3, c4 = st.columns(4)
                 names = [c.name for c in options.customers]
-                customer = c1.selectbox("Khách hàng", names, index=None, placeholder="Chọn khách hàng",
+                customer = c1.selectbox(req("Khách hàng"), names, index=None, placeholder="Chọn khách hàng",
                                         key=self.key("new.customer"))  # fmt: skip
                 contract = c2.text_input("Số hợp đồng", max_chars=60, key=self.key("new.contract"))
                 with c3:
-                    plant = st.segmented_control("Đơn vị gia công", PLANTS, default=DyePlant.TCDN.value, required=True,
+                    plant = st.segmented_control(req("Đơn vị gia công"), PLANTS, default=DyePlant.TCDN.value,
+                                                 required=True,
                                                  key=self.key("new.plant"))  # fmt: skip
-                costing = c4.date_input("Ngày tính giá", value=today, format="DD/MM/YYYY", key=self.key("new.date"))
+                costing = c4.date_input(req("Ngày tính giá"), value=today, format="DD/MM/YYYY",
+                                        key=self.key("new.date"))  # fmt: skip
                 submitted = st.form_submit_button("Tạo phiếu gia công", type="primary", icon=":material/add:")
             if submitted:
                 created = attempt(lambda: feature.create_dyeing_job(CreateDyeingJobRequest(
@@ -184,6 +204,7 @@ class DyeingJobPage(BasePage):
                     self._replace(created)
                     set_flash(self.state, created.message)
                     st.rerun()
+        job_import_box(self, feature, options, self._open)  # UC-97, UC-98 (2026-12-08)
 
     def _open(self, job_id: str) -> None:
         self.state.set(OPEN, job_id)
@@ -230,9 +251,11 @@ class DyeingJobPage(BasePage):
         if w.copied_from:
             st.caption(f"Sao chép từ {w.copied_from}.")
         with panel("Thông tin phiếu", icon="📝"):
+            if not off:
+                required_note()  # BR-174 (2026-12-09)
             c1, c2, c3, c4 = st.columns(4)
             names = list(dict.fromkeys([*(c.name for c in options.customers), data.customer_name]))
-            customer = c1.selectbox("Khách hàng", names, index=index_of(names, data.customer_name),
+            customer = c1.selectbox(req("Khách hàng", not off), names, index=index_of(names, data.customer_name),
                                     key=self.key(f"customer.{sfx}"), disabled=off)  # fmt: skip
             contract = c2.text_input("Số hợp đồng", value=data.contract_no, max_chars=60, key=self.key(f"contract.{sfx}"),
                                      disabled=off)  # fmt: skip
@@ -444,6 +467,8 @@ class DyeingJobPage(BasePage):
                 "Gửi duyệt", icon=":material/send:", key=self.key("submit"))  # fmt: skip
             approve = CostsheetAction.APPROVE in allowed and st.button(
                 "Duyệt", type="primary", icon=":material/check:", key=self.key("approve"))  # fmt: skip
+            reject = CostsheetAction.RETURN in allowed and st.button(  # BR-164 (2026-12-08): "Không duyệt"
+                "Không duyệt", icon=":material/do_not_disturb_on:", key=self.key("reject"))  # fmt: skip
             copy = CostsheetAction.COPY in allowed and st.button(
                 "Sao chép", icon=":material/content_copy:", key=self.key("copy"))  # fmt: skip
             download_button(lambda: feature.export_dyeing_job(GetDyeingJobRequest(job_id=w.id)), label="Xuất Excel",
@@ -455,17 +480,26 @@ class DyeingJobPage(BasePage):
                          lambda users, addresses, cc, message: SendManualEmailRequest(
                              kind="F-09", job_id=w.id, usernames=users, addresses=addresses, cc=cc,
                              message=message))  # fmt: skip
-        reason_actions = [a for a in (CostsheetAction.RETURN, CostsheetAction.CANCEL) if a in allowed]
-        returned = cancelled = False
+        cancelled = False
         reason = ""
-        if reason_actions:
-            with st.expander("Trả lại / Hủy phiếu"):  # fix 2026-12-07: no key (it left grey copies)
-                reason = st.text_input("Lý do", max_chars=300, key=self.key("reason"))
-                with st.container(horizontal=True, gap="small"):
-                    returned = CostsheetAction.RETURN in allowed and st.button(
-                        "Trả lại", icon=":material/undo:", key=self.key("return"))  # fmt: skip
-                    cancelled = CostsheetAction.CANCEL in allowed and st.button(
-                        "Hủy phiếu", icon=":material/block:", key=self.key("cancel"))  # fmt: skip
+        if CostsheetAction.CANCEL in allowed:  # BR-164 (2026-12-08): "Trả lại" moved next to "Duyệt"
+            with st.expander("Hủy phiếu"):  # fix 2026-12-07: no key (it left grey copies)
+                reason = st.text_input(req("Lý do hủy"), max_chars=300, key=self.key("reason"))
+                cancelled = st.button("Hủy phiếu", icon=":material/block:", key=self.key("cancel"))
+        if reject:
+
+            def run_reject(typed: str | None) -> tuple[str, list[str]]:
+                text = (typed or "").strip()
+                if len(text) < MIN_REASON:
+                    raise InvalidInputError(NO_APPROVE_REASON)
+                response = feature.return_dyeing_job(DyeingJobActionRequest(job_id=w.id, reason=text))
+                self._replace(response)
+                message, warnings = with_mail(response)
+                return message, list(warnings)
+
+            confirm_dialog(self.state, self.key(f"reject.{w.id}"), "Không duyệt phiếu gia công",
+                           f"Không duyệt phiếu gia công {w.job_no}?", "Không duyệt", run_reject,
+                           reason_label="Lý do không duyệt")  # fmt: skip
         if recall:
 
             def run_recall(_: str | None) -> tuple[str, list[str]]:
@@ -484,8 +518,6 @@ class DyeingJobPage(BasePage):
             done = attempt(lambda: feature.approve_dyeing_job(DyeingJobActionRequest(job_id=w.id)))
         elif copy:
             done = attempt(lambda: feature.copy_dyeing_job(DyeingJobActionRequest(job_id=w.id)))
-        elif returned:
-            done = attempt(lambda: feature.return_dyeing_job(DyeingJobActionRequest(job_id=w.id, reason=reason)))
         elif cancelled:
             done = attempt(lambda: feature.cancel_dyeing_job(DyeingJobActionRequest(job_id=w.id, reason=reason)))
         elif close:

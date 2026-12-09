@@ -48,6 +48,7 @@ class CostsheetRowsBuilder(BaseBuilder[list[CostsheetListRowDTO]]):
                     oc_no=s.oc_no,
                     tcfno=s.tcfno,
                     sale_form=s.sale_form,
+                    greige_buy_price=s.greige_buy_price,
                     dye_plant=s.dye_plant,
                     price_type=s.price_type,
                     order_meters=s.order_meters,

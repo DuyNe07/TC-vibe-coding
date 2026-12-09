@@ -13,8 +13,10 @@ from frontend.features.woven_costing.components.labels import (
     RED_FLAG,
     dec,
     enum_values,
+    missing_hint,
     num,
     pct_text,
+    req,
     text,
     text_or_empty,
 )
@@ -56,7 +58,7 @@ def price_tab(page: BasePage, w: CostsheetResponse, sfx: str, price_type: str | 
     c1, c2, c3, c4 = st.columns(4)
     with c1:
         currency = st.segmented_control(
-            "Đơn vị giá bán",
+            req("Đơn vị giá bán", not off),
             enum_values(Currency),
             default=text(price.sell_price_currency) or Currency.USD.value,
             required=True,
@@ -65,8 +67,10 @@ def price_tab(page: BasePage, w: CostsheetResponse, sfx: str, price_type: str | 
         )
     job = text(w.input.sale_form) in (SaleForm.WEAVING_JOB.value, SaleForm.DYEING_JOB.value)  # BR-89, BR-90
     sell_label = "Giá bán (phí gia công) chưa VAT (/m)" if job else "Giá bán chưa VAT (/m)"
-    sell = c2.number_input(sell_label, min_value=0.0, value=num(price.sell_price_input), format="%.4f",
-                           key=key("sell"), disabled=off)  # fmt: skip
+    with c2:  # BR-174 (2026-12-09): mandatory
+        sell = st.number_input(req(sell_label, not off), min_value=0.0, value=num(price.sell_price_input),
+                               format="%.4f", key=key("sell"), disabled=off)  # fmt: skip
+        missing_hint(page.state, "Giá bán")
     commission = c3.number_input(
         "Commission (đ/m)", min_value=0.0, value=num(price.commission), key=key("commission"), disabled=off
     )

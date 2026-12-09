@@ -34,6 +34,7 @@ class YarnLine(BaseValueObject):
     price_vnd: Decimal = ZERO
     price_entered_on: date | None = None
     waste_rate: Decimal = Field(default=ZERO, ge=0, lt=1)
+    tax_rate: Decimal = Field(default=ZERO, ge=0, lt=1)  # BR-160 (2026-12-08); lines stored before = 0
     is_twisted: bool = False
     is_sized: bool = False
     size_suggest_reason: str = ""

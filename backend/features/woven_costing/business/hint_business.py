@@ -132,6 +132,7 @@ class HintBusiness(BaseBusiness[Decimal]):
                         "price_input": old.price_input,
                         "price_entered_on": old.price_entered_on,
                         "waste_rate": old.waste_rate,
+                        "tax_rate": old.tax_rate,  # BR-160
                         "is_twisted": old.is_twisted,
                         "is_sized": old.is_sized and yarn.direction == YarnDirection.WARP,
                     }

@@ -39,10 +39,15 @@ class ApproveCostsheetService(BaseService[CostsheetActionRequest, CostsheetRespo
         who, name = access.username(user), access.display_name(user)
         approval = ApprovalBusiness()  # 2026-11-27: shared with UC-47 (approving many)
         sheet = approval.approved_sheet(sheet, who, name)
+        approved = sheet
+        sheet, closing = approval.close_on_approval(sheet, self.repository.list_all(), who, name)  # BR-170 b
         business = CostsheetBusiness()
         self.repository.save_many([sheet, *business.superseded(sheet, self.repository.versions(sheet.costsheet_no))])
-        CostsheetHistoryRepository().add(approval.approve_history(sheet, who, name, request.reason or ""))
-        self.logger.info("UC-21 %s approved by %s", sheet.label, who)
+        history = CostsheetHistoryRepository()
+        history.add(approval.approve_history(approved, who, name, request.reason or ""))
+        if closing is not None:
+            history.add(closing)
+        self.logger.info("UC-21 %s approved by %s (closed=%s)", sheet.label, who, closing is not None)
         emails = EmailBusiness()  # BR-148 E-02
         outcome = notify(self._mailer or self.mailer, emails.resolve, emails.costsheet_decided(sheet, True, name),
                          [sheet.sales_username], who, name)  # fmt: skip
@@ -52,6 +57,6 @@ class ApproveCostsheetService(BaseService[CostsheetActionRequest, CostsheetRespo
             sheet,
             view,
             actions=business.allowed_actions(sheet, user, view.versions, view.fabric_source),
-            message=f"Đã duyệt costsheet {sheet.costsheet_no} v{sheet.version}.",
+            message=approval.approved_message(sheet),
         ).build()
         return response.model_copy(update={"email_note": note, "email_warning": warning})

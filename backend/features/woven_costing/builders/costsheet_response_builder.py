@@ -78,6 +78,8 @@ def input_dto(sheet: Costsheet) -> CostsheetInputDTO:
         style=sheet.style,
         sale_form=sheet.sale_form,
         greige_buy_price=sheet.greige_buy_price,
+        greige_buy_currency=sheet.greige_buy_currency,
+        greige_buy_input=sheet.greige_buy_input if sheet.greige_buy_input is not None else sheet.greige_buy_price,
         delivery_date=sheet.delivery_date,
         costing_date=sheet.costing_date,
         tcfno=sheet.tcfno,
@@ -94,6 +96,7 @@ def input_dto(sheet: Costsheet) -> CostsheetInputDTO:
                 price_currency=y.price_currency,
                 price_input=y.price_input,
                 waste_rate=y.waste_rate,
+                tax_rate=y.tax_rate,
                 is_twisted=y.is_twisted,
                 is_sized=y.is_sized,
             )  # fmt: skip
@@ -136,6 +139,7 @@ class CostsheetResponseBuilder(BaseBuilder[CostsheetResponse]):
         self.defaults = view.defaults
         self.versions = view.versions or [sheet]
         self.history = view.history
+        self.oc_closed_on = view.oc_closed_on
         self.actions = actions or []
         self.editable = editable
         self.message = message
@@ -172,12 +176,14 @@ class CostsheetResponseBuilder(BaseBuilder[CostsheetResponse]):
                     price_entered_on=y.price_entered_on,
                     price_expired=any(y.yarn_name in m for m in expired),
                     waste_rate=y.waste_rate,
+                    tax_rate=y.tax_rate,
                     is_twisted=y.is_twisted,
                     is_sized=y.is_sized,
                     size_suggest_reason=y.size_suggest_reason,
                     loss_rate=r.loss_rate if r else ZERO,
                     yarn_kg=r.yarn_kg if r else ZERO,
                     amount=r.amount if r else ZERO,
+                    tax_amount=r.tax_amount if r else ZERO,
                 )  # fmt: skip
             )
         return rows
@@ -241,6 +247,8 @@ class CostsheetResponseBuilder(BaseBuilder[CostsheetResponse]):
             warning_texts=[w.message for w in warnings],
             auto_approved=self.auto_approved,
             saved=self.saved,
+            oc_notice=(f"OC {s.oc_no} đã được chốt ở costsheet {self.oc_closed_on}, hãy sửa OC."
+                       if self.oc_closed_on else ""),  # BR-170 c
             sales_username=s.sales_username,
             sales_name=s.sales_name,
             team=s.team,

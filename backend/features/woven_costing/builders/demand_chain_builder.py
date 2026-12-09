@@ -136,9 +136,11 @@ class DemandChainBuilder(BaseBuilder[list[DemandStepDTO]]):
                 rows.append(self.cost_row("Chi phí Sợi", ZERO, "Khách giao sợi: không tính tiền"))
             else:
                 rows.append(DemandStepDTO(step="Sợi", kg=yarn_kg, losses=losses))
-                rows.append(self.cost_row("Chi phí Sợi", r.yarn_total))
+                tax = f"trong đó thuế {_money(r.yarn_tax_total)} đ" if r.yarn_tax_total > 0 else ""  # BR-160
+                rows.append(self.cost_row("Chi phí Sợi", r.yarn_total, tax))
         if not job:  # BR-89, BR-90: no B/C liquidation on a job order
-            bc_meters = r.greige_meters - self.order_m
+            # BR-27 (2026-12-08): B/C meters sold; results stored before keep the old meters (greige - order)
+            bc_meters = r.bc_meters if r.bc_meters is not None else r.greige_meters - self.order_m
             rows.append(self.cost_row("Thanh lý B/C (trừ)", -r.bc_liquidation, "Bán vải B/C dư", bc_meters))
         rows.append(
             DemandStepDTO(

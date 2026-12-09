@@ -156,6 +156,7 @@ class CreateRequestItemDTO(BaseDTO):
 class CreateRequestsRequest(BaseRequestDTO):
     department: Department
     items: list[CreateRequestItemDTO] = Field(default_factory=list, max_length=500)
+    from_report: bool = False  # BR-172 (2026-12-09): sent from the revenue report (messages per row)
 
 
 class CreateRequestsResponse(BaseResponseDTO):
@@ -270,6 +271,12 @@ class DocReviewRequest(BaseRequestDTO):
 class DocReviewResponse(BaseResponseDTO):
     lines: list[str] = Field(default_factory=list)  # "Nhuộm TCDN – Đã duyệt (tcdn01, 02/12/2026 10:00)"
     by_line: dict[int, str] = Field(default_factory=dict)  # job line -> "Đã duyệt" / "Từ chối" / "Chờ kiểm"
+
+
+class DocPendingReviewResponse(BaseResponseDTO):
+    """UC-100 (2026-12-08): parts of one document waiting for the user's departments (BR-163); empty = no box."""
+
+    items: list[ReviewItemDTO] = Field(default_factory=list)
 
 
 class ReviewExportRequest(BaseRequestDTO):

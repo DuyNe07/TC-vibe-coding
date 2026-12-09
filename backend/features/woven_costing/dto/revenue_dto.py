@@ -21,6 +21,11 @@ class UnitCostsDTO(BaseDTO):
     total: Decimal = Decimal(0)
 
 
+class RevenueSalesDTO(BaseDTO):
+    username: str
+    name: str
+
+
 class RevenueLineDTO(BaseDTO):
     no: int
     kind: str = ""
@@ -42,6 +47,9 @@ class RevenueLineDTO(BaseDTO):
     gp: Decimal = Decimal(0)
     note: str = ""
     priced: bool = True
+    suggest_sales_username: str = ""  # BR-172 (2026-12-09): "Sales nhận" filled in advance
+    suggest_sales_name: str = ""
+    open_request_no: str = ""  # BR-172: request "Chờ Sales" already sent for this OC
 
 
 class RevenueTotalsDTO(BaseDTO):
@@ -90,3 +98,5 @@ class RevenueReportResponse(BaseResponseDTO):
     locked_by_name: str = ""
     locked_at: datetime | None = None
     message: str = ""
+    sales_users: list[RevenueSalesDTO] = Field(default_factory=list)  # BR-172 (2026-12-09)
+    newly_priced: int = 0  # BR-173 (2026-12-09): OCs "Chưa có đơn giá" that now have a document

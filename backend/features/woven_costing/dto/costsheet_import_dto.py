@@ -15,6 +15,7 @@ class CostsheetFileRequest(BaseRequestDTO):
     file: UploadedFileDTO
     price_type: PriceType = PriceType.FOB
     sheet_name: str = ""  # fix 2026-12-03 (4a): the costing sheet sales chose when the file has several
+    customer_name: str = ""  # BR-161 (2026-12-08): the customer sales chose on the screen (wins over the file)
 
 
 class CostsheetImportRequest(BaseRequestDTO):
@@ -46,6 +47,7 @@ class ImportYarnDTO(BaseDTO):
     ratio: Decimal = Decimal(0)
     price_vnd: Decimal | None = None
     waste_rate: Decimal = Decimal(0)
+    tax_rate: Decimal = Decimal(0)  # BR-160 (2026-12-08)
     is_twisted: bool = False
     is_sized: bool = False
 
@@ -72,6 +74,8 @@ class CostsheetImportResponse(BaseResponseDTO):
     sheet_name: str = ""
     sheet_options: list[str] = Field(default_factory=list)  # fix 2026-12-03 (4a): costing sheets to choose from
     customer_name: str = ""
+    customer_missing: bool = False  # BR-161: show the "Khách hàng" box (the file customer cannot be used)
+    file_customer: str = ""
     tcfno: str = ""
     fabric_name: str = ""
     order_meters: Decimal | None = None
@@ -90,7 +94,7 @@ class CostsheetImportResponse(BaseResponseDTO):
 
     @property
     def can_create(self) -> bool:
-        return not self.errors and self.template is not None
+        return not self.errors and self.template is not None and bool(self.customer_name)  # BR-161
 
 
 class CostsheetImportViewResponse(BaseResponseDTO):

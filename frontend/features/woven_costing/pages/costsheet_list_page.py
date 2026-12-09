@@ -21,6 +21,7 @@ from backend.features.woven_costing.dto.list_dto import ListCostsheetsRequest
 from frontend.core.base_page import BasePage
 from frontend.core.components import data_table, download_button, file_upload, panel, stat_row
 from frontend.core.formatting import format_number
+from frontend.features.woven_costing.components.costsheet_order import customer_box
 from frontend.features.woven_costing.components.errors import attempt
 from frontend.features.woven_costing.components.excel_import import anomaly_table, compare_table
 from frontend.features.woven_costing.components.flash import set_flash, show_flash
@@ -41,6 +42,7 @@ COLUMNS = {
     "Nhà máy nhuộm": st.column_config.TextColumn("Nhà máy nhuộm", width="small"),
     "Loại giá": st.column_config.TextColumn("Loại giá", width="small"),
     "Số mét": st.column_config.NumberColumn("Số mét", format="localized"),
+    "Giá mộc mua ngoài (VND/m)": st.column_config.NumberColumn("Giá mộc mua ngoài (VND/m)", format="localized"),
     "Giá bán (VND/m)": st.column_config.NumberColumn("Giá bán (VND/m)", format="localized"),
     "Giá bán (USD/m)": st.column_config.NumberColumn("Giá bán (USD/m)", format="%.4f"),
     "Giá vốn (VND/m)": st.column_config.NumberColumn("Giá vốn (VND/m)", format="localized"),
@@ -51,7 +53,7 @@ COLUMNS = {
 }
 ORDER = [
     "Số costsheet", "Phiên bản", "Trạng thái", "Ngày tính giá", "Sales", "Team", "Khách hàng", "Thị trường",
-    "Loại đơn", "OC", "Mã vải", "Hình thức bán", "Nhà máy nhuộm", "Loại giá", "Số mét", "Giá bán (VND/m)",
+    "Loại đơn", "OC", "Mã vải", "Hình thức bán", "Giá mộc mua ngoài (VND/m)", "Nhà máy nhuộm", "Loại giá", "Số mét", "Giá bán (VND/m)",
     "Giá bán (USD/m)", "Giá vốn (VND/m)", "F&I (VND/m)", "GP%", "OP%", "Cảnh báo", "Người duyệt", "Ngày duyệt",
 ]  # fmt: skip
 
@@ -77,6 +79,7 @@ class CostsheetListPage(BasePage):
                 ("Đã chốt đơn", format_number(k.closed)),
                 ("Dưới ngưỡng GP/OP", format_number(k.below_threshold)),
                 ("Độ co thấp / bằng 0", format_number(k.low_shrinkage)),
+                ("OC trùng", format_number(k.duplicate_oc)),  # BR-176 (2026-12-09)
             ]
         )
         picked = data_table(
@@ -111,10 +114,10 @@ class CostsheetListPage(BasePage):
         if open_ and picked:
             open_costsheet(self, str(picked[0]["id"]))
         if can_create:
-            self._excel_import(feature)
+            self._excel_import(feature, options)
 
     # ---- UC-69 / UC-70 (2026-12-02) -------------------------------------------------------------------------------
-    def _excel_import(self, feature: WovenCostingController) -> None:
+    def _excel_import(self, feature: WovenCostingController, options: Any) -> None:
         preview = self.state.get(IMPORT_PREVIEW)
         with st.expander("📥 Tải costsheet từ Excel", expanded=preview is not None):
             st.caption(
@@ -127,24 +130,38 @@ class CostsheetListPage(BasePage):
             price_type = c2.selectbox("Loại giá", enum_values(PriceType), key=self.key("xl_price_type"))
             key = (file.filename, len(file.content)) if file else None
             sheets = self.state.get(IMPORT_SHEETS)
-            options = sheets[1] if sheets is not None and sheets[0] == key else []
+            # fix 2026-12-08: own name - "options" (the lists of the app) is still needed by the customer box below
+            sheet_choices = sheets[1] if sheets is not None and sheets[0] == key else []
             sheet = (
-                st.selectbox("Trang tính giá", options, key=self.key("xl_sheet"),
+                st.selectbox("Trang tính giá", sheet_choices, key=self.key("xl_sheet"),
                              help="File có nhiều trang tính giá: chọn trang cần tải.")
-                if len(options) > 1 else ""
+                if len(sheet_choices) > 1 else ""
             )  # fmt: skip
             if preview is not None and preview[0] != (key, price_type, sheet):
                 self.state.pop(IMPORT_PREVIEW)
                 preview = None
             result: CostsheetImportResponse | None = preview[1] if preview is not None else None
+            customer = ""
+            if result is not None and result.customer_missing and not result.errors:  # BR-161 (2026-12-08)
+                if result.file_customer:
+                    st.caption(
+                        f'Khách hàng trong file "{result.file_customer}" chưa có trong danh mục: chọn khách hàng.'
+                    )
+                else:
+                    st.caption("File chưa ghi khách hàng: chọn khách hàng trước khi tạo phiếu.")
+                customer = customer_box(self, feature, options, current="", key=self.key("xl_customer"),
+                                        can_add=True) or ""  # fmt: skip
+            ready = result is not None and not result.errors and result.template is not None
+            ready = ready and bool(customer or result.customer_name)
             with st.container(horizontal=True, gap="small"):
                 check = st.button("Kiểm tra file", icon=":material/fact_check:", disabled=file is None,
                                   key=self.key("xl_check"))  # fmt: skip
                 create = st.button("Tạo phiếu nháp", type="primary", icon=":material/note_add:",
-                                   disabled=result is None or not result.can_create, key=self.key("xl_create"))  # fmt: skip
+                                   disabled=not ready, key=self.key("xl_create"))  # fmt: skip
             if file is None:
                 return
-            request = CostsheetFileRequest(file=file, price_type=PriceType(price_type), sheet_name=sheet or "")
+            request = CostsheetFileRequest(file=file, price_type=PriceType(price_type), sheet_name=sheet or "",
+                                           customer_name=customer)  # fmt: skip
             if check:
                 checked = attempt(lambda: feature.preview_costsheet_import(request))
                 if checked is not None:
@@ -153,16 +170,16 @@ class CostsheetListPage(BasePage):
                     shown = sheet or (checked.sheet_options[0] if len(checked.sheet_options) > 1 else "")
                     self.state.set(IMPORT_PREVIEW, ((key, price_type, shown), checked))
                     st.rerun()
-            if create and result is not None and result.can_create:
+            if create and ready:
                 made = attempt(lambda: feature.create_costsheet_from_excel(request))
                 if made is not None:
                     self.state.pop(IMPORT_PREVIEW)
                     set_flash(self.state, made.message)
                     open_costsheet(self, made.costsheet_id)
             if result is not None:
-                self._import_result(result)
+                self._import_result(result, customer)
 
-    def _import_result(self, r: CostsheetImportResponse) -> None:
+    def _import_result(self, r: CostsheetImportResponse, chosen: str = "") -> None:
         if r.errors:
             st.error(r.message, icon="⛔")
             data_table([{"STT": i, "Lỗi trong file": e} for i, e in enumerate(r.errors, 1)], key=self.key("xl_errors"))
@@ -171,7 +188,7 @@ class CostsheetListPage(BasePage):
         stat_row(
             [
                 ("Nhà máy nhuộm", r.template.value if r.template else ""),
-                ("Khách hàng", r.customer_name),
+                ("Khách hàng", chosen or r.customer_name or "(chọn ở trên)"),
                 ("Mã vải", r.tcfno),
                 ("Số mét", format_number(r.order_meters)),
                 ("Hình thức bán", r.sale_form),
@@ -186,6 +203,7 @@ class CostsheetListPage(BasePage):
             data_table(
                 [{"Hướng": y.direction, "Tên sợi": y.yarn_name, "Tỷ lệ %": to_pct(y.ratio),
                   "Giá (đ/kg)": num(y.price_vnd), "Sợi cặn %": to_pct(y.waste_rate),
+                  "Thuế %": to_pct(y.tax_rate),
                   "Se": "Có" if y.is_twisted else "", "Hồ": "Có" if y.is_sized else ""} for y in r.yarns],
                 key=self.key("xl_yarns"),
             )  # fmt: skip
@@ -255,7 +273,7 @@ class CostsheetListPage(BasePage):
                     key=self.key(name),
                     persist_state="session",
                 )
-            c1, c2, c3 = st.columns([2, 1, 1], vertical_alignment="bottom")
+            c1, c2, c3, c4 = st.columns([2, 1, 1, 1], vertical_alignment="bottom")
             dates = c1.date_input(
                 "Ngày tính giá (từ - đến)",
                 value=(today - timedelta(days=RECENT_DAYS), today),
@@ -265,6 +283,13 @@ class CostsheetListPage(BasePage):
             )
             latest = c2.toggle("Chỉ phiên bản mới nhất", value=True, key=self.key("latest"), persist_state="session")
             below = c3.toggle("Chỉ dưới ngưỡng GP/OP", value=False, key=self.key("below"), persist_state="session")
+            duplicate = c4.toggle(
+                "OC trùng",
+                value=False,
+                key=self.key("dup_oc"),
+                persist_state="session",
+                help="Chỉ hiện các costsheet có Số OC đang nằm ở costsheet khác.",
+            )  # BR-176
         date_list = list(dates) if isinstance(dates, (tuple, list)) else [dates]
         date_from = date_list[0] if date_list else None
         date_to = date_list[1] if len(date_list) > 1 else date_from
@@ -278,6 +303,7 @@ class CostsheetListPage(BasePage):
             date_to=date_to,
             latest_only=latest,
             below_threshold_only=below,
+            duplicate_oc_only=duplicate,
             **selects,
         )
 
@@ -297,6 +323,7 @@ class CostsheetListPage(BasePage):
             "OC": r.oc_no,
             "Mã vải": r.tcfno,
             "Hình thức bán": text(r.sale_form),
+            "Giá mộc mua ngoài (VND/m)": num(r.greige_buy_price) if r.greige_buy_price else None,
             "Nhà máy nhuộm": text(r.dye_plant),
             "Loại giá": text(r.price_type),
             "Số mét": num(r.order_meters),

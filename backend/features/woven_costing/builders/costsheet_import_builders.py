@@ -42,6 +42,11 @@ class CostsheetImportResponseBuilder(BaseBuilder[CostsheetImportResponse]):
         self.costsheet_id = costsheet_id
         self.costsheet_no = costsheet_no
 
+    def file_customer(self) -> str:
+        """BR-161: the customer name written in the file (E4), as read."""
+        value = self.grid.cells.get("E4") if self.grid else None
+        return str(value).strip() if value is not None else ""
+
     def build(self) -> CostsheetImportResponse:
         o = self.outcome
         imported: ImportedSheet = o.imported
@@ -49,6 +54,7 @@ class CostsheetImportResponseBuilder(BaseBuilder[CostsheetImportResponse]):
         h = imported.header
         response = CostsheetImportResponse(
             file_name=self.file_name, template=imported.template, errors=o.errors, customer_name=h.customer_name,
+            customer_missing=o.customer_missing, file_customer=self.file_customer(),
             tcfno=h.tcfno, order_meters=h.order_meters, sale_form=h.sale_form, costing_date=h.costing_date,
             price_type=self.price_type, compare_rows=compare_rows(o.compare), anomalies=anomaly_rows(o.anomalies),
             costsheet_id=self.costsheet_id, costsheet_no=self.costsheet_no, message=self.message,
@@ -73,6 +79,7 @@ class CostsheetImportResponseBuilder(BaseBuilder[CostsheetImportResponse]):
                         ratio=y.ratio,
                         price_vnd=y.price_vnd or None,
                         waste_rate=y.waste_rate,
+                        tax_rate=y.tax_rate,
                         is_twisted=y.is_twisted,
                         is_sized=y.is_sized,
                     )  # fmt: skip

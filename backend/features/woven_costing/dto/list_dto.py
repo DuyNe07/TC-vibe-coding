@@ -29,6 +29,7 @@ class ListCostsheetsRequest(BaseRequestDTO):
     date_to: date | None = None
     latest_only: bool = True
     below_threshold_only: bool = False
+    duplicate_oc_only: bool = False  # BR-176 (2026-12-09)
 
 
 class CostsheetListRowDTO(BaseDTO):
@@ -45,6 +46,7 @@ class CostsheetListRowDTO(BaseDTO):
     oc_no: str = ""
     tcfno: str = ""
     sale_form: SaleForm | None = None
+    greige_buy_price: Decimal | None = None  # BR-175 (2026-12-09), đ/m
     dye_plant: DyePlant
     price_type: PriceType | None = None
     order_meters: Decimal | None = None
@@ -66,6 +68,7 @@ class CostsheetKpiDTO(BaseDTO):
     closed: int = 0
     below_threshold: int = 0
     low_shrinkage: int = 0
+    duplicate_oc: int = 0  # BR-176 (2026-12-09)
 
 
 class CostsheetListResponse(BaseResponseDTO):

@@ -6,6 +6,7 @@ from datetime import date
 from backend.core.base import BaseBusiness, BaseBusinessRule
 from backend.core.current_user import CurrentUser
 from backend.features.woven_costing.business.access_business import AccessBusiness
+from backend.features.woven_costing.business.workflow_business import FREE_STATUSES, oc_key
 from backend.features.woven_costing.models.costsheet import Costsheet
 from backend.features.woven_costing.models.enums import CostsheetStatus
 from backend.features.woven_costing.models.list_filter import CostsheetFilter, CostsheetKpis
@@ -51,10 +52,28 @@ class ListBusiness(BaseBusiness[Costsheet]):
                     latest[sheet.costsheet_no] = sheet
             rows = list(latest.values())
         rows = [s for s in rows if self.matches(s, f)]
+        if f.duplicate_oc_only:  # BR-176: only costsheets whose OC is also on another costsheet, by OC
+            shared = self.duplicate_oc_keys(sheets)
+            rows = [s for s in rows if oc_key(s.oc_no) in shared]
+            return sorted(rows, key=lambda s: (oc_key(s.oc_no), s.costsheet_no, s.version))
         return sorted(rows, key=lambda s: (s.costing_date, s.costsheet_no, s.version), reverse=True)
 
-    def kpis(self, rows: list[Costsheet]) -> CostsheetKpis:
+    def duplicate_oc_keys(self, sheets: Sequence[Costsheet]) -> set[str]:
+        """BR-176: OCs carried by the latest version of at least 2 different costsheets (not Hủy / Đã thay thế)."""
+        latest: dict[str, Costsheet] = {}
+        for sheet in sheets:
+            if sheet.costsheet_no not in latest or sheet.version > latest[sheet.costsheet_no].version:
+                latest[sheet.costsheet_no] = sheet
+        holders: dict[str, set[str]] = {}
+        for sheet in latest.values():
+            key = oc_key(sheet.oc_no)
+            if key and sheet.status not in FREE_STATUSES:
+                holders.setdefault(key, set()).add(sheet.costsheet_no)
+        return {key for key, numbers in holders.items() if len(numbers) > 1}
+
+    def kpis(self, rows: list[Costsheet], shared: set[str] | None = None) -> CostsheetKpis:
         return CostsheetKpis(
+            duplicate_oc=sum(1 for r in rows if shared and oc_key(r.oc_no) in shared),
             total=len(rows),
             pending=sum(1 for r in rows if r.status == S.CHO_DUYET),
             approved=sum(1 for r in rows if r.status == S.DA_DUYET),

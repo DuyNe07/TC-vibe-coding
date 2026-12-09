@@ -4,6 +4,7 @@ UI change 2026-11-27: main cells shown, the other cells in the folded "Thông ti
 costsheet has a low shrinkage without a reason)."""
 
 from datetime import date
+from decimal import Decimal
 from typing import Any
 
 import streamlit as st
@@ -11,6 +12,7 @@ import streamlit as st
 from backend.features.woven_costing import WovenCostingController
 from backend.features.woven_costing.dto.common_dto import (
     CostsheetAction,
+    Currency,
     DyePlant,
     Market,
     OrderType,
@@ -22,10 +24,26 @@ from backend.features.woven_costing.dto.costsheet_dto import CostsheetResponse, 
 from backend.features.woven_costing.dto.list_dto import CostsheetOptionsResponse
 from frontend.core.base_page import BasePage
 from frontend.core.components import panel
+from frontend.core.formatting import format_number
 from frontend.features.woven_costing.components.customer_dialog import add_customer_dialog
 from frontend.features.woven_costing.components.errors import attempt
 from frontend.features.woven_costing.components.flash import set_flash
-from frontend.features.woven_costing.components.labels import dec, enum_values, index_of, num, text, with_value
+from frontend.features.woven_costing.components.labels import (
+    MISSING_KEY,
+    dec,
+    enum_values,
+    index_of,
+    mark_missing,
+    missing_banner,
+    missing_hint,
+    missing_names,
+    num,
+    req,
+    required_note,
+    reset_missing,
+    text,
+    with_value,
+)
 from frontend.features.woven_costing.components.marks import heading
 from frontend.features.woven_costing.components.working import CUSTOMER_CHOICE, CUSTOMER_REV, replace_working
 
@@ -37,6 +55,7 @@ PRICE_TYPES = enum_values(PriceType)
 SHRINKAGE_EXCEPTIONS = enum_values(ShrinkageException)
 GREIGE = SaleForm.GREIGE.value
 DYED = SaleForm.DYED.value
+CURRENCIES = enum_values(Currency)
 JOB_FORMS = (SaleForm.WEAVING_JOB.value, SaleForm.DYEING_JOB.value)  # 2026-11-25 (BR-89, BR-90)
 OUTSOURCE = OrderType.OUTSOURCE.value
 
@@ -57,13 +76,14 @@ def _select(label: str, options: list[str], value: Any, key: str, **kwargs: Any)
 
 
 def customer_box(page: BasePage, feature: WovenCostingController, options: CostsheetOptionsResponse, *,
-                 current: str, key: str, can_add: bool, disabled: bool = False) -> str | None:  # fmt: skip
+                 current: str, key: str, can_add: bool, disabled: bool = False,
+                 label: str = "Khách hàng") -> str | None:  # fmt: skip
     """Selectbox "Khách hàng" + button "Thêm khách hàng" (UC-18)."""
     chosen = page.state.get(CUSTOMER_CHOICE) or current
     names = [c.name for c in options.customers]
     with st.container(horizontal=True, gap="small", vertical_alignment="bottom"):
         customer = _select(
-            "Khách hàng",
+            label,
             names,
             chosen,
             f"{key}.{page.state.get(CUSTOMER_REV, 0)}",
@@ -75,6 +95,45 @@ def customer_box(page: BasePage, feature: WovenCostingController, options: Costs
     if not names:
         st.caption('Chưa có khách hàng. Bấm "Thêm khách hàng" hoặc nhờ SO tải danh sách.')
     return customer
+
+
+def order_missing(values: dict[str, Any]) -> list[str]:
+    """BR-174 (2026-12-09): mandatory cells of Screen 2 left empty (blocks "Gửi duyệt"; listed on "Lưu nháp")."""
+    order, price = values.get("order") or {}, values.get("price") or {}
+    cells: dict[str, Any] = {
+        "Khách hàng": order.get("customer_name"),
+        "Mã vải": order.get("tcfno"),
+        "Số lượng đặt (m)": order.get("order_meters"),
+        "Hình thức bán": order.get("sale_form"),
+        "Loại giá": order.get("price_type"),
+    }
+    if order.get("sale_form") == DYED:
+        cells["Giá mộc mua ngoài"] = order.get("greige_buy_input")
+    if "price" in values:
+        cells["Giá bán"] = price.get("sell_price_input")
+    return missing_names(cells)
+
+
+def greige_box(key: Any, currency: str, value: Any, rate: Any, *, used: bool, off: bool,
+               new: bool = False) -> tuple[str, Decimal | None]:  # fmt: skip
+    """BR-175 (2026-12-09): "Giá mộc mua ngoài" with VND | USD just above the cell; greyed out when the sale form is
+    not Vải Nhuộm; "≈ <số> VND/m" under the cell for a USD price (rate of the costsheet)."""
+    currency = st.segmented_control(
+        req("Giá mộc mua ngoài", used and not off), CURRENCIES, default=currency or Currency.VND.value, required=True,
+        key=key("greige_cur"), disabled=off or not used,
+    ) or Currency.VND.value  # fmt: skip
+    usd = currency == Currency.USD.value
+    amount = st.number_input(
+        "Giá mộc mua ngoài (USD/m)" if usd else "Giá mộc mua ngoài (VND/m)", min_value=0.0,
+        step=0.01 if usd else 100.0, format="%.4f" if usd else "%.0f", value=num(value),
+        key=key("greige_buy"), disabled=off or not used, label_visibility="collapsed",
+        placeholder="USD/m" if usd else "VND/m",
+    )  # fmt: skip
+    if not used:
+        st.caption("Chỉ dùng khi Vải Nhuộm.")
+    elif usd and amount and rate and not new:
+        st.caption(f"≈ {format_number(round(Decimal(str(amount)) * Decimal(str(rate))))} VND/m")
+    return currency, dec(amount)
 
 
 def order_block(
@@ -96,10 +155,13 @@ def order_block(
     with panel():
         # UI change 2026-11-27: blue "Nhập liệu" strip; main cells first, the others in "Thông tin thêm"
         heading("Thông tin đơn", editable=not off, icon="📝")
+        reset_missing(page.state, w.id)
+        if not off:
+            required_note()  # BR-174 (2026-12-09)
         c1, c2, c3, c4 = st.columns(4)
         with c1:
             dye_plant = st.segmented_control(
-                "Nhà máy nhuộm",
+                req("Nhà máy nhuộm", not off),
                 DYE_PLANTS,
                 default=text(data.dye_plant) or DyePlant.HCM.value,
                 required=True,
@@ -115,28 +177,33 @@ def order_block(
                 key=key("customer"),
                 can_add=CostsheetAction.ADD_CUSTOMER in allowed,
                 disabled=off,
+                label=req("Khách hàng", not off),
             )
-        tcfno = c3.text_input("Mã vải", value=data.tcfno, max_chars=15, key=key("tcfno"), disabled=off)
-        meters = c4.number_input(
-            "Số lượng đặt (m)", min_value=0.0, step=100.0, value=num(data.order_meters), key=key("meters"), disabled=off
-        )
+            missing_hint(page.state, "Khách hàng")
+        with c3:
+            tcfno = st.text_input(req("Mã vải", not off), value=data.tcfno, max_chars=15, key=key("tcfno"),
+                                  disabled=off)  # fmt: skip
+            missing_hint(page.state, "Mã vải")
+        with c4:
+            meters = st.number_input(req("Số lượng đặt (m)", not off), min_value=0.0, step=100.0,
+                                     value=num(data.order_meters), key=key("meters"), disabled=off)  # fmt: skip
+            missing_hint(page.state, "Số lượng đặt (m)")
         c1, c2, c3, _ = st.columns(4)
         with c1:
-            sale_form = _select("Hình thức bán", SALE_FORMS, data.sale_form, key("sale_form"), disabled=off)
+            sale_form = _select(req("Hình thức bán", not off), SALE_FORMS, data.sale_form, key("sale_form"),
+                                disabled=off)  # fmt: skip
         with c2:
-            price_type = _select("Loại giá", PRICE_TYPES, data.price_type, key("price_type"), disabled=off)
+            price_type = _select(req("Loại giá", not off), PRICE_TYPES, data.price_type, key("price_type"),
+                                 disabled=off)  # fmt: skip
+        with c3:  # BR-175 (2026-12-09): always shown, VND / USD
+            greige_currency, greige_input = greige_box(
+                key, text(data.greige_buy_currency) or Currency.VND.value, data.greige_buy_input, w.exchange_rate,
+                used=sale_form == DYED, off=off,
+            )  # fmt: skip
+            missing_hint(page.state, "Giá mộc mua ngoài")
         greige_buy_price = data.greige_buy_price
-        if sale_form == DYED:
-            greige_buy_price = dec(
-                c3.number_input(
-                    "Giá mộc mua ngoài (đ/m)",
-                    min_value=0.0,
-                    step=100.0,
-                    value=num(data.greige_buy_price),
-                    key=key("greige_buy"),
-                    disabled=off,
-                )
-            )
+        if sale_form == DYED and greige_currency == Currency.VND.value:
+            greige_buy_price = greige_input
         needs_reason = bool(low and not data.shrinkage_reason)
         more = "Thông tin thêm" + (" · ⚠️ Độ co thấp – cần lý do" if needs_reason else "")
         # UI change 2026-12-07: opened by default (folded, "Số OC" was not seen and "Lưu OC" saved an empty OC); the
@@ -144,16 +211,21 @@ def order_block(
         with st.expander(more, expanded=True, icon=":material/tune:"):
             c1, c2, c3, c4 = st.columns(4)
             with c1:
-                market = _select("Thị trường", MARKETS, data.market, key("market"), disabled=off)
+                market = _select(req("Thị trường", not off), MARKETS, data.market, key("market"), disabled=off)
             with c2:
-                order_type = _select("Loại đơn hàng", ORDER_TYPES, data.order_type, key("order_type"), disabled=off)
+                order_type = _select(req("Loại đơn hàng", not off), ORDER_TYPES, data.order_type, key("order_type"),
+                                     disabled=off)  # fmt: skip
             style = c3.text_input("Style", value=data.style, max_chars=100, key=key("style"), disabled=off)
             delivery = c4.date_input(
                 "Ngày giao hàng", value=data.delivery_date, format="DD/MM/YYYY", key=key("delivery"), disabled=off
             )
             c1, c2, c3, c4 = st.columns(4)
             costing = c1.date_input(
-                "Ngày tính giá", value=data.costing_date, format="DD/MM/YYYY", key=key("costing"), disabled=off
+                req("Ngày tính giá", not off),
+                value=data.costing_date,
+                format="DD/MM/YYYY",
+                key=key("costing"),
+                disabled=off,
             )
             oc_no = c2.text_input(
                 "Số OC",
@@ -173,10 +245,12 @@ def order_block(
                 )
             shrinkage_reason = data.shrinkage_reason
             if low or data.shrinkage_reason:
-                shrinkage_reason = c4.text_input(
-                    "Lý do độ co thấp / bằng 0", value=data.shrinkage_reason, max_chars=300, key=key("shrink_reason"),
-                    disabled=off,
-                )  # fmt: skip
+                with c4:
+                    shrinkage_reason = st.text_input(
+                        req("Lý do độ co thấp / bằng 0", low and not off), value=data.shrinkage_reason, max_chars=300,
+                        key=key("shrink_reason"), disabled=off,
+                    )  # fmt: skip
+                    missing_hint(page.state, "Lý do độ co thấp")
             note = st.text_area("Ghi chú", value=data.note, max_chars=1000, height=68, key=key("note"), disabled=off)
         order_type = job_order_type(sale_form, text(data.sale_form), order_type, text(data.order_type))
     return {
@@ -187,6 +261,8 @@ def order_block(
         "style": (style or "").strip(),
         "sale_form": sale_form,
         "greige_buy_price": greige_buy_price,
+        "greige_buy_currency": greige_currency,
+        "greige_buy_input": greige_input if sale_form == DYED else data.greige_buy_input,
         "delivery_date": delivery,
         "costing_date": costing,
         "tcfno": (tcfno or "").strip().upper(),
@@ -206,40 +282,61 @@ def create_panel(page: BasePage, feature: WovenCostingController, options: Costs
         icon="➕",
         description="Nhập thông tin đơn, app lấy thông số vải, định mức, tham số và tính ngay.",
     ):
-        customer = customer_box(page, feature, options, current="", key=page.key("new.customer"), can_add=True)
+        required_note()  # BR-174 (2026-12-09)
+        reset_missing(page.state, "new")
+        if page.state.get(MISSING_KEY):
+            missing_banner(page.state.get(MISSING_KEY))
+        customer = customer_box(page, feature, options, current="", key=page.key("new.customer"), can_add=True,
+                                label=req("Khách hàng"))  # fmt: skip
+        missing_hint(page.state, "Khách hàng")
         with st.form(page.key("new.form"), border=False):
             c1, c2, c3 = st.columns(3)
             with c1:
                 dye_plant = st.segmented_control(
-                    "Nhà máy nhuộm", DYE_PLANTS, default=DyePlant.HCM.value, required=True, key=page.key("new.dye")
+                    req("Nhà máy nhuộm"),
+                    DYE_PLANTS,
+                    default=DyePlant.HCM.value,
+                    required=True,
+                    key=page.key("new.dye"),
                 )
-                market = st.selectbox("Thị trường", MARKETS, index=0, key=page.key("new.market"))
-                order_type = st.selectbox("Loại đơn hàng", ORDER_TYPES, index=1, key=page.key("new.order_type"))
+                market = st.selectbox(req("Thị trường"), MARKETS, index=0, key=page.key("new.market"))
+                order_type = st.selectbox(req("Loại đơn hàng"), ORDER_TYPES, index=1,
+                                          key=page.key("new.order_type"))  # fmt: skip
                 style = st.text_input("Style", max_chars=100, key=page.key("new.style"))
             with c2:
-                sale_form = st.selectbox("Hình thức bán", SALE_FORMS, index=1, key=page.key("new.sale_form"))
-                greige_buy = st.number_input(
-                    "Giá mộc mua ngoài (đ/m, khi Vải Nhuộm)",
-                    min_value=0.0,
-                    step=100.0,
-                    value=None,
-                    key=page.key("new.greige_buy"),
+                sale_form = st.selectbox(req("Hình thức bán"), SALE_FORMS, index=1, key=page.key("new.sale_form"))
+                # BR-175 (2026-12-09): VND / USD; inside the form the cell is always open (the sale form is read on
+                # "Tạo costsheet"), the label says when it is used
+                greige_currency, greige_buy = greige_box(
+                    lambda n: page.key(f"new.{n}"), Currency.VND.value, None, None, used=True, off=False, new=True
                 )
+                st.caption("Giá mộc mua ngoài: bắt buộc khi Vải Nhuộm.")
+                missing_hint(page.state, "Giá mộc mua ngoài")
                 delivery = st.date_input(
                     "Ngày giao hàng", value=None, format="DD/MM/YYYY", key=page.key("new.delivery")
                 )
                 costing = st.date_input(
-                    "Ngày tính giá", value=date.today(), format="DD/MM/YYYY", key=page.key("new.costing")
+                    req("Ngày tính giá"), value=date.today(), format="DD/MM/YYYY", key=page.key("new.costing")
                 )
             with c3:
-                tcfno = st.text_input("Mã vải", max_chars=15, placeholder="Ví dụ EM35790026", key=page.key("new.tcfno"))
+                tcfno = st.text_input(req("Mã vải"), max_chars=15, placeholder="Ví dụ EM35790026",
+                                      key=page.key("new.tcfno"))  # fmt: skip
+                missing_hint(page.state, "Mã vải")
                 meters = st.number_input(
-                    "Số lượng đặt (m)", min_value=0.0, step=100.0, value=None, key=page.key("new.meters")
+                    req("Số lượng đặt (m)"), min_value=0.0, step=100.0, value=None, key=page.key("new.meters")
                 )
-                price_type = st.selectbox("Loại giá", PRICE_TYPES, index=0, key=page.key("new.price_type"))
+                missing_hint(page.state, "Số lượng đặt (m)")
+                price_type = st.selectbox(req("Loại giá"), PRICE_TYPES, index=0, key=page.key("new.price_type"))
                 oc_no = st.text_input("Số OC (có thể nhập sau)", max_chars=40, key=page.key("new.oc"))
             submitted = st.form_submit_button("Tạo costsheet", type="primary", icon=":material/add:")
         if submitted:
+            missing = missing_names({  # BR-174: all empty mandatory cells in one message
+                "Khách hàng": customer, "Mã vải": (tcfno or "").strip(), "Số lượng đặt (m)": meters,
+                **({"Giá mộc mua ngoài": greige_buy} if sale_form == DYED else {}),
+            })  # fmt: skip
+            mark_missing(page.state, missing, "new")
+            if missing:
+                st.rerun()
             created = attempt(
                 lambda: feature.create_costsheet(
                     CreateCostsheetRequest(
@@ -249,7 +346,9 @@ def create_panel(page: BasePage, feature: WovenCostingController, options: Costs
                         order_type=job_order_type(sale_form, SALE_FORMS[1], order_type, ORDER_TYPES[1]),
                         style=(style or "").strip(),
                         sale_form=sale_form,
-                        greige_buy_price=dec(greige_buy),
+                        greige_buy_price=greige_buy if greige_currency == Currency.VND.value else None,
+                        greige_buy_currency=greige_currency,
+                        greige_buy_input=greige_buy,
                         delivery_date=delivery,
                         costing_date=costing,
                         tcfno=(tcfno or "").strip().upper(),

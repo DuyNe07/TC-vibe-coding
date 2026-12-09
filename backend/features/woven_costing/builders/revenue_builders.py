@@ -8,6 +8,7 @@ from backend.features.woven_costing.dto.revenue_dto import (
     RevenueLineDTO,
     RevenueMonthDTO,
     RevenueReportResponse,
+    RevenueSalesDTO,
     RevenueTotalsDTO,
     UnitCostsDTO,
 )
@@ -58,24 +59,38 @@ class RevenueResponseBuilder(BaseBuilder[RevenueReportResponse]):
         months: Sequence[RevenueReport],
         message: str = "",
         exchange_rate: Decimal | None = None,
+        missing_help: dict[int, tuple[str, str, str]] | None = None,
+        sales_users: Sequence[tuple[str, str]] = (),
+        newly_priced: int = 0,
     ) -> None:
         self.report, self.department, self.departments = report, department, departments
         self.month, self.year, self.months, self.message = month, year, months, message
         self.exchange_rate = exchange_rate
+        self.missing_help, self.sales_users, self.newly_priced = missing_help or {}, sales_users, newly_priced
+
+    def _line(self, line: RevenueLine) -> RevenueLineDTO:
+        dto = _line(line)
+        help_ = self.missing_help.get(line.no)
+        if help_ is None:
+            return dto
+        username, name, request_no = help_
+        return dto.model_copy(update={"suggest_sales_username": username, "suggest_sales_name": name,
+                                      "open_request_no": request_no})  # fmt: skip
 
     def build(self) -> RevenueReportResponse:
         months = [RevenueMonthDTO(month=r.month, year=r.year, status=r.status, total_revenue=r.totals.total_revenue,
                                   locked_by_name=r.locked_by_name, locked_at=r.locked_at) for r in self.months]  # fmt: skip
         base = RevenueReportResponse(department=self.department, departments=self.departments, month=self.month,
                                      year=self.year, months=months, message=self.message,
-                                     exchange_rate=self.exchange_rate)  # fmt: skip
+                                     exchange_rate=self.exchange_rate, newly_priced=self.newly_priced,
+                                     sales_users=[RevenueSalesDTO(username=u, name=n) for u, n in self.sales_users])  # fmt: skip
         r = self.report
         if r is None:
             return base
         return base.model_copy(update={
             "exists": bool(r.file_name), "status": r.status, "file_name": r.file_name,
             "uploaded_by_name": r.uploaded_by_name, "exchange_rate": r.exchange_rate,
-            "lines": [_line(x) for x in r.lines], "totals": _totals(r.totals), "locked_by_name": r.locked_by_name,
+            "lines": [self._line(x) for x in r.lines], "totals": _totals(r.totals), "locked_by_name": r.locked_by_name,
             "locked_at": r.locked_at,
         })  # fmt: skip
 

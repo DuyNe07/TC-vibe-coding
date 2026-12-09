@@ -13,3 +13,4 @@ class CostsheetView(BaseValueObject):
     history: list[CostsheetHistory] = Field(default_factory=list)
     defaults: ParameterValues = Field(default_factory=ParameterValues)
     fabric_source: FabricSource | None = None
+    oc_closed_on: str = ""  # BR-170 c (2026-12-09): another costsheet already Đã chốt đơn with this OC

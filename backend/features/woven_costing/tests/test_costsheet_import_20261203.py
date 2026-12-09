@@ -94,8 +94,8 @@ def test_ac142_short_customer_name_taken_from_the_list() -> None:
     note = result.anomalies[0]
     assert (note.group, note.in_file, note.app_value) == ("Khách hàng", "Shikibo", "SHIKIBO GROUP")
     result = _preview(_book({"CostSheet": _cells(E4="Sunwell")}))
-    assert any(e.startswith('Ô E4: khách hàng "Sunwell" khớp nhiều tên trong danh mục') for e in result.errors)
-    assert not result.can_create
+    # changed 2026-12-08 (BR-161): several names -> no error, sales choose the customer on the screen
+    assert result.errors == [] and result.customer_missing and not result.can_create
     # same name (case only) -> no anomaly, like before; accents written another way still match
     result = _preview(_book({"CostSheet": _cells(E4="ICHIMURA SANGYO")}))
     assert result.customer_name == "Ichimura Sangyo" and not any(a.group == "Khách hàng" for a in result.anomalies)

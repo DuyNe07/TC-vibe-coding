@@ -28,9 +28,28 @@ class TwistQuantityRule(BaseBusinessRule[TwistQuantity]):
         )
 
 
+class YarnTaxRule(BaseBusinessRule[YarnLine]):
+    """BR-160 (2026-12-08): the tax rate of a yarn line is 0 <= x < 100%."""
+
+    code = "BR-160"
+    message = "Thuế (%) của sợi phải từ 0 đến dưới 100."
+    field = "tax_rate"
+
+    def is_satisfied_by(self, target: YarnLine) -> bool:
+        return ZERO <= target.tax_rate < ONE
+
+    def describe_violation(self, target: YarnLine) -> str:
+        return f"Thuế (%) của sợi {target.yarn_name} phải từ 0 đến dưới 100."
+
+
 class YarnCostBusiness(BaseBusiness[TwistQuantity]):
     def rules(self) -> Sequence[BaseBusinessRule[TwistQuantity]]:
         return (TwistQuantityRule(),)
+
+    def tax_errors(self, lines: Sequence[YarnLine]) -> list[str]:
+        """BR-160: one message per yarn line whose tax rate is outside 0 <= x < 100%."""
+        rule = YarnTaxRule()
+        return [rule.describe_violation(line) for line in lines if not rule.is_satisfied_by(line)]
 
     def price_vnd(self, line: YarnLine, rate: Decimal) -> Decimal:
         """BR-45: price typed in USD x exchange rate of the costsheet."""
@@ -64,12 +83,15 @@ class YarnCostBusiness(BaseBusiness[TwistQuantity]):
         self, line: YarnLine, greige_kg: Decimal, width: Decimal, rate: Decimal, p: ParameterValues
     ) -> YarnLineResult:
         """BR-19: yarn kg = kg greige x ratio / (1 - loss) / (1 - waste);
-        amount = yarn kg x price - kg greige x ratio x waste x waste price;
+        amount = yarn kg x price x (1 + tax) - kg greige x ratio x waste x waste price (BR-160, 2026-12-08: the tax is
+        paid on every purchased kg; the waste yarn sold back is not taxed);
         Se output (Se lines) = ratio x kg greige / (1 - (loss + waste - offset))."""
         loss = self.line_loss(line, width, p)
         waste = line.waste_rate
         yarn_kg = div(div(greige_kg * line.ratio, ONE - loss), ONE - waste)
-        amount = yarn_kg * self.price_vnd(line, rate) - greige_kg * line.ratio * waste * p.yarn_waste_price
+        purchase = yarn_kg * self.price_vnd(line, rate)
+        tax = purchase * line.tax_rate
+        amount = purchase + tax - greige_kg * line.ratio * waste * p.yarn_waste_price
         twist = div(line.ratio * greige_kg, ONE - (loss + waste - p.twist_loss_offset)) if line.is_twisted else ZERO
         return YarnLineResult(
             direction=line.direction,
@@ -77,5 +99,6 @@ class YarnCostBusiness(BaseBusiness[TwistQuantity]):
             loss_rate=loss,
             yarn_kg=yarn_kg,
             amount=amount,
+            tax_amount=tax,
             twist_estimate_kg=twist,
         )

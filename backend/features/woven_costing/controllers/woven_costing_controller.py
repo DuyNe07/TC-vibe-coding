@@ -27,6 +27,7 @@ from backend.features.woven_costing.dto.department_dto import (
     CloseRequestRequest,
     CreateRequestsRequest,
     CreateRequestsResponse,
+    DocPendingReviewResponse,
     DocReviewRequest,
     DocReviewResponse,
     OcFileRequest,
@@ -51,6 +52,12 @@ from backend.features.woven_costing.dto.dyeing_job_dto import (
     DyeingJobResponse,
     GetDyeingJobRequest,
     ListDyeingJobsRequest,
+)
+from backend.features.woven_costing.dto.dyeing_job_import_dto import (
+    DyeingJobFileRequest,
+    DyeingJobImportRequest,
+    DyeingJobImportResponse,
+    DyeingJobImportViewResponse,
 )
 from backend.features.woven_costing.dto.email_dto import (
     DeleteRecipientEmailRequest,
@@ -172,6 +179,9 @@ from backend.features.woven_costing.services.copy_costsheet_service import CopyC
 from backend.features.woven_costing.services.copy_dyeing_job_service import CopyDyeingJobService
 from backend.features.woven_costing.services.create_costsheet_from_excel_service import CreateCostsheetFromExcelService
 from backend.features.woven_costing.services.create_costsheet_service import CreateCostsheetService
+from backend.features.woven_costing.services.create_dyeing_job_from_excel_service import (
+    CreateDyeingJobFromExcelService,
+)
 from backend.features.woven_costing.services.create_dyeing_job_service import CreateDyeingJobService
 from backend.features.woven_costing.services.create_quote_request_service import CreateQuoteRequestService
 from backend.features.woven_costing.services.create_sales_requests_service import CreateSalesRequestsService
@@ -194,7 +204,9 @@ from backend.features.woven_costing.services.get_chemical_quote_service import G
 from backend.features.woven_costing.services.get_costsheet_import_service import GetCostsheetImportService
 from backend.features.woven_costing.services.get_costsheet_options_service import GetCostsheetOptionsService
 from backend.features.woven_costing.services.get_costsheet_service import GetCostsheetService
+from backend.features.woven_costing.services.get_doc_pending_reviews_service import GetDocPendingReviewsService
 from backend.features.woven_costing.services.get_doc_review_service import GetDocReviewService
+from backend.features.woven_costing.services.get_dyeing_job_import_service import GetDyeingJobImportService
 from backend.features.woven_costing.services.get_dyeing_job_service import GetDyeingJobService
 from backend.features.woven_costing.services.get_item_quote_service import GetItemQuoteService
 from backend.features.woven_costing.services.get_my_email_settings_service import GetMyEmailSettingsService
@@ -232,6 +244,7 @@ from backend.features.woven_costing.services.ping_service import PingService
 from backend.features.woven_costing.services.preview_chemical_prices_service import PreviewChemicalPricesService
 from backend.features.woven_costing.services.preview_costsheet_import_service import PreviewCostsheetImportService
 from backend.features.woven_costing.services.preview_customer_import_service import PreviewCustomerImportService
+from backend.features.woven_costing.services.preview_dyeing_job_import_service import PreviewDyeingJobImportService
 from backend.features.woven_costing.services.preview_fabric_import_service import PreviewFabricImportService
 from backend.features.woven_costing.services.preview_norm_set_service import PreviewNormSetService
 from backend.features.woven_costing.services.preview_oc_file_service import PreviewOcFileService
@@ -240,6 +253,7 @@ from backend.features.woven_costing.services.preview_quote_file_service import P
 from backend.features.woven_costing.services.preview_quote_repricing_service import PreviewQuoteRepricingService
 from backend.features.woven_costing.services.preview_revenue_report_service import PreviewRevenueReportService
 from backend.features.woven_costing.services.print_label_service import PrintLabelService
+from backend.features.woven_costing.services.recalculate_revenue_report_service import RecalculateRevenueReportService
 from backend.features.woven_costing.services.recall_costsheet_service import RecallCostsheetService
 from backend.features.woven_costing.services.recall_dyeing_job_service import RecallDyeingJobService
 from backend.features.woven_costing.services.reprice_quotes_service import RepriceQuotesService
@@ -598,6 +612,10 @@ class WovenCostingController(BaseController):
         """Màn hình 2 / 8: dòng "Kiểm của ngành"."""
         return GetDocReviewService().handle(request)
 
+    def get_doc_pending_reviews(self, request: DocReviewRequest) -> DocPendingReviewResponse:
+        """UC-100 (2026-12-08): khung "Duyệt giá ngành" trên Màn hình 2 / 8 (depends on the user: not cached)."""
+        return GetDocPendingReviewsService().handle(request)
+
     # ---- 2026-12-02 department revenue report (Screen 11) ---------------------------------------------------------
     def get_revenue_report(self, request: RevenueReportRequest) -> RevenueReportResponse:
         """UC-66 Xem báo cáo doanh thu ngành."""
@@ -610,6 +628,10 @@ class WovenCostingController(BaseController):
     def save_revenue_report(self, request: RevenueFileRequest) -> RevenueReportResponse:
         """UC-65 Lưu báo cáo doanh thu ngành."""
         return SaveRevenueReportService().handle(request)
+
+    def recalculate_revenue_report(self, request: RevenueReportRequest) -> RevenueReportResponse:
+        """UC-101 (2026-12-09) Tính lại báo cáo doanh thu từ các dòng đã lưu (BR-173)."""
+        return RecalculateRevenueReportService().handle(request)
 
     def lock_revenue_report(self, request: RevenueReportRequest) -> MessageResponse:
         """UC-67 Chốt tháng."""
@@ -748,6 +770,19 @@ class WovenCostingController(BaseController):
     def get_costsheet_import(self, request: CostsheetImportRequest) -> CostsheetImportViewResponse:
         """UC-71 Xem so sánh với file Excel."""
         return GetCostsheetImportService().handle(request)
+
+    # ---------- dyeing job order from the NGC Excel file (extension 2026-12-08, UC-97..UC-99) ----------
+    def preview_dyeing_job_import(self, request: DyeingJobFileRequest) -> DyeingJobImportResponse:
+        """UC-97 Kiểm tra file phiếu gia công nhuộm (chưa lưu)."""
+        return PreviewDyeingJobImportService().handle(request)
+
+    def create_dyeing_job_from_excel(self, request: DyeingJobFileRequest) -> DyeingJobImportResponse:
+        """UC-98 Tạo phiếu gia công nhuộm từ file."""
+        return CreateDyeingJobFromExcelService().handle(request)
+
+    def get_dyeing_job_import(self, request: DyeingJobImportRequest) -> DyeingJobImportViewResponse:
+        """UC-99 Xem so sánh với file Excel của phiếu gia công."""
+        return GetDyeingJobImportService().handle(request)
 
     # ---------- e-mail (extension 2026-12-03, UC-90..UC-96) ----------
     def list_recipient_emails(self, request: EmptyRequest) -> RecipientListResponse:

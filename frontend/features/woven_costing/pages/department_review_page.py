@@ -43,6 +43,7 @@ from frontend.core.components import (
     stat_row,
 )
 from frontend.core.formatting import format_number
+from frontend.features.woven_costing.components.department_box import FROM_REVIEW
 from frontend.features.woven_costing.components.dialogs import confirm_dialog
 from frontend.features.woven_costing.components.errors import attempt
 from frontend.features.woven_costing.components.flash import set_flash, show_flash, with_mail
@@ -59,6 +60,8 @@ REJECT = "Từ chối"
 REASON = "Lý do từ chối"
 SEND = "Gửi"
 SALES = "Sales nhận"
+OPEN = "Mở"  # BR-162 (2026-12-08)
+OPEN_REV = "dept.open_rev"
 
 
 def _label(item: ReviewItemDTO) -> str:
@@ -273,14 +276,25 @@ class DepartmentReviewPage(BasePage):
     def _review_table(self, feature: WovenCostingController, department: Department, items: list[ReviewItemDTO],
                       name: str, source: ReviewSource) -> None:  # fmt: skip
         """2026-12-02 (user choice a): every detail in the row; tick Duyệt / Từ chối + reason, one save for all."""
-        rows = [{IDX: n, **_wide_row(i), APPROVE: False, REJECT: False, REASON: ""} for n, i in enumerate(items)]
-        info = [c for c in rows[0] if c not in (IDX, APPROVE, REJECT, REASON)]
+        rows = [{IDX: n, OPEN: False, **_wide_row(i), APPROVE: False, REJECT: False, REASON: ""}
+                for n, i in enumerate(items)]  # fmt: skip
+        info = [c for c in rows[0] if c not in (IDX, OPEN, APPROVE, REJECT, REASON)]
         config = {**ROW_CONFIG, "Số lượng (m)": MONEY, "Chi phí nhuộm (đ/m)": MONEY, "Chi phí dệt (đ/m)": MONEY,
+                  OPEN: st.column_config.CheckboxColumn(OPEN, width="small", help="Tick để mở phiếu, duyệt ngay trên phiếu."),
                   APPROVE: st.column_config.CheckboxColumn(APPROVE), REJECT: st.column_config.CheckboxColumn(REJECT),
                   REASON: st.column_config.TextColumn(REASON, max_chars=500)}  # fmt: skip
-        order = [*info[:3], APPROVE, REJECT, REASON, *info[3:]]
-        edited = editable_table(rows, key=self.key(f"table.{name}.{len(items)}"), columns=[IDX, *order],
+        order = [OPEN, *info[:3], APPROVE, REJECT, REASON, *info[3:]]
+        rev = self.state.get(OPEN_REV, 0)  # BR-162: a new table after opening, so the "Mở" tick does not stay
+        edited = editable_table(rows, key=self.key(f"table.{name}.{len(items)}.{rev}"), columns=[IDX, *order],
                                 column_config=config, column_order=order, disabled=info)  # fmt: skip
+        opened = next((items[int(r[IDX])] for r in edited if r.get(OPEN)), None)
+        if opened is not None:  # BR-162 (2026-12-08): open the document right here, with the department box
+            self.state.set(OPEN_REV, rev + 1)
+            self.state.set(FROM_REVIEW, (opened.doc_id, opened.line_no))
+            if opened.doc_type == ReviewDocType.COSTSHEET:
+                open_costsheet(self, opened.doc_id)
+            else:
+                open_job(self, opened.doc_id)
         approve, reject, errors = [], [], []
         for row in edited:
             n = int(row[IDX])
@@ -296,18 +310,17 @@ class DepartmentReviewPage(BasePage):
             elif row.get(APPROVE):
                 approve.append(target)
         st.caption(
-            "Tick Duyệt hoặc Từ chối (kèm lý do) ở nhiều dòng rồi bấm Lưu kết quả kiểm. Kéo ngang để xem đủ cột."
+            "Tick Duyệt hoặc Từ chối (kèm lý do) ở nhiều dòng rồi bấm Lưu kết quả kiểm; tick Mở để mở phiếu và duyệt "
+            "ngay trên phiếu. Kéo ngang để xem đủ cột."
         )
         labels = {f"{n + 1}. {_label(i)}": i for n, i in enumerate(items)}
         with st.container(horizontal=True, gap="small", vertical_alignment="bottom"):
             save = st.button(f"Lưu kết quả kiểm ({len(approve)} duyệt, {len(reject)} từ chối)", type="primary",
                              icon=":material/done_all:", key=self.key(f"save.{name}"),
                              disabled=not approve and not reject)  # fmt: skip
-            picked = st.selectbox("Phiếu", list(labels), index=None, placeholder="Chọn 1 phiếu để mở / yêu cầu OC",
+            picked = st.selectbox("Phiếu", list(labels), index=None, placeholder="Chọn 1 phiếu để yêu cầu OC",
                                   key=self.key(f"pick.{name}"))  # fmt: skip
             one = labels.get(picked) if picked else None
-            open_ = st.button("Mở phiếu", icon=":material/folder_open:", key=self.key(f"open.{name}"),
-                              disabled=one is None)  # fmt: skip
             ask = st.button("Yêu cầu Sales nhập OC", icon=":material/tag:", key=self.key(f"ask.{name}"),
                             disabled=one is None or bool(one.oc_no) or one.doc_type != ReviewDocType.COSTSHEET)  # fmt: skip
         if save:
@@ -332,11 +345,6 @@ class DepartmentReviewPage(BasePage):
         if ask and one is not None:
             self._send(feature, department, [CreateRequestItemDTO(kind=RequestKind.ENTER_OC, doc_id=one.doc_id,
                                                                   sales_username=one.sales_username)])  # fmt: skip
-        if open_ and one is not None:
-            if one.doc_type == ReviewDocType.COSTSHEET:
-                open_costsheet(self, one.doc_id)
-            else:
-                open_job(self, one.doc_id)
 
     # ---- UC-61 / UC-62 / UC-63 the OC file --------------------------------------------------------------------------
     def _file(self, feature: WovenCostingController, department: Department) -> None:

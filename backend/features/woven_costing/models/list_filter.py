@@ -21,6 +21,7 @@ class CostsheetFilter(BaseValueObject):
     date_to: date | None = None
     latest_only: bool = True
     below_threshold_only: bool = False
+    duplicate_oc_only: bool = False  # BR-176 (2026-12-09)
 
 
 class CostsheetKpis(BaseValueObject):
@@ -30,3 +31,4 @@ class CostsheetKpis(BaseValueObject):
     closed: int = 0
     below_threshold: int = 0
     low_shrinkage: int = 0
+    duplicate_oc: int = 0  # BR-176 (2026-12-09)

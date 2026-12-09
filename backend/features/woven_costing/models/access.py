@@ -118,6 +118,10 @@ USE_CASE_ROLES: Final = {
     "UC-94": tuple(r.value for r in RoleCode),  # + the check of the file itself (F-18: UC-81, F-09: see the order)
     "UC-95": tuple(r.value for r in RoleCode),
     "UC-96": tuple(r.value for r in RoleCode),
+    # 2026-12-08 dyeing job order from the NGC Excel file (BR-165..BR-168): like UC-40
+    "UC-97": CREATORS,
+    "UC-98": CREATORS,
+    "UC-101": REPORTERS,  # 2026-12-09 Tính lại báo cáo (BR-173)
 }
 USE_CASE_NAMES: Final = {
     "UC-01": "Kiểm tra dữ liệu vải",
@@ -193,4 +197,7 @@ USE_CASE_NAMES: Final = {
     "UC-94": "Gửi email",
     "UC-95": "Lịch sử email",
     "UC-96": "Gửi lại email",
+    "UC-97": "Kiểm tra file phiếu gia công nhuộm",
+    "UC-98": "Tạo phiếu gia công nhuộm từ file",
+    "UC-101": "Tính lại báo cáo doanh thu",
 }

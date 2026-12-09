@@ -192,7 +192,8 @@ def test_ac118_approve_reject_and_send_again() -> None:
         ApproveCostsheetService().handle(CostsheetActionRequest(costsheet_id=done.id))
     _review(TCDN, done.id, approve=False, reason="Cấp màu phải là Dark")
     kept = CostsheetRepository().get(done.id)
-    assert kept is not None and kept.status == S.DA_DUYET
+    # BR-113 keeps the status of an approved sheet; since 2026-12-09 (BR-170 b) a sheet with an OC is closed on approval
+    assert kept is not None and kept.status == S.DA_CHOT_DON
     with as_user(SALES_FS1):
         rows = next(g for g in ListMyTasksService(today=TODAY).handle(None).groups if g.code == "dept_requests").rows
     assert [(r.costsheet_no, r.request_kind, r.reason) for r in rows] == [
@@ -344,7 +345,7 @@ def test_ac123_nothing_changes_for_sales_without_department_work() -> None:
     sheet = _sheet(_oc(9))
     with as_user(LEAD_FS1):
         approved = ApproveCostsheetService().handle(CostsheetActionRequest(costsheet_id=sheet.id))
-    assert approved.status == S.DA_DUYET
+    assert approved.status == S.DA_CHOT_DON  # 2026-12-09 BR-170 b: the sheet carries an OC, approval closes the order
     with as_user(SALES_FS1):
         groups = {g.code: g.rows for g in ListMyTasksService(today=TODAY).handle(None).groups}
     assert groups["dept_requests"] == []

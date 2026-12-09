@@ -22,6 +22,7 @@ from frontend.core.components import data_table, download_button, empty_state, p
 from frontend.features.woven_costing.components.dialogs import confirm_dialog
 from frontend.features.woven_costing.components.errors import attempt
 from frontend.features.woven_costing.components.flash import set_flash, show_flash, with_mail
+from frontend.features.woven_costing.components.labels import req, required_note
 from frontend.features.woven_costing.components.navigation import open_costsheet, open_job
 from frontend.features.woven_costing.components.numbers import local_dt
 
@@ -112,11 +113,12 @@ class SalesRequestPage(BasePage):
 
     def _form(self, feature: WovenCostingController, department: Department, names: dict[str, str]) -> None:
         with panel("Tạo yêu cầu", icon="📝"), st.form(self.key("form")):
+            required_note()  # BR-174 (2026-12-09)
             c1, c2, c3 = st.columns(3)
-            oc = c1.text_input("Số OC", max_chars=60)
+            oc = c1.text_input(req("Số OC"), max_chars=60)
             item_code = c2.text_input("Mã hàng", max_chars=60)
             buyer = c3.text_input("Khách hàng", max_chars=200)
-            sales = st.selectbox("Sales nhận", list(names), format_func=lambda u: names.get(u, u), index=None,
+            sales = st.selectbox(req("Sales nhận"), list(names), format_func=lambda u: names.get(u, u), index=None,
                                  placeholder="Chọn Sales")  # fmt: skip
             note = st.text_input("Lời nhắn", max_chars=500)
             sent = st.form_submit_button("Gửi yêu cầu", type="primary", icon=":material/send:")

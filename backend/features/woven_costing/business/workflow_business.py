@@ -18,6 +18,7 @@ from backend.features.woven_costing.models.dyeing_job import DyeingJob
 from backend.features.woven_costing.models.enums import CostsheetStatus
 
 S = CostsheetStatus
+FREE_STATUSES = (CostsheetStatus.HUY, CostsheetStatus.DA_THAY_THE)  # BR-169: their OC may be used again
 # BR-30 allowed transitions
 TRANSITIONS = {
     S.NHAP: (S.CHO_DUYET, S.HUY),
@@ -162,6 +163,25 @@ class OcUniqueRule(BaseBusinessRule[Check]):
         return f"OC {target.text} đã được chốt ở costsheet {target.other}."
 
 
+class OcOneCostsheetRule(BaseBusinessRule[Check]):
+    """BR-169 (2026-12-09): target text = OC, other = "<costsheet no> (<status>, Sales <name>)"."""
+
+    code = "BR-169"
+    message = "OC đang thuộc costsheet khác. Mỗi OC chỉ được ở 1 costsheet."
+    field = "oc_no"
+
+    def is_satisfied_by(self, target: Check) -> bool:
+        return target.ok
+
+    def describe_violation(self, target: Check) -> str:
+        return f"OC {target.text} đang thuộc costsheet {target.other}. Mỗi OC chỉ được ở 1 costsheet."
+
+
+def oc_key(value: str) -> str:
+    """BR-114: OCs compare without spaces, upper case."""
+    return "".join((value or "").upper().split())
+
+
 class WorkflowBusiness(BaseBusiness[Check]):
     def rules(self) -> Sequence[BaseBusinessRule[Check]]:
         return (TransitionRule(),)
@@ -236,6 +256,39 @@ class WorkflowBusiness(BaseBusiness[Check]):
             None,
         )
         OcUniqueRule().check(Check(ok=taken is None, text=oc_no, other=taken.costsheet_no if taken else ""))
+
+    def oc_holder(self, oc_no: str, costsheet_no: str, latest: Sequence[Costsheet]) -> Costsheet | None:
+        """BR-169: the latest version of ANOTHER costsheet (not Hủy / Đã thay thế) that already carries this OC."""
+        key = oc_key(oc_no)
+        if not key:
+            return None
+        return next(
+            (o for o in latest
+             if o.costsheet_no != costsheet_no and oc_key(o.oc_no) == key and o.status not in FREE_STATUSES),
+            None,
+        )  # fmt: skip
+
+    def ensure_oc_one_costsheet(self, oc_no: str, costsheet_no: str, latest: Sequence[Costsheet]) -> None:
+        """BR-169: one OC on one costsheet, whatever its status (versions of the same costsheet share it); a new
+        costsheet passes an empty number."""
+        holder = self.oc_holder(oc_no, costsheet_no, latest)
+        other = f"{holder.costsheet_no} ({holder.status.value}, Sales {holder.sales_name})" if holder else ""
+        OcOneCostsheetRule().check(Check(ok=holder is None, text=oc_no, other=other))
+
+    def closed_elsewhere(self, oc_no: str, sheet: Costsheet, every: Sequence[Costsheet]) -> Costsheet | None:
+        """BR-170 c: another costsheet (any version) already Đã chốt đơn with this OC (data saved before 2026-12-09)."""
+        key = oc_key(oc_no)
+        if not key:
+            return None
+        return next(
+            (o for o in every
+             if o.costsheet_no != sheet.costsheet_no and o.status == S.DA_CHOT_DON and oc_key(o.oc_no) == key),
+            None,
+        )  # fmt: skip
+
+    def closes_on_approval(self, sheet: Costsheet, every: Sequence[Costsheet]) -> bool:
+        """BR-170 b: an approved costsheet with an OC closes the order by itself unless the OC is closed elsewhere."""
+        return bool(sheet.oc_no) and self.closed_elsewhere(sheet.oc_no, sheet, every) is None
 
     def main_oc(self, oc_no: str) -> str:
         """BR-40: Main OC = part before the dot."""

@@ -34,13 +34,15 @@ class SaveOcService(BaseService[SaveOcRequest, CostsheetResponse]):
         oc_no = workflow.clean_oc(request.oc_no)
         if oc_no:
             workflow.ensure_oc(oc_no)
-        closing = request.close_order and sheet.status != CostsheetStatus.DA_CHOT_DON
+            workflow.ensure_oc_one_costsheet(oc_no, sheet.costsheet_no, self.repository.latest_versions())  # BR-169
+        # BR-170 a (2026-12-09): "Lưu OC" on an approved costsheet closes the order (no separate "Chốt đơn" button)
+        closing = sheet.status == CostsheetStatus.DA_DUYET
         if closing:
             workflow.ensure_can_close(sheet, oc_no)
         if closing or sheet.status == CostsheetStatus.DA_CHOT_DON:
             if not oc_no:
                 workflow.ensure_can_close(sheet.model_copy(update={"status": CostsheetStatus.DA_DUYET}), oc_no)
-            workflow.ensure_oc_free(oc_no, sheet, self.repository.latest_versions())
+            workflow.ensure_oc_free(oc_no, sheet, self.repository.list_all())
         update = {"oc_no": oc_no}
         if closing:
             update["status"] = CostsheetStatus.DA_CHOT_DON
@@ -58,7 +60,7 @@ class SaveOcService(BaseService[SaveOcRequest, CostsheetResponse]):
         )
         self.logger.info("UC-24 %s OC=%s closed=%s", sheet.label, oc_no, closing)
         message = (
-            f"Đã chốt đơn costsheet {sheet.costsheet_no} với OC {oc_no}."
+            f"Đã lưu OC {oc_no} và chốt đơn costsheet {sheet.costsheet_no}."
             if closing
             else f"Đã lưu OC {oc_no or '(trống)'} cho costsheet {sheet.costsheet_no} v{sheet.version}."
         )
