@@ -43,6 +43,7 @@ class FileYarn(BaseValueObject):
     price: Decimal | None = None
     ratio: Decimal | None = None
     waste_rate: Decimal | None = None
+    tax_rate: Decimal | None = None  # column N "Thuế (%)" of the 2026 12 08 templates (BR-160); None = 0
     twisted: bool = False
     sized: bool = False
 
@@ -123,6 +124,7 @@ class ImportOutcome(BaseValueObject):
     sheet: Costsheet | None = None
     compare: list[CompareRow] = Field(default_factory=list)
     anomalies: list[Anomaly] = Field(default_factory=list)
+    customer_missing: bool = False  # BR-161 (2026-12-08): the file customer cannot be used -> sales choose one
 
 
 class CostsheetImport(BaseEntity):

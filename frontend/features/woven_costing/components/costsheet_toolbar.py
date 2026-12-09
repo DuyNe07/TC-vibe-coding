@@ -6,7 +6,7 @@ from typing import Any
 import streamlit as st
 
 from backend.features.woven_costing import WovenCostingController
-from backend.features.woven_costing.dto.common_dto import CostsheetAction
+from backend.features.woven_costing.dto.common_dto import CostsheetAction, CostsheetStatus
 from backend.features.woven_costing.dto.costsheet_dto import (
     CostsheetActionRequest,
     CostsheetInputRequest,
@@ -14,13 +14,14 @@ from backend.features.woven_costing.dto.costsheet_dto import (
     SaveOcRequest,
 )
 from frontend.core.base_page import BasePage
+from frontend.features.woven_costing.components.costsheet_order import order_missing
 from frontend.features.woven_costing.components.costsheet_request import build_input_request
 from frontend.features.woven_costing.components.dialogs import ActionResult, confirm_dialog
 from frontend.features.woven_costing.components.errors import attempt
 from frontend.features.woven_costing.components.fabric_form import override_dialog
 from frontend.features.woven_costing.components.flash import set_flash, with_mail
 from frontend.features.woven_costing.components.label_dialog import label_dialog
-from frontend.features.woven_costing.components.labels import pct_text
+from frontend.features.woven_costing.components.labels import MISSING_KEY, mark_missing, missing_banner, pct_text
 from frontend.features.woven_costing.components.working import DIRTY, replace_working
 
 A = CostsheetAction
@@ -35,7 +36,6 @@ BUTTONS: tuple[tuple[CostsheetAction, str, str, bool], ...] = (
     (A.COPY, "Sao chép", ":material/content_copy:", False),
     (A.NEW_VERSION, "Tạo phiên bản mới", ":material/add_circle:", False),
     (A.SAVE_OC, "Lưu OC", ":material/tag:", False),
-    (A.CLOSE_ORDER, "Chốt đơn", ":material/verified:", False),
     (A.CANCEL, "Hủy", ":material/block:", False),
     (A.PRINT_LABEL, "In nhãn", ":material/print:", False),
     (A.CONFIRM_YARN_PRICES, "Xác nhận giá sợi hôm nay", ":material/event_available:", False),
@@ -79,6 +79,11 @@ def toolbar(page: BasePage, feature: WovenCostingController, w: CostsheetRespons
         set_flash(state, response.message or default_message, warning_hint(response))
         st.rerun()
 
+    if state.get(MISSING_KEY):  # BR-174 (2026-12-09): one message above the buttons, kept current
+        missing = order_missing(values) if w.editable else []
+        mark_missing(state, missing)
+        if missing:
+            missing_banner(missing)
     clicked: dict[CostsheetAction, bool] = {}
     with st.container(horizontal=True, gap="small"):
         for action, text_label, icon, primary in shown:
@@ -88,6 +93,13 @@ def toolbar(page: BasePage, feature: WovenCostingController, w: CostsheetRespons
             if action == A.SAVE_DRAFT and state.get(DIRTY):
                 st.caption(f":orange[{UNSAVED}]")
     key = page.key(f"dialog.{w.id}")
+    if (clicked.get(A.SAVE_DRAFT) or clicked.get(A.SUBMIT)) and w.editable:
+        missing = order_missing(values)
+        mark_missing(state, missing)
+        if missing and clicked.get(A.SUBMIT):  # BR-174: Gửi duyệt waits until every mandatory cell is typed
+            st.rerun()
+        if missing:  # a draft may be saved unfinished: the list is shown after saving
+            set_flash(state, "", [f"Chưa nhập đủ: {', '.join(missing)}."])
     if clicked.get(A.SAVE_DRAFT):
         apply(attempt(lambda: feature.save_draft(request())), f"Đã lưu nháp costsheet {label}.")
     if clicked.get(A.CONFIRM_YARN_PRICES):
@@ -100,10 +112,15 @@ def toolbar(page: BasePage, feature: WovenCostingController, w: CostsheetRespons
             f"Đã tạo phiên bản {w.version + 1} của costsheet {w.costsheet_no}.",
         )
     if clicked.get(A.SAVE_OC):
-        apply(
-            attempt(lambda: feature.save_oc(SaveOcRequest(costsheet_id=w.id, oc_no=oc_no, close_order=False))),
-            "Đã lưu OC.",
-        )
+        if w.status == CostsheetStatus.DA_DUYET:  # BR-170 a (2026-12-09): "Lưu OC" on Đã duyệt closes the order
+            confirm_dialog(
+                state, f"{key}.close", "Lưu OC và chốt đơn",
+                f"Lưu OC và chốt đơn costsheet {label} với OC {oc_no or '(trống)'}? Sau khi chốt, phiếu không hủy "
+                "được.", "Lưu OC và chốt đơn",
+                act(lambda _: feature.save_oc(SaveOcRequest(costsheet_id=w.id, oc_no=oc_no))),
+            )  # fmt: skip
+        else:
+            apply(attempt(lambda: feature.save_oc(SaveOcRequest(costsheet_id=w.id, oc_no=oc_no))), "Đã lưu OC.")
     if clicked.get(A.SUBMIT):
         confirm_dialog(
             state, f"{key}.submit", "Gửi duyệt", f"Lưu các thay đổi và gửi duyệt costsheet {label}?", "Gửi duyệt",
@@ -129,11 +146,6 @@ def toolbar(page: BasePage, feature: WovenCostingController, w: CostsheetRespons
             state, f"{key}.recall", "Rút lại costsheet", f"Rút costsheet {label} về Nháp để sửa?", "Rút lại",
             act(lambda reason: feature.recall_costsheet(CostsheetActionRequest(costsheet_id=w.id, reason=reason))),
             reason_label="Lý do rút lại (không bắt buộc)",
-        )  # fmt: skip
-    if clicked.get(A.CLOSE_ORDER):
-        confirm_dialog(
-            state, f"{key}.close", "Chốt đơn", f"Chốt đơn costsheet {label} với OC {oc_no or '(trống)'}?", "Chốt đơn",
-            act(lambda _: feature.save_oc(SaveOcRequest(costsheet_id=w.id, oc_no=oc_no, close_order=True))),
         )  # fmt: skip
     if clicked.get(A.CANCEL):
         confirm_dialog(

@@ -154,8 +154,9 @@ class CostingBusiness(BaseBusiness[Check]):
         width = num(specs.greige_width_cm)
         lines = [yarns.line_cost(line, greige_kg, width, rate, p) for line in sheet.yarn_lines]
         if sheet.sale_form == SaleForm.WEAVING_JOB:  # BR-89: the customer gives the yarn -> kg kept, no cost
-            lines = [line.model_copy(update={"amount": ZERO}) for line in lines]
+            lines = [line.model_copy(update={"amount": ZERO, "tax_amount": ZERO}) for line in lines]
         yarn_total = sum((line.amount for line in lines), ZERO)
+        yarn_tax = sum((line.tax_amount for line in lines), ZERO)  # BR-160
         twist_estimated = sum((line.twist_estimate_kg for line in lines), ZERO)
         twist_entered = sum((num(t.quantity_kg) for t in sheet.twist_lines), ZERO)
         if twist_estimated > 0 or twist_entered > 0:
@@ -170,7 +171,10 @@ class CostingBusiness(BaseBusiness[Check]):
             dye = dyeing.calculate(finished_kg, m_kg_finished)
         warnings += dye.warnings
         dyeing_total = finished_needed * dye.per_m
-        bc_liq = ZERO if sheet.sale_form in JOB_FORMS else pricing.bc_liquidation(greige_m, finished_needed, order_m, p)
+        job = sheet.sale_form in JOB_FORMS  # BR-89, BR-90: no B/C liquidation
+        dyed = sheet.sale_form == SaleForm.DYED
+        bc_m = ZERO if job else pricing.bc_meters(greige_m, greige_bc, finished_needed, order_m, dyed)
+        bc_liq = ZERO if job else pricing.bc_liquidation(bc_m, p)
         if sheet.sale_form == SaleForm.DYED:
             total = num(sheet.greige_buy_price) * greige_m + dyeing_total - bc_liq
         elif sheet.sale_form == SaleForm.DYEING_JOB:  # BR-90: the customer gives the greige
@@ -213,6 +217,7 @@ class CostingBusiness(BaseBusiness[Check]):
             finished_bc_rate=finished_bc,
             yarn_ratio_total=ratio_total,
             yarn_total=yarn_total,
+            yarn_tax_total=yarn_tax,
             twist_estimated_kg=twist_estimated,
             twist_entered_kg=twist_entered,
             warp_ends_total=weaving.warp_ends_total,
@@ -226,6 +231,7 @@ class CostingBusiness(BaseBusiness[Check]):
             dyeing_per_m=dye.per_m,
             dyeing_total=dyeing_total,
             bc_liquidation=bc_liq,
+            bc_meters=bc_m,
             total_cost=total,
             unit_cost_vnd=unit,
             cogs_extra_total=cogs_extra,

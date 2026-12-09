@@ -72,6 +72,28 @@ class ApprovalBusiness(BaseBusiness[Costsheet]):
             update={"status": S.DA_DUYET, "approved_by": who, "approved_by_name": name, "approved_at": utc_now()}
         )
 
+    def close_on_approval(
+        self, sheet: Costsheet, every: Sequence[Costsheet], who: str, name: str
+    ) -> tuple[Costsheet, CostsheetHistory | None]:
+        """BR-170 b (2026-12-09): an approved costsheet with an OC becomes Đã chốt đơn, unless the OC is already
+        closed on another costsheet (then it stays Đã duyệt and the page shows a notice, BR-170 c)."""
+        from backend.features.woven_costing.business.workflow_business import WorkflowBusiness
+
+        if sheet.status != S.DA_DUYET or not WorkflowBusiness().closes_on_approval(sheet, every):
+            return sheet, None
+        closed = sheet.model_copy(update={"status": S.DA_CHOT_DON})
+        history = CostsheetHistory(
+            costsheet_no=sheet.costsheet_no, version=sheet.version, action=HistoryAction.CLOSE_ORDER, by=who,
+            by_name=name, comment=sheet.oc_no,
+        )  # fmt: skip
+        return closed, history
+
+    def approved_message(self, sheet: Costsheet) -> str:
+        """UC-21 output (2026-12-09: closing the order on approval is said too)."""
+        if sheet.status == S.DA_CHOT_DON:
+            return f"Đã duyệt và chốt đơn costsheet {sheet.costsheet_no} v{sheet.version} với OC {sheet.oc_no}."
+        return f"Đã duyệt costsheet {sheet.costsheet_no} v{sheet.version}."
+
     def approved_job(self, job: DyeingJob, who: str, name: str) -> DyeingJob:
         return job.model_copy(
             update={"status": S.DA_DUYET, "approved_by": who, "approved_by_name": name, "approved_at": utc_now()}

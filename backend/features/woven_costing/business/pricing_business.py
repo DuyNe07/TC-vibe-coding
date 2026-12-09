@@ -42,11 +42,18 @@ class PricingBusiness(BaseBusiness[Check]):
         """BR-29: FOB, EXW, FCA -> F&I = 0 (the field is hidden)."""
         return ZERO if price_type in FREIGHT_HIDDEN else freight
 
-    def bc_liquidation(
-        self, greige_m: Decimal, finished_needed: Decimal, order_m: Decimal, p: ParameterValues
+    def bc_meters(
+        self, greige_m: Decimal, greige_bc: Decimal, finished_needed: Decimal, order_m: Decimal, dyed: bool
     ) -> Decimal:
-        """BR-27: (greige m - finished needed) x B/C price + (finished needed - order m) x B/C price."""
-        return (greige_m - finished_needed) * p.bc_fabric_price + (finished_needed - order_m) * p.bc_fabric_price
+        """BR-27 (changed 2026-12-08, sales e-mail + Excel 2026 12 08 cell E15): only the B/C fabric really sold =
+        greige m x %B/C greige + (finished needed - order m); "Vải Nhuộm" has no greige B/C (BR-18). The dyeing loss
+        and the shrinkage are not fabric that can be sold. Before: (greige m - finished needed) + (finished - order)."""
+        greige_bc_m = ZERO if dyed else greige_m * greige_bc
+        return greige_bc_m + (finished_needed - order_m)
+
+    def bc_liquidation(self, bc_meters: Decimal, p: ParameterValues) -> Decimal:
+        """BR-27: B/C meters sold x B/C liquidation price (one price for greige and finished B/C, like Excel L43)."""
+        return bc_meters * p.bc_fabric_price
 
     def sell_price_vnd(self, price: PriceInput, rate: Decimal) -> Decimal:
         """BR-28: sell price x exchange rate when typed in USD."""

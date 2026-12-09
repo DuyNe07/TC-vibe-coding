@@ -24,7 +24,15 @@ from backend.features.woven_costing.dto.revenue_dto import (
     RevenueReportResponse,
 )
 from frontend.core.base_page import BasePage
-from frontend.core.components import data_table, download_button, empty_state, file_upload, panel, stat_row
+from frontend.core.components import (
+    data_table,
+    download_button,
+    editable_table,
+    empty_state,
+    file_upload,
+    panel,
+    stat_row,
+)
 from frontend.core.formatting import format_number
 from frontend.features.woven_costing.components.dialogs import confirm_dialog
 from frontend.features.woven_costing.components.errors import attempt
@@ -32,6 +40,8 @@ from frontend.features.woven_costing.components.flash import set_flash, show_fla
 from frontend.features.woven_costing.components.numbers import local_dt
 
 DEPARTMENT = "rev.department"
+SENT = "rev.sent"  # message of the last "Gửi yêu cầu Sales", shown under that button
+SENT_ROUND = "rev.sent_round"  # grows after each successful send: the ticks of the table are cleared
 PREVIEW = "rev.preview"  # (file name, month, year, RevenueReportResponse) of the file being checked
 COSTS = (("Nhân công", "labor"), ("Khấu hao", "depreciation"), ("Điện", "power"), ("Vật tư", "material"),
          ("CPQL", "overhead"), ("Hóa chất", "chemical"), ("Nhiên liệu", "fuel"), ("GC ngoài", "outsourcing"))  # fmt: skip
@@ -41,6 +51,18 @@ REVIEW_DEPARTMENT = {
     ReportDepartment.WEAVING_HCM: Department.WEAVING_HCM,  # BR-125 (2026-12-02)
 }
 MONEY = st.column_config.NumberColumn(format="localized")
+
+
+def _sales_labels(people: list[tuple[str, str]]) -> dict[str, str]:
+    """BR-172: username -> name shown in "Sales nhận" (name + username when two people share a name)."""
+    names: dict[str, str] = {}
+    for username, name in people:
+        if username:
+            names.setdefault(username, name or username)
+    count: dict[str, int] = {}
+    for name in names.values():
+        count[name] = count.get(name, 0) + 1
+    return {u: (n if count[n] == 1 else f"{n} ({u})") for u, n in names.items()}
 
 
 def _previous_month(today: date) -> tuple[int, int]:
@@ -107,6 +129,9 @@ class RevenueReportPage(BasePage):
         if data.message:
             st.warning(data.message, icon="⚠️")
         locked = data.status == ReportStatus.LOCKED
+        if data.newly_priced and not locked:  # BR-173 (2026-12-09)
+            st.warning(f"Đã có giá cho {data.newly_priced} OC trước đây chưa có đơn giá. Bấm \"Tính lại báo cáo\" "
+                       "để cập nhật.", icon=":material/update:")  # fmt: skip
         shown = self._upload(feature, request.model_copy(update={"department": department}), data, locked)
         self._report(feature, department, shown, data.exchange_rate)
         self._actions(feature, request.model_copy(update={"department": department}), data, locked)
@@ -135,6 +160,18 @@ class RevenueReportPage(BasePage):
                 )
                 save = st.button("Lưu báo cáo", type="primary", icon=":material/save:", key=self.key("save"),
                                  disabled=preview is None)  # fmt: skip
+                recalc = data.exists and st.button(
+                    "Tính lại báo cáo",
+                    icon=":material/refresh:",
+                    key=self.key("recalc"),
+                    help="Ghép lại đơn giá cho các OC của file đã lưu, không cần tải file lại.",
+                )  # UC-101 (2026-12-09)
+            if recalc:
+                done = attempt(lambda: feature.recalculate_revenue_report(request))
+                if done is not None:
+                    self.state.pop(PREVIEW)
+                    set_flash(self.state, *with_mail(done))
+                    st.rerun()
             if check and file is not None:
                 file_request = RevenueFileRequest(file=file, **request.model_dump())
                 result = attempt(lambda: feature.preview_revenue_report(file_request))
@@ -200,36 +237,64 @@ class RevenueReportPage(BasePage):
             money = {c: MONEY for c in _row(data.lines[0]) if "(đ" in c or c in ("Tổng đ/m", "Sản lượng (m)")}
             data_table([_row(x) for x in rows], column_config=money)
         with gaps:
-            self._missing(feature, department, missing)
+            self._missing(feature, department, missing, data)
 
     def _missing(self, feature: WovenCostingController, department: ReportDepartment,
-                 missing: list[RevenueLineDTO]) -> None:  # fmt: skip
+                 missing: list[RevenueLineDTO], data: RevenueReportResponse) -> None:  # fmt: skip
+        """BR-172 (2026-12-09): one "Sales nhận" per row (filled in advance), one request per ticked row."""
         if not missing:
             st.success("Mọi OC đều có đơn giá.", icon="✅")
             return
-        picked = data_table(
-            [{"_i": n, "Số OC": x.oc_no, "Mặt hàng": x.item_code, "Sản lượng (m)": x.meters, "Lý do": x.note}
-             for n, x in enumerate(missing)],
-            column_order=["Số OC", "Mặt hàng", "Sản lượng (m)", "Lý do"], selection="multi", key=self.key("missing"),
+        labels = _sales_labels([(u.username, u.name) for u in data.sales_users]
+                               + [(x.suggest_sales_username, x.suggest_sales_name) for x in missing])  # fmt: skip
+        by_label = {label: username for username, label in labels.items()}
+        rows = [{"_i": n, "Chọn": False, "Số OC": x.oc_no, "Mặt hàng": x.item_code, "Khách hàng": x.customer,
+                 "Sản lượng (m)": x.meters, "Lý do": x.note,
+                 "Sales nhận": labels.get(x.suggest_sales_username) if x.suggest_sales_username else None,
+                 "Trạng thái": f"Đã gửi {x.open_request_no}" if x.open_request_no else ""}
+                for n, x in enumerate(missing)]  # fmt: skip
+        st.caption(
+            'Tick các dòng cần gửi, kiểm tra cột "Sales nhận" rồi bấm "Gửi yêu cầu Sales". Cột có dấu * là bắt buộc.'
+        )
+        # the round grows after every successful send, so the table comes back without ticks (fix 2026-12-09)
+        version = f"{data.month}.{data.year}.{department.value}.{len(missing)}.{self.state.get(SENT_ROUND, 0)}"
+        edited = editable_table(
+            rows, key=self.key(f"missing.{version}"),
+            column_order=["Chọn", "Số OC", "Mặt hàng", "Khách hàng", "Sản lượng (m)", "Lý do", "Sales nhận",
+                          "Trạng thái"],
+            column_config={
+                "Chọn": st.column_config.CheckboxColumn("Chọn", width="small"),
+                "Sales nhận": st.column_config.SelectboxColumn("Sales nhận *", options=sorted(by_label),
+                                                               width="medium"),
+                "Sản lượng (m)": MONEY,
+            },
+            disabled=["Số OC", "Mặt hàng", "Khách hàng", "Sản lượng (m)", "Lý do", "Trạng thái"],
         )  # fmt: skip
+        picked = [r for r in edited if r.get("Chọn")]
+        send = st.button(f"Gửi yêu cầu Sales ({len(picked)})", icon=":material/send:", key=self.key("send"),
+                         disabled=not picked)  # fmt: skip
+        show_flash(self.state, SENT)  # the result of the last send, right under the button (fix 2026-12-09)
+        if not send:
+            return
+        note = f"Báo cáo doanh thu tháng {data.month:02d}/{data.year}: OC chưa có đơn giá"
+        items = [CreateRequestItemDTO(kind=RequestKind.PRICE_OC, oc_no=missing[int(r["_i"])].oc_no,
+                                      item_code=missing[int(r["_i"])].item_code,
+                                      buyer=missing[int(r["_i"])].customer,
+                                      sales_username=by_label.get(r.get("Sales nhận") or "", ""), note=note)
+                 for r in picked]  # fmt: skip
         review = REVIEW_DEPARTMENT[department]
-        with st.container(horizontal=True, gap="small", vertical_alignment="bottom"):
-            sales = st.text_input("Sales nhận (tên đăng nhập)", max_chars=60, key=self.key("sales"))
-            send = st.button(f"Gửi yêu cầu Sales ({len(picked)})", icon=":material/send:", key=self.key("send"),
-                             disabled=not picked or not (sales or "").strip())  # fmt: skip
-        if send:
-            items = [CreateRequestItemDTO(kind=RequestKind.PRICE_OC, oc_no=missing[int(p["_i"])].oc_no,
-                                          item_code=missing[int(p["_i"])].item_code,
-                                          sales_username=(sales or "").strip(),
-                                          note="Báo cáo doanh thu: OC chưa có đơn giá") for p in picked]  # fmt: skip
-            result = attempt(lambda: feature.create_sales_requests(CreateRequestsRequest(department=review,
-                                                                                          items=items)))  # fmt: skip
-            if result is not None:
-                for failed in result.failed:
-                    st.error(failed, icon="⛔")
-                if result.created:
-                    set_flash(self.state, *with_mail(result))
-                    st.rerun()
+        result = attempt(lambda: feature.create_sales_requests(CreateRequestsRequest(department=review, items=items,
+                                                                                      from_report=True)))  # fmt: skip
+        if result is None:
+            return
+        if not result.created:
+            for failed in result.failed:
+                st.error(failed, icon="⛔")
+            return
+        message, warnings = with_mail(result)
+        set_flash(self.state, message, [*result.failed, *warnings], key=SENT)
+        self.state.set(SENT_ROUND, self.state.get(SENT_ROUND, 0) + 1)
+        st.rerun()
 
     # ---- UC-67 / UC-68 ----------------------------------------------------------------------------------------------
     def _actions(self, feature: WovenCostingController, request: RevenueReportRequest, data: RevenueReportResponse,

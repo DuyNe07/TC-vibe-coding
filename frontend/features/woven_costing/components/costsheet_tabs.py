@@ -25,10 +25,11 @@ from frontend.features.woven_costing.components.marks import apply_table, headin
 from frontend.features.woven_costing.components.numbers import local_dt
 
 WARP = YarnDirection.WARP.value
-YARN_EDITABLE = ["Đơn vị giá", "Giá", "Sợi cặn (%)", "Se"]
+YARN_EDITABLE = ["Đơn vị giá", "Giá", "Sợi cặn (%)", "Thuế (%)", "Se"]
 YARN_COLUMNS = [
     "Hướng", "STT", "Tên sợi", "T/M", "Tỷ lệ (%)", "Đơn vị giá", "Giá", "Giá (đ/kg)", "Ngày nhập giá", "Giá hết hạn",
-    "Sợi cặn (%)", "Se", "Hồ", "Lý do gợi ý Hồ", "Tiêu hao (%)", "Lượng sợi (kg)", "Thành tiền (đ)",
+    "Sợi cặn (%)", "Thuế (%)", "Se", "Hồ", "Lý do gợi ý Hồ", "Tiêu hao (%)", "Lượng sợi (kg)", "Tiền thuế (đ)",
+    "Thành tiền (đ)",
 ]  # fmt: skip
 YARN_CONFIG = {
     "Hướng": st.column_config.TextColumn("Hướng", width="small", pinned=True),
@@ -36,16 +37,19 @@ YARN_CONFIG = {
     "Tên sợi": st.column_config.TextColumn("Tên sợi", width="large"),
     "T/M": st.column_config.TextColumn("T/M", width="small"),
     "Tỷ lệ (%)": st.column_config.NumberColumn("Tỷ lệ (%)", format="%.2f"),
-    "Đơn vị giá": st.column_config.SelectboxColumn("Đơn vị giá", options=enum_values(Currency), required=True),
-    "Giá": st.column_config.NumberColumn("Giá", min_value=0, format="%.4f", help="USD/kg hoặc đ/kg"),
+    "Đơn vị giá": st.column_config.SelectboxColumn("Đơn vị giá *", options=enum_values(Currency), required=True),
+    "Giá": st.column_config.NumberColumn("Giá *", min_value=0, format="%.4f", help="USD/kg hoặc đ/kg (bắt buộc)"),
     "Giá (đ/kg)": st.column_config.NumberColumn("Giá (đ/kg)", format="localized"),
     "Ngày nhập giá": st.column_config.DateColumn("Ngày nhập giá", format="DD/MM/YYYY"),
     "Giá hết hạn": st.column_config.TextColumn("Giá hết hạn", width="small"),
     "Sợi cặn (%)": st.column_config.NumberColumn("Sợi cặn (%)", min_value=0, max_value=99.99, format="%.2f"),
+    # BR-160 (2026-12-08): tax on the yarn purchase, 0 when the yarn is bought without tax
+    "Thuế (%)": st.column_config.NumberColumn("Thuế (%)", min_value=0, max_value=99.99, format="%.2f"),
     "Se": st.column_config.CheckboxColumn("Se"),
     "Hồ": st.column_config.CheckboxColumn("Hồ", disabled=True),
     "Tiêu hao (%)": st.column_config.NumberColumn("Tiêu hao (%)", format="%.2f"),
     "Lượng sợi (kg)": st.column_config.NumberColumn("Lượng sợi (kg)", format="%.2f"),
+    "Tiền thuế (đ)": st.column_config.NumberColumn("Tiền thuế (đ)", format="localized"),
     "Thành tiền (đ)": st.column_config.NumberColumn("Thành tiền (đ)", format="localized"),
 }
 YARN_WASTE_PRICE_CODE = "yarn_waste_price"
@@ -102,11 +106,13 @@ def yarn_tab(page: BasePage, w: CostsheetResponse, sfx: str) -> list[dict[str, A
             "Ngày nhập giá": y.price_entered_on,
             "Giá hết hạn": FLAG if y.price_expired else "",
             "Sợi cặn (%)": to_pct(y.waste_rate),
+            "Thuế (%)": to_pct(y.tax_rate),
             "Se": y.is_twisted,
             "Hồ": y.is_sized,
             "Lý do gợi ý Hồ": y.size_suggest_reason,
             "Tiêu hao (%)": to_pct(y.loss_rate),
             "Lượng sợi (kg)": num(y.yarn_kg),
+            "Tiền thuế (đ)": num(y.tax_amount),
             "Thành tiền (đ)": num(y.amount),
         }
         for y in lines
@@ -127,6 +133,7 @@ def yarn_tab(page: BasePage, w: CostsheetResponse, sfx: str) -> list[dict[str, A
                 "price_currency": r.get("Đơn vị giá") or Currency.USD.value,
                 "price_input": dec(r.get("Giá")),
                 "waste_rate": from_pct(r.get("Sợi cặn (%)")),
+                "tax_rate": from_pct(r.get("Thuế (%)")),
                 "is_twisted": bool(r.get("Se")),
                 "is_sized": bool(sized_all) and r["Hướng"] == WARP,
             }

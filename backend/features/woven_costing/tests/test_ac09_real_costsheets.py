@@ -15,6 +15,7 @@ from decimal import Decimal
 import pytest
 
 from backend.features.woven_costing.business.costing_business import CostingBusiness
+from backend.features.woven_costing.business.pricing_business import PricingBusiness
 from backend.features.woven_costing.constants import STAGE_SINGEING
 from backend.features.woven_costing.models.cost_items import CostItems
 from backend.features.woven_costing.models.costing_context import CostingContext
@@ -166,18 +167,40 @@ R4 = _sheet(
     price=PriceInput(sell_price_currency=VND, sell_price_input=D(51500)),
 )  # fmt: skip
 
+# GP% / OP% saved in the 4 files (Excel 2026 07 01, old B/C formula in E15).
 CASES = [
     ("EM3579", R1, "19.17", "11.01"),
     ("TM01510696", R3, "15.20", "6.64"),
     ("EF3532", R2, "19.99", "11.92"),
     ("EM04150201", R4, "23.02", "15.26"),
 ]
+# Extension 2026-12-08 (BR-27): the same inputs with the B/C formula of Excel 2026 12 08 (E15 = greige m x %B/C
+# greige + (finished needed - order m)); only the B/C liquidation changes, the Mộc file EM3579 does not move.
+CASES_20261208 = [
+    ("EM3579", R1, "19.17", "11.01"),
+    ("TM01510696", R3, "14.61", "6.00"),
+    ("EF3532", R2, "18.62", "10.40"),
+    ("EM04150201", R4, "20.79", "12.80"),
+]
 
 
-@pytest.mark.parametrize(("name", "sheet", "gp", "op"), CASES, ids=[c[0] for c in CASES])
-def test_ac09_real_costsheets_match_excel(name: str, sheet: Costsheet, gp: str, op: str) -> None:
+def _check(name: str, sheet: Costsheet, gp: str, op: str) -> None:
     context = CostingContext(costsheet=sheet, tables=_tables(), params=ParameterValues())
     result = CostingBusiness().calculate(context)
     assert result.calculated
     assert abs(result.gp_pct * 100 - D(gp)) <= D("0.01"), (name, result.gp_pct)
     assert abs(result.op_pct * 100 - D(op)) <= D("0.01"), (name, result.op_pct)
+
+
+@pytest.mark.parametrize(("name", "sheet", "gp", "op"), CASES_20261208, ids=[c[0] for c in CASES_20261208])
+def test_ac09_real_costsheets_match_excel(name: str, sheet: Costsheet, gp: str, op: str) -> None:
+    _check(name, sheet, gp, op)
+
+
+@pytest.mark.parametrize(("name", "sheet", "gp", "op"), CASES, ids=[c[0] for c in CASES])
+def test_ac09_files_match_with_the_old_bc_formula(
+    name: str, sheet: Costsheet, gp: str, op: str, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """Everything but the B/C term still gives exactly the numbers saved in the files (old E15 put back)."""
+    monkeypatch.setattr(PricingBusiness, "bc_meters", lambda self, g, gbc, f, o, dyed: (g - f) + (f - o))
+    _check(name, sheet, gp, op)

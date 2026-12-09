@@ -24,7 +24,8 @@ class YarnLineResult(BaseValueObject):
     seq: int
     loss_rate: Decimal = ZERO
     yarn_kg: Decimal = ZERO
-    amount: Decimal = ZERO
+    amount: Decimal = ZERO  # includes the yarn tax (BR-160)
+    tax_amount: Decimal = ZERO  # BR-160 (2026-12-08): yarn kg x price x tax rate
     twist_estimate_kg: Decimal = ZERO
 
 
@@ -96,6 +97,7 @@ class CostsheetResult(BaseValueObject):
     finished_bc_rate: Decimal = ZERO
     yarn_ratio_total: Decimal = ZERO
     yarn_total: Decimal = ZERO
+    yarn_tax_total: Decimal = ZERO  # BR-160 (2026-12-08): part of yarn_total
     twist_estimated_kg: Decimal = ZERO
     twist_entered_kg: Decimal = ZERO
     warp_ends_total: Decimal = ZERO
@@ -109,6 +111,7 @@ class CostsheetResult(BaseValueObject):
     dyeing_per_m: Decimal = ZERO
     dyeing_total: Decimal = ZERO
     bc_liquidation: Decimal = ZERO
+    bc_meters: Decimal | None = None  # BR-27 (2026-12-08): B/C meters sold; None = result stored before
     total_cost: Decimal = ZERO
     unit_cost_vnd: Decimal = ZERO
     cogs_extra_total: Decimal = ZERO

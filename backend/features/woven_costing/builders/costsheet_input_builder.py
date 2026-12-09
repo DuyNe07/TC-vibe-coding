@@ -160,6 +160,7 @@ class CostsheetInputBuilder(BaseBuilder[Costsheet]):
                         "price_input": new.price_input,
                         "price_entered_on": entered_on,
                         "waste_rate": new.waste_rate if new.waste_rate is not None else ZERO,
+                        "tax_rate": new.tax_rate if new.tax_rate is not None else ZERO,  # BR-160
                         "is_twisted": new.is_twisted,
                         "is_sized": new.is_sized and line.direction == YarnDirection.WARP,
                     }
@@ -196,6 +197,8 @@ class CostsheetInputBuilder(BaseBuilder[Costsheet]):
             "style": d.style,
             "sale_form": d.sale_form,
             "greige_buy_price": d.greige_buy_price,
+            "greige_buy_currency": d.greige_buy_currency,  # BR-175
+            "greige_buy_input": d.greige_buy_input if d.greige_buy_input is not None else d.greige_buy_price,
             "delivery_date": d.delivery_date,
             "costing_date": d.costing_date or self.sheet.costing_date,
             "tcfno": (d.tcfno or self.sheet.tcfno).strip().upper(),

@@ -13,11 +13,12 @@ from backend.features.woven_costing.business.costing_business import CostingBusi
 from backend.features.woven_costing.business.fabric_business import FabricBusiness, FabricExistsRule
 from backend.features.woven_costing.business.hint_business import WEFT_TWIST, HintBusiness
 from backend.features.woven_costing.business.master_business import MasterBusiness
+from backend.features.woven_costing.business.numbers import round_half_up
 from backend.features.woven_costing.business.submission_business import SubmissionBusiness
 from backend.features.woven_costing.business.workflow_business import WorkflowBusiness
 from backend.features.woven_costing.business.yarn_cost_business import YarnCostBusiness
 from backend.features.woven_costing.constants import MAX_TWIST_LINES
-from backend.features.woven_costing.exceptions import WovenCostingError
+from backend.features.woven_costing.exceptions import CostsheetValidationError, WovenCostingError
 from backend.features.woven_costing.models.access import CREATORS, USE_CASE_ROLES
 from backend.features.woven_costing.models.checks import Check
 from backend.features.woven_costing.models.costing_context import CostingContext
@@ -25,7 +26,13 @@ from backend.features.woven_costing.models.costing_data import CostingData
 from backend.features.woven_costing.models.costsheet import APPROVED_STATUSES, Costsheet
 from backend.features.woven_costing.models.costsheet_input import TwistLine
 from backend.features.woven_costing.models.costsheet_result import CostsheetResult, CostWarning
-from backend.features.woven_costing.models.enums import NO_WEAVING_FORMS, CostsheetAction, CostsheetStatus, FabricSource
+from backend.features.woven_costing.models.enums import (
+    NO_WEAVING_FORMS,
+    CostsheetAction,
+    CostsheetStatus,
+    Currency,
+    FabricSource,
+)
 from backend.features.woven_costing.models.norm_set import NormSet
 from backend.features.woven_costing.models.parameter_set import APPLIED_CODES, ParameterSet
 
@@ -56,6 +63,16 @@ class CostsheetBusiness(BaseBusiness[Costsheet]):
         MasterBusiness().ensure_in_force(found, day)
         assert found is not None  # guarded above
         return found
+
+    def greige_price_vnd(self, sheet: Costsheet, rate: Decimal) -> Decimal | None:
+        """BR-175 (2026-12-09): greige price bought outside in đ/m; USD/m × the costsheet rate, rounded to the đồng.
+        A costsheet saved before has no typed value: its đ/m price stays."""
+        typed = sheet.greige_buy_input
+        if typed is None:
+            return sheet.greige_buy_price
+        if sheet.greige_buy_currency == Currency.USD:
+            return round_half_up(typed * rate, 0)
+        return typed
 
     def rate_on(self, data: CostingData, day: date) -> Decimal:
         """BR-61: rate of the month / year of the costing date."""
@@ -101,6 +118,7 @@ class CostsheetBusiness(BaseBusiness[Costsheet]):
         sheet = sheet.model_copy(
             update={
                 "exchange_rate": rate,
+                "greige_buy_price": self.greige_price_vnd(sheet, rate),  # BR-175 (2026-12-09)
                 "norm_set_code": norms.norm_set_code,
                 "parameter_set_date": params.effective_from,
                 "parameter_overrides": overrides,
@@ -170,6 +188,13 @@ class CostsheetBusiness(BaseBusiness[Costsheet]):
         fabric = FabricBusiness()
         code = fabric.ensure_code(sheet.tcfno)
         FabricExistsRule().check(Check(ok=fabric_exists, text=code))
+        self.check_yarn_tax(sheet)
+
+    def check_yarn_tax(self, sheet: Costsheet) -> None:
+        """BR-160 (2026-12-08): every yarn tax rate is 0 <= x < 100%, otherwise nothing is saved."""
+        errors = YarnCostBusiness().tax_errors(sheet.yarn_lines)
+        if errors:
+            raise CostsheetValidationError("\n".join(errors), details=errors)
 
     def superseded(self, approved: Costsheet, versions: list[Costsheet]) -> list[Costsheet]:
         """UC-23 step 3 / BR-30: when version n+1 is approved, older approved / closed versions -> Đã thay thế."""
@@ -207,8 +232,7 @@ class CostsheetBusiness(BaseBusiness[Costsheet]):
             actions.append(A.NEW_VERSION)
         if owner and sheet.status in OC_STATUSES:
             actions.append(A.SAVE_OC)
-        if owner and sheet.status == S.DA_DUYET:
-            actions.append(A.CLOSE_ORDER)
+        # BR-170 (2026-12-09): no separate "Chốt đơn" button, "Lưu OC" on Đã duyệt closes the order
         if owner and sheet.status not in NOT_CANCELLABLE:
             actions.append(A.CANCEL)
         if access.has_any(user, USE_CASE_ROLES["UC-26"]):

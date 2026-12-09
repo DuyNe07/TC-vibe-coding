@@ -18,6 +18,7 @@ from backend.features.woven_costing.models.costsheet_input import (
 from backend.features.woven_costing.models.costsheet_result import CostsheetResult
 from backend.features.woven_costing.models.enums import (
     CostsheetStatus,
+    Currency,
     DyePlant,
     FabricSource,
     HistoryAction,
@@ -60,6 +61,8 @@ class Costsheet(BaseEntity):
     style: str = Field(default="", max_length=100)
     sale_form: SaleForm | None = None
     greige_buy_price: Decimal | None = None
+    greige_buy_currency: Currency = Currency.VND  # BR-175 (2026-12-09)
+    greige_buy_input: Decimal | None = None  # BR-175: typed value (VND/m or USD/m); None = greige_buy_price (VND)
     delivery_date: date | None = None
     sales_username: str = ""
     sales_name: str = ""

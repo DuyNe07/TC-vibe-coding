@@ -131,3 +131,41 @@ def load_review_sources(department: Department) -> tuple[ReviewSources, list[Nor
         ),
     )
     return sources, norm_sets
+
+
+def load_doc_review_sources(
+    department: Department, doc_type: ReviewDocType, doc_id: str
+) -> tuple[ReviewSources, list[NormSet]]:
+    """UC-100 (2026-12-08): like ``load_review_sources`` but only for one costsheet / dyeing job order (the department
+    box on Screens 2 and 8), so opening a document does not read every document."""
+    sheets, jobs, submitted = [], [], {}
+    if doc_type == ReviewDocType.COSTSHEET:
+        sheet = CostsheetRepository().get(doc_id)
+        if sheet is not None and sheet.status not in GONE:
+            sheets = [sheet]
+            sent = [
+                h.created_at
+                for h in CostsheetHistoryRepository().of_costsheet(sheet.costsheet_no)
+                if h.version == sheet.version and h.action == HistoryAction.SUBMIT
+            ]
+            if sent:
+                submitted[f"{sheet.costsheet_no}#{sheet.version}"] = max(sent)
+    else:
+        job = DyeingJobRepository().get(doc_id)
+        if job is not None and job.status not in GONE:
+            jobs = [job]
+    plant_rows = []
+    if department == Department.TCDN:
+        current = ProcessRefUploadRepository().current()
+        plant_rows = ProcessRefRowRepository().of_upload(current.id) if current is not None else []
+    codes = {s.norm_set_code for s in sheets} | {j.norm_set_code for j in jobs}
+    norm_sets = [n for n in NormSetRepository().list_with_seed() if n.norm_set_code in codes] if codes else []
+    reviews = [r for r in DepartmentReviewRepository().of_doc(doc_id) if r.department == department]
+    fabrics = {}
+    if department == Department.WEAVING_HCM:
+        fabrics = {s.tcfno: f.specs for s in sheets if (f := FabricRepository().by_tcfno(s.tcfno)) is not None}
+    sources = ReviewSources(
+        sheets=sheets, jobs=jobs, reviews=reviews, submitted=submitted,
+        uploads=DepartmentOcUploadRepository().of_department(department), plant_rows=plant_rows, fabrics=fabrics,
+    )  # fmt: skip
+    return sources, norm_sets

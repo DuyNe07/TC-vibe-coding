@@ -14,9 +14,10 @@ class ListCostsheetsService(BaseService[ListCostsheetsRequest, CostsheetListResp
 
     def execute(self, request: ListCostsheetsRequest) -> CostsheetListResponse:
         business = ListBusiness()
-        rows = business.filter(self.repository.list_all(), CostsheetFilter(**request.model_dump()), self.current_user)
+        every = self.repository.list_all()
+        rows = business.filter(every, CostsheetFilter(**request.model_dump()), self.current_user)
         warnings = {s.id: business.warning_text(s) for s in rows}
-        kpis = business.kpis(rows)
+        kpis = business.kpis(rows, business.duplicate_oc_keys(every))  # BR-176 tile "OC trùng"
         self.logger.info("UC-27 %s costsheets listed (keyword=%r)", len(rows), request.keyword)
         return CostsheetListResponse(
             rows=CostsheetRowsBuilder(rows, warnings).build(), kpis=CostsheetKpiDTO(**kpis.model_dump())

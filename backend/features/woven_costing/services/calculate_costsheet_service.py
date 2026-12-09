@@ -55,6 +55,9 @@ class CalculateCostsheetService(BaseService[CostsheetInputRequest, CostsheetResp
                                              "yarn_lines": HintBusiness().build_yarn_lines(snapshot)})  # fmt: skip
             typed = request.model_copy(update={"yarn_lines": []})
         sheet = CostsheetInputBuilder(sheet, typed, self.today, request.confirm_yarn_prices).build()
+        # 2026-12-09: keep the OC typed in the box (not saved here) so a recalculation does not empty the box
+        sheet = sheet.model_copy(update={"oc_no": (request.oc_no or "").strip()})
+        business.check_yarn_tax(sheet)  # BR-160
         wanted = {o.code: o.used_value for o in request.parameter_overrides}
         if data.fabric is None:
             warning = CostWarning(code="BR-03", blocking=True,

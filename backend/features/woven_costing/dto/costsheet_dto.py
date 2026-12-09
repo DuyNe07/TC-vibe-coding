@@ -36,6 +36,7 @@ class YarnLineInputDTO(BaseDTO):
     price_currency: Currency = Currency.USD
     price_input: Decimal | None = None
     waste_rate: Decimal | None = None
+    tax_rate: Decimal | None = None  # BR-160 (2026-12-08): None = 0
     is_twisted: bool = False
     is_sized: bool = False
 
@@ -201,6 +202,8 @@ class CostsheetInputDTO(BaseDTO):
     style: str = ""
     sale_form: SaleForm | None = None
     greige_buy_price: Decimal | None = None
+    greige_buy_currency: Currency = Currency.VND  # BR-175 (2026-12-09)
+    greige_buy_input: Decimal | None = None  # BR-175: typed value (VND/m or USD/m); None = greige_buy_price (VND)
     delivery_date: date | None = None
     costing_date: date | None = None
     tcfno: str = ""
@@ -238,6 +241,8 @@ class CreateCostsheetRequest(BaseRequestDTO):
     style: str = ""
     sale_form: SaleForm | None = None
     greige_buy_price: Decimal | None = None
+    greige_buy_currency: Currency = Currency.VND  # BR-175 (2026-12-09)
+    greige_buy_input: Decimal | None = None  # BR-175: typed value (VND/m or USD/m); None = greige_buy_price (VND)
     delivery_date: date | None = None
     costing_date: date | None = None
     tcfno: str = ""
@@ -293,12 +298,14 @@ class YarnLineViewDTO(BaseDTO):
     price_entered_on: date | None = None
     price_expired: bool = False
     waste_rate: Decimal = ZERO
+    tax_rate: Decimal = ZERO  # BR-160
     is_twisted: bool = False
     is_sized: bool = False
     size_suggest_reason: str = ""
     loss_rate: Decimal = ZERO
     yarn_kg: Decimal = ZERO
     amount: Decimal = ZERO
+    tax_amount: Decimal = ZERO  # BR-160
 
 
 class StageCostDTO(BaseDTO):
@@ -461,6 +468,7 @@ class CostsheetResponse(BaseResponseDTO):
     warning_texts: list[str] = Field(default_factory=list)
     auto_approved: bool = False
     saved: bool = True
+    oc_notice: str = ""  # BR-170 c (2026-12-09)
     sales_username: str = ""
     sales_name: str = ""
     team: str = ""

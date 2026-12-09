@@ -19,6 +19,7 @@ from frontend.core.components import data_table, stat_row
 from frontend.features.woven_costing.components.dialogs import confirm_dialog
 from frontend.features.woven_costing.components.errors import attempt
 from frontend.features.woven_costing.components.flash import set_flash, show_flash, with_mail
+from frontend.features.woven_costing.components.labels import req, required_note
 from frontend.features.woven_costing.components.navigation import open_costsheet, open_job
 from frontend.features.woven_costing.components.numbers import local_dt
 from frontend.features.woven_costing.pages.chemical_quote_page import ChemicalQuotePage
@@ -88,7 +89,8 @@ class QuoteRequestPage(BasePage):
             self.go_to(ItemQuotePage if target == QuoteTarget.ITEM else ChemicalQuotePage)
         if reuse or self.state.get("qr.reuse") == one.id:
             self.state.set("qr.reuse", one.id)
-            code = st.text_input("Mã báo giá đã duyệt (ví dụ CT-390, hoặc số BGMH-…)", key=self.key("code"))
+            code = st.text_input(req("Mã báo giá đã duyệt (ví dụ CT-390, hoặc số BGMH-…)"), key=self.key("code"))
+            required_note()  # BR-174 (2026-12-09)
             if st.button(
                 "Trả lời bằng mã này", type="primary", disabled=not (code or "").strip(), key=self.key("reuse_go")
             ):

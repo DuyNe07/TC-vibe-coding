@@ -24,6 +24,8 @@ from backend.features.woven_costing.repositories.costsheet_repository import (
 from backend.features.woven_costing.repositories.department_data import reference_rows
 from backend.features.woven_costing.repositories.master_repository import CustomerRepository
 
+CHOOSE_CUSTOMER = "Vui lòng chọn khách hàng trước khi tạo phiếu."  # BR-161
+
 
 class CreateCostsheetFromExcelService(BaseService[CostsheetFileRequest, CostsheetImportResponse]):
     def __init__(self, repository: CostsheetRepository | None = None, today: date | None = None) -> None:
@@ -42,10 +44,12 @@ class CreateCostsheetFromExcelService(BaseService[CostsheetFileRequest, Costshee
         customers = CustomerRepository().list_all()
         outcome = business.prepare(imported, data, [c.name for c in customers if c.active], reference_rows(),
                                    (access.username(user), access.display_name(user), team),
-                                   request.price_type, self.today)  # fmt: skip
+                                   request.price_type, self.today, request.customer_name)  # fmt: skip
         problems = list(dict.fromkeys(errors + outcome.errors))
         if problems or outcome.sheet is None:
             raise WovenFileError("File chưa tạo được phiếu:\n- " + "\n- ".join(problems))
+        if not outcome.sheet.customer_name:
+            raise WovenFileError(CHOOSE_CUSTOMER)  # BR-161
         customer = next(c for c in customers if c.name == outcome.sheet.customer_name)
         number = WorkflowBusiness().costsheet_number(
             customer.customer_code, self.today.year, [c.costsheet_no for c in self.repository.list_all()]

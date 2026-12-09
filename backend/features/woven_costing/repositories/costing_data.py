@@ -3,6 +3,7 @@
 from backend.features.woven_costing.models.costing_data import CostingData
 from backend.features.woven_costing.models.costsheet import Costsheet
 from backend.features.woven_costing.models.costsheet_view import CostsheetView
+from backend.features.woven_costing.models.enums import CostsheetStatus
 from backend.features.woven_costing.models.parameter_set import ParameterValues
 from backend.features.woven_costing.repositories.costsheet_repository import (
     CostsheetHistoryRepository,
@@ -37,4 +38,19 @@ def load_costsheet_view(sheet: Costsheet) -> CostsheetView:
         history=CostsheetHistoryRepository().of_costsheet(sheet.costsheet_no),
         defaults=params.values if params else ParameterValues(),
         fabric_source=fabric.source if fabric else None,
+        oc_closed_on=_oc_closed_on(sheet),
     )
+
+
+def _oc_key(value: str) -> str:
+    return "".join((value or "").upper().split())
+
+
+def _oc_closed_on(sheet: Costsheet) -> str:
+    """BR-170 c: number of another costsheet already Đã chốt đơn with the OC of an approved (not closed) one."""
+    key = _oc_key(sheet.oc_no)
+    if sheet.status != CostsheetStatus.DA_DUYET or not key:
+        return ""
+    return next((o.costsheet_no for o in CostsheetRepository().list_all()
+                 if o.costsheet_no != sheet.costsheet_no and o.status == CostsheetStatus.DA_CHOT_DON
+                 and _oc_key(o.oc_no) == key), "")  # fmt: skip

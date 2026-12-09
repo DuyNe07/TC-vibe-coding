@@ -16,7 +16,9 @@ from backend.features.woven_costing.models.costsheet_input import TwistLine
 from backend.features.woven_costing.models.enums import FiberSystem
 from backend.features.woven_costing.models.norm_set import NormTables, initial_norm_set, initial_tables
 from backend.features.woven_costing.models.parameter_set import ParameterValues
-from backend.features.woven_costing.tests.test_ac09_real_costsheets import CASES
+from backend.features.woven_costing.tests.test_ac09_real_costsheets import CASES_20261208 as CASES
+
+# 2026-12-08: CASES = the AC-09 numbers with the B/C formula of Excel 2026 12 08 (BR-27)
 
 D = Decimal
 CB_LINE = TwistLine(direction="Dọc", fiber_system=FiberSystem.FILAMENT, count="75D + CB", twist=400)

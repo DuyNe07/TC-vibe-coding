@@ -12,12 +12,14 @@ FLASH_KEY = "flash"
 FLASH_WARNINGS_KEY = "flash_warnings"
 
 
-def set_flash(state: SessionState, message: str, warnings: Sequence[str] = ()) -> None:
+def set_flash(state: SessionState, message: str, warnings: Sequence[str] = (), key: str = FLASH_KEY) -> None:
+    """`key` other than the default = a message shown next to its own button (`show_flash(state, key)` there)."""
+    warnings_key = FLASH_WARNINGS_KEY if key == FLASH_KEY else f"{key}_warnings"
     if message:
-        current = state.get(FLASH_KEY)
-        state.set(FLASH_KEY, f"{current} {message}" if current else message)
+        current = state.get(key)
+        state.set(key, f"{current} {message}" if current else message)
     if warnings:
-        state.set(FLASH_WARNINGS_KEY, [*state.get(FLASH_WARNINGS_KEY, []), *warnings])
+        state.set(warnings_key, [*state.get(warnings_key, []), *warnings])
 
 
 def with_mail(response: Any, warnings: Sequence[str] = ()) -> tuple[str, list[str]]:
@@ -27,9 +29,10 @@ def with_mail(response: Any, warnings: Sequence[str] = ()) -> tuple[str, list[st
     return message, [*warnings, *([warning] if warning else [])]
 
 
-def show_flash(state: SessionState) -> None:
-    message = state.pop(FLASH_KEY)
+def show_flash(state: SessionState, key: str = FLASH_KEY) -> None:
+    warnings_key = FLASH_WARNINGS_KEY if key == FLASH_KEY else f"{key}_warnings"
+    message = state.pop(key)
     if message:
         show_success(message)
-    for warning in state.pop(FLASH_WARNINGS_KEY, None) or []:
+    for warning in state.pop(warnings_key, None) or []:
         st.warning(warning, icon="⚠️")

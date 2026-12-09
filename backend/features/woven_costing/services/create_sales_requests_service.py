@@ -39,11 +39,17 @@ class CreateSalesRequestsService(BaseService[CreateRequestsRequest, CreateReques
         for item in request.items:
             label = item.oc_no or item.doc_id
             try:
+                if request.from_report and not item.sales_username:  # BR-172 (2026-12-09)
+                    failed.append(f"Dòng {item.oc_no.strip()}: vui lòng chọn Sales nhận yêu cầu.")
+                    continue
                 business.ensure_request(bool(item.sales_username), "Vui lòng chọn Sales nhận yêu cầu.")
                 values = {"oc_no": item.oc_no.strip(), "item_code": item.item_code.strip(), "buyer": item.buyer.strip()}
                 if item.kind == RequestKind.PRICE_OC:
                     business.ensure_request(bool(values["oc_no"]), "Vui lòng nhập Số OC.")
                     waiting = business.open_request(repository.list_all(), department, values["oc_no"])
+                    if request.from_report and waiting is not None:  # BR-172 (2026-12-09)
+                        failed.append(f"OC {values['oc_no']} đã có yêu cầu {waiting.request_no} đang chờ Sales.")
+                        continue
                     business.ensure_request(
                         waiting is None,
                         f"OC {values['oc_no']} đã có yêu cầu đang chờ Sales ({waiting.request_no if waiting else ''}).",

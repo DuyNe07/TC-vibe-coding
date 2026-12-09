@@ -98,3 +98,56 @@ def with_value(options: Iterable[str], value: str | None) -> list[str]:
 
 def text_or_empty(value: Any) -> str:
     return "" if value is None else str(value).strip()
+
+
+# ---- BR-174 (2026-12-09): mandatory cells -----------------------------------------------------------------------------
+STAR = ":red[\\*]"  # a red * (escaped so it is not read as italics)
+REQUIRED_NOTE = f"Ô có dấu {STAR} là bắt buộc."
+MISSING_KEY = "wc.missing_fields"  # names of the cells left empty at the last Lưu / Tạo / Gửi (page state)
+
+
+def req(label: str, required: bool = True) -> str:
+    """Label of a mandatory cell: a red * after the name (only when the cell is mandatory in this case)."""
+    return f"{label} {STAR}" if required else label
+
+
+def req_column(label: str) -> str:
+    """Column title of a mandatory table column: the title cannot be coloured, so a plain * is added."""
+    return f"{label} *"
+
+
+def required_note() -> None:
+    st.caption(REQUIRED_NOTE)
+
+
+def missing_names(cells: dict[str, Any]) -> list[str]:
+    """Names of the mandatory cells that are empty (None, "", 0 for amounts)."""
+    return [name for name, value in cells.items() if value in (None, "") or (isinstance(value, (int, float, Decimal))
+                                                                             and not isinstance(value, bool)
+                                                                             and value <= 0)]  # fmt: skip
+
+
+MISSING_OWNER = "wc.missing_owner"  # the form the names belong to ("new" or the costsheet id)
+
+
+def mark_missing(state: Any, names: list[str], owner: str = "") -> None:
+    state.set(MISSING_KEY, list(names))
+    if owner:
+        state.set(MISSING_OWNER, owner)
+
+
+def reset_missing(state: Any, owner: str) -> None:
+    """Forget the empty cells marked on another form (create panel / another costsheet)."""
+    if state.get(MISSING_OWNER) != owner:
+        state.set(MISSING_KEY, [])
+        state.set(MISSING_OWNER, owner)
+
+
+def missing_hint(state: Any, name: str) -> None:
+    """Red "Chưa nhập" under a single cell left empty at the last Lưu / Tạo / Gửi."""
+    if name in (state.get(MISSING_KEY) or []):
+        st.caption(":red[Chưa nhập]")
+
+
+def missing_banner(names: list[str]) -> None:
+    st.error(f"Chưa nhập đủ: {', '.join(names)}.", icon=":material/error:")

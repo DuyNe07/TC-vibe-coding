@@ -53,6 +53,7 @@ class SaveDraftService(BaseService[CostsheetInputRequest, CostsheetResponse]):
         oc_no = workflow.clean_oc(request.oc_no) if request.oc_no.strip() else ""
         if oc_no:
             workflow.ensure_oc(oc_no)
+            workflow.ensure_oc_one_costsheet(oc_no, sheet.costsheet_no, self.repository.latest_versions())  # BR-169
         wanted = {o.code: o.used_value for o in request.parameter_overrides}
         sheet = business.recalculate(sheet, data, self.today, wanted)
         update = {"oc_no": oc_no}

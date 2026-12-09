@@ -45,6 +45,7 @@ from frontend.features.woven_costing.components.costsheet_tabs import (
 )
 from frontend.features.woven_costing.components.costsheet_toolbar import toolbar
 from frontend.features.woven_costing.components.costsheet_weaving import weaving_tab
+from frontend.features.woven_costing.components.department_box import department_box
 from frontend.features.woven_costing.components.errors import attempt, show_error_list
 from frontend.features.woven_costing.components.excel_import import anomaly_table, compare_table
 from frontend.features.woven_costing.components.flash import show_flash
@@ -104,6 +105,7 @@ class CostsheetPage(BasePage):
                 DocReviewRequest(doc_type=ReviewDocType.COSTSHEET, doc_id=working.id)
             ).lines:
                 st.caption(f"🔎 Kiểm của ngành: {line}")
+            department_box(self, feature, ReviewDocType.COSTSHEET, working.id)  # UC-100 (2026-12-08)
         self._summary(working)
         guide(working.editable)  # UI change 2026-11-27
         values: dict[str, Any] = {"order": order_block(self, feature, working, options, sfx)}
@@ -216,6 +218,8 @@ class CostsheetPage(BasePage):
             parts.append(f"Sao chép từ {w.copied_from}")
         st.caption(" · ".join(parts))
         status = text(w.status)
+        if w.oc_notice:  # BR-170 c (2026-12-09)
+            st.warning(w.oc_notice, icon=":material/tag:")
         if w.return_reason:
             st.warning(f"Lý do trả lại: {w.return_reason}", icon=":material/undo:")
         if status == CostsheetStatus.HUY.value:

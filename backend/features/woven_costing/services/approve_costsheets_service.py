@@ -45,9 +45,13 @@ class ApproveCostsheetsService(BaseService[BulkApproveRequest, BulkApproveRespon
                 failed.append(failed_text(sheet.label, exc.message))
                 continue
             done = approval.approved_sheet(sheet, who, name)
+            done, closing = approval.close_on_approval(done, self.repository.list_all(), who, name)  # BR-170 b
             versions = self.repository.versions(done.costsheet_no)
             self.repository.save_many([done, *CostsheetBusiness().superseded(done, versions)])
-            CostsheetHistoryRepository().add(approval.approve_history(done, who, name))
+            history = CostsheetHistoryRepository()
+            history.add(approval.approve_history(done, who, name))
+            if closing is not None:
+                history.add(closing)
             approved.append(done.label)
             emails = EmailBusiness()  # BR-148 E-02, one e-mail per costsheet
             outcomes.append(notify(self._mailer or self.mailer, emails.resolve,

@@ -110,7 +110,10 @@ HEADER = {
     "costing_date": ("L6", "Ngày tính giá"), "tcfno": ("D9", "Mặt hàng"), "order_meters": ("D11", "Số Lượng (Mét)"),
     "exchange_rate": ("D13", "Tỷ giá VNĐ"),
 }  # fmt: skip
-REQUIRED = ("customer_name", "market", "order_type", "sale_form", "tcfno", "order_meters")
+# BR-161 (2026-12-08): the customer is no longer required in the file (sales choose it on the screen)
+REQUIRED = ("market", "order_type", "sale_form", "tcfno", "order_meters")
+CUSTOMER_NOT_FOUND = "Tên khách hàng trong file chưa có trong danh mục"
+CUSTOMER_MANY = "Tên khách hàng trong file khớp nhiều tên trong danh mục"
 YARN_ROWS = {YarnDirection.WARP: range(21, 30), YarnDirection.WEFT: range(30, 39)}
 TWIST_ROWS = {WARP_TWIST: range(51, 60), WEFT_TWIST: range(60, 69)}
 CONE_ROWS = (73, 74)
@@ -318,6 +321,9 @@ class CostsheetImportBusiness(BaseBusiness[Costsheet]):
                 name = self._text(f"D{row}")
                 if not name:
                     continue
+                tax = _round(self._num(f"N{row}", "Thuế (%)"), 6)  # BR-128 b, BR-160 (2026-12-08)
+                if tax is not None and not ZERO <= tax < 1:
+                    self.errors.append(f"Ô N{row}: thuế (%) của sợi {name} phải từ 0 đến dưới 100.")
                 lines.append(
                     FileYarn(
                         direction=direction,
@@ -326,6 +332,7 @@ class CostsheetImportBusiness(BaseBusiness[Costsheet]):
                         price=_round(self._num(f"E{row}", "Giá sợi"), 2),
                         ratio=_round(self._num(f"F{row}", "Tỷ lệ"), 6),
                         waste_rate=_round(self._num(f"K{row}", "Sợi cặn"), 6),
+                        tax_rate=tax,
                         twisted=self._num(f"O{row}", "Se") == 1,
                         sized=self._num(f"P{row}", "Hồ") == 1,
                     )  # fmt: skip
@@ -506,14 +513,22 @@ class CostsheetImportBusiness(BaseBusiness[Costsheet]):
         customers: list[str],
         snapshot: FabricSnapshot | None,
         tables: NormTables | None,
+        chosen: str = "",
     ) -> tuple[ImportedSheet, list[str]]:
         """BR-129: values of the lists, the customer, the fabric code and its yarns. Returns the file with the
-        values written like the lists of the app."""
+        values written like the lists of the app. BR-161 (2026-12-08): a customer the app cannot use (empty, not in
+        the list, several names) is no error: ``customer_missing`` is set and the customer sales chose is used."""
         self.errors, self.notes = [], []
+        self.customer_problem, self.customer_missing = "", False
         h = imported.header
-        customer = h.customer_name
-        if customer:
-            customer = self.customer(customer, customers)
+        customer = self.customer(h.customer_name, customers) if h.customer_name else ""
+        picked = chosen if chosen in customers else ""
+        if not customer:
+            self.customer_missing = True
+            if picked and h.customer_name:
+                self.notes.append(Anomaly(group=G_CUSTOMER, content=self.customer_problem or CUSTOMER_NOT_FOUND,
+                                          in_file=h.customer_name, app_value=picked))  # fmt: skip
+        customer = picked or customer  # BR-161: the customer sales chose wins
         header = h.model_copy(update={
             "customer_name": customer,
             "market": self._pick(h.market, [m.value for m in Market], "H4", "thị trường"),
@@ -542,11 +557,8 @@ class CostsheetImportBusiness(BaseBusiness[Costsheet]):
             self.notes.append(Anomaly(group=G_CUSTOMER, content="Tên khách hàng trong file lấy theo danh mục",
                                       in_file=name, app_value=holding[0]))  # fmt: skip
             return holding[0]
-        if holding:
-            self.errors.append(f'Ô E4: khách hàng "{name}" khớp nhiều tên trong danh mục ({", ".join(holding[:5])}). '
-                               "Hãy ghi đúng tên khách hàng.")  # fmt: skip
-        else:
-            self.errors.append(f'Ô E4: khách hàng "{name}" chưa có trong danh mục khách hàng.')
+        # BR-161 (2026-12-08): before, both were errors; now sales choose the customer on the screen
+        self.customer_problem = CUSTOMER_MANY if holding else CUSTOMER_NOT_FOUND
         return ""
 
     def _app_lines(self, snapshot: FabricSnapshot) -> list[tuple[YarnDirection, str, str, Decimal]]:
@@ -634,6 +646,7 @@ class CostsheetImportBusiness(BaseBusiness[Costsheet]):
         sales: tuple[str, str, str],
         price_type: PriceType,
         today: date,
+        chosen: str = "",
     ) -> ImportOutcome:
         """BR-129 checks, then a draft costsheet like UC-15 + UC-16 with the cells of the file (BR-128), the
         comparison (BR-130) and the anomalies (BR-131). Nothing is stored here."""
@@ -647,10 +660,11 @@ class CostsheetImportBusiness(BaseBusiness[Costsheet]):
             costing.rate_on(data, day)
         except AppError as exc:
             errors.append(exc.message)
-        imported, found = self.check(imported, customers, snapshot, tables)
+        imported, found = self.check(imported, customers, snapshot, tables, chosen)
         errors = list(dict.fromkeys(found + errors))
+        missing = self.customer_missing
         if errors or snapshot is None or tables is None:
-            return ImportOutcome(imported=imported, errors=errors)
+            return ImportOutcome(imported=imported, errors=errors, customer_missing=missing)
         h = imported.header
         username, name, team = sales
         sheet = Costsheet(
@@ -676,7 +690,9 @@ class CostsheetImportBusiness(BaseBusiness[Costsheet]):
             options = [p.code for p in tables.tcdn_processes if not p.code.startswith(TCDN_STANDARD_PREFIX)]
             hint = self.stage_hint(rows, sheet.tcfno, standard, options)
         anomalies = self.notes + self.anomalies(imported, sheet, defaults, compare, hint)
-        return ImportOutcome(imported=imported, sheet=sheet, compare=compare, anomalies=anomalies)
+        return ImportOutcome(
+            imported=imported, sheet=sheet, compare=compare, anomalies=anomalies, customer_missing=missing
+        )
 
     # ---- BR-128: apply to a new costsheet --------------------------------------------------------------------------
     def apply(self, sheet: Costsheet, imported: ImportedSheet) -> Costsheet:
@@ -691,8 +707,10 @@ class CostsheetImportBusiness(BaseBusiness[Costsheet]):
                 lines.append(line)
                 continue
             waste = f.waste_rate if f.waste_rate is not None and ZERO <= f.waste_rate < 1 else ZERO
+            tax = f.tax_rate if f.tax_rate is not None and ZERO <= f.tax_rate < 1 else ZERO  # BR-160
             lines.append(line.model_copy(update={"price_currency": Currency.VND, "price_input": f.price,
-                                                 "price_entered_on": day, "waste_rate": waste}))  # fmt: skip
+                                                 "price_entered_on": day, "waste_rate": waste,
+                                                 "tax_rate": tax}))  # fmt: skip
         h = imported.header
         note = f"PO: {h.po_no}" if h.po_no else ""
         return sheet.model_copy(

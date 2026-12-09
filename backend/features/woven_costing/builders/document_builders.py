@@ -66,6 +66,7 @@ class CostsheetExportBuilder(BaseBuilder[FileDownloadDTO]):
                 "OC": r.oc_no,
                 "Mã vải": r.tcfno,
                 "Hình thức bán": r.sale_form.value if r.sale_form else "",
+                "Giá mộc mua ngoài (VND/m)": float(r.greige_buy_price) if r.greige_buy_price else None,  # BR-175
                 "Nhà máy nhuộm": r.dye_plant.value,
                 "Loại giá": r.price_type.value if r.price_type else "",
                 "Số mét": float(r.order_meters or 0),
@@ -90,6 +91,6 @@ class CostsheetExportBuilder(BaseBuilder[FileDownloadDTO]):
 
 EXPORT_COLUMNS = (
     "Số costsheet", "Phiên bản", "Trạng thái", "Ngày tính giá", "Sales", "Team", "Khách hàng", "Thị trường",
-    "Loại đơn", "OC", "Mã vải", "Hình thức bán", "Nhà máy nhuộm", "Loại giá", "Số mét", "Giá bán (VND/m)",
+    "Loại đơn", "OC", "Mã vải", "Hình thức bán", "Giá mộc mua ngoài (VND/m)", "Nhà máy nhuộm", "Loại giá", "Số mét", "Giá bán (VND/m)",
     "Giá bán (USD/m)", "Giá vốn (VND/m)", "F&I (VND/m)", "GP%", "OP%", "Cảnh báo", "Người duyệt", "Ngày duyệt",
 )  # fmt: skip

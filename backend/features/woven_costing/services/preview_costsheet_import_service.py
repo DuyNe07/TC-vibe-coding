@@ -39,16 +39,17 @@ class PreviewCostsheetImportService(BaseService[CostsheetFileRequest, CostsheetI
         customers = [c.name for c in CustomerRepository().list_all() if c.active]
         outcome = business.prepare(imported, data, customers, reference_rows(),
                                    (access.username(user), access.display_name(user), team),
-                                   request.price_type, self.today)  # fmt: skip
+                                   request.price_type, self.today, request.customer_name)  # fmt: skip
         outcome = outcome.model_copy(update={"errors": list(dict.fromkeys(errors + outcome.errors))})
         if outcome.errors:
             outcome = outcome.model_copy(update={"sheet": None, "compare": [], "anomalies": []})
         self.logger.info("UC-69 %s (%s): %s errors, %s anomalies", request.file.filename, imported.template.value,
                          len(outcome.errors), len(outcome.anomalies))  # fmt: skip
-        message = (
-            f"File có {len(outcome.errors)} lỗi, chưa tạo được phiếu. Sửa file rồi tải lại."
-            if outcome.errors
-            else f'File đọc được, {len(outcome.anomalies)} điểm bất thường. Bấm "Tạo phiếu nháp" để tạo phiếu.'
-        )
+        if outcome.errors:
+            message = f"File có {len(outcome.errors)} lỗi, chưa tạo được phiếu. Sửa file rồi tải lại."
+        elif outcome.sheet is not None and not outcome.sheet.customer_name:  # BR-161
+            message = 'File đọc được. Chọn khách hàng rồi bấm "Tạo phiếu nháp".'
+        else:
+            message = f'File đọc được, {len(outcome.anomalies)} điểm bất thường. Bấm "Tạo phiếu nháp" để tạo phiếu.'
         return CostsheetImportResponseBuilder(request.file.filename, outcome, request.price_type, message,
                                               grid=grid).build()  # fmt: skip

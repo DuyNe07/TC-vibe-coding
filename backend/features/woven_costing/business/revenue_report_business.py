@@ -5,12 +5,15 @@ from collections.abc import Sequence
 from decimal import Decimal
 
 from backend.core.base import BaseBusiness, BaseBusinessRule
+from backend.features.woven_costing.business.department_review_business import DepartmentReviewBusiness
 from backend.features.woven_costing.models.checks import Check
 from backend.features.woven_costing.models.cost_items import CostItems
 from backend.features.woven_costing.models.costsheet import Costsheet
+from backend.features.woven_costing.models.department_review import SalesRequest
 from backend.features.woven_costing.models.dyeing_job import DyeingJob, DyeingJobLine
 from backend.features.woven_costing.models.enums import (
     CostsheetStatus,
+    Department,
     DyePlant,
     ReportDepartment,
     ReportStatus,
@@ -28,6 +31,7 @@ from backend.features.woven_costing.models.revenue_report import (
 )
 
 S = CostsheetStatus
+FILE_SOURCE = "File ngành"  # BR-120: đ/m written in the department file
 ZERO = Decimal(0)
 ONE = Decimal(1)
 APPROVED = (S.DA_DUYET, S.DA_CHOT_DON)
@@ -118,6 +122,18 @@ class RevenueReportBusiness(BaseBusiness[RevenueReport]):
                 Check(ok=report.status != ReportStatus.LOCKED, text=f"{report.month:02d}/{report.year}")
             )
 
+    @staticmethod
+    def shared_note(sheets: Sequence[Costsheet], oc: str) -> str:
+        """BR-171 (2026-12-09): "OC có <n> phiếu: <nos>" when the OC is on the latest version of 2+ costsheets."""
+        latest: dict[str, Costsheet] = {}
+        for sheet in sheets:
+            if sheet.costsheet_no not in latest or sheet.version > latest[sheet.costsheet_no].version:
+                latest[sheet.costsheet_no] = sheet
+        numbers = sorted(
+            no for no, s in latest.items() if oc_key(s.oc_no) == oc and s.status not in (S.HUY, S.DA_THAY_THE)
+        )
+        return f"OC có {len(numbers)} phiếu: {', '.join(numbers)}" if len(numbers) > 1 else ""
+
     # ---- BR-120 documents of an OC -----------------------------------------------------------------------------------
     def _sheet_fits(self, sheet: Costsheet, department: ReportDepartment) -> bool:
         if department == ReportDepartment.WEAVING_HCM:
@@ -126,6 +142,9 @@ class RevenueReportBusiness(BaseBusiness[RevenueReport]):
 
     def _best_sheet(self, sheets: Sequence[Costsheet], department: ReportDepartment, oc: str) -> Costsheet | None:
         found = [s for s in sheets if oc_key(s.oc_no) == oc and self._sheet_fits(s, department)]
+        closed = [s for s in found if s.status == S.DA_CHOT_DON]  # BR-171 (2026-12-09): (1) Đã chốt đơn
+        if closed:
+            return max(closed, key=lambda s: (s.approved_at.timestamp() if s.approved_at else 0.0, s.version))
         approved = [s for s in found if s.status in APPROVED]
         if approved:
             return max(approved, key=lambda s: (s.approved_at.timestamp() if s.approved_at else 0.0, s.version))
@@ -209,7 +228,7 @@ class RevenueReportBusiness(BaseBusiness[RevenueReport]):
                     "item_code": row.item_code or sheet.tcfno, "customer": row.customer or sheet.customer_name,
                     "material": row.material or ("" if weaving else dyeing.dye_material),
                     "color_level": row.color_level or ("" if weaving else dyeing.color_level),
-                    "process": row.process or stages,
+                    "process": row.process or stages, "note": self.shared_note(sheets, oc),
                 })  # fmt: skip
             elif job_line is not None:
                 job, index, job_row = job_line
@@ -222,7 +241,7 @@ class RevenueReportBusiness(BaseBusiness[RevenueReport]):
                     "material": row.material or dyeing.dye_material, "color_level": row.color_level or dyeing.color_level,
                 })  # fmt: skip
             elif row.unit_costs is not None:
-                line = line.model_copy(update={"source": "File ngành", "unit": row.unit_costs,
+                line = line.model_copy(update={"source": FILE_SOURCE, "unit": row.unit_costs,
                                                "kind": row.kind or "Khác"})  # fmt: skip
             else:
                 line = line.model_copy(update={"source": MISSING, "kind": row.kind or "Khác",
@@ -248,6 +267,56 @@ class RevenueReportBusiness(BaseBusiness[RevenueReport]):
         if job is not None:
             return f"Phiếu {job.job_no} của {job.sales_name} đang ở trạng thái {job.status.value}"
         return "Chưa có phiếu nào mang OC này"
+
+    # ---- BR-172 / BR-173 (2026-12-09) ---------------------------------------------------------------------------
+    @staticmethod
+    def rows_of(lines: Sequence[RevenueLine]) -> list[VolumeRow]:
+        """UC-101: the rows of the last saved file, rebuilt from the stored lines (đ/m of the file kept, BR-173)."""
+        return [
+            VolumeRow(oc_no=x.oc_no, meters=x.meters, kg=x.kg, item_code=x.item_code, kind=x.kind, customer=x.customer,
+                      process=x.process, material=x.material, color_level=x.color_level,
+                      unit_costs=x.unit if x.source == FILE_SOURCE else None)
+            for x in lines
+        ]  # fmt: skip
+
+    def newly_priced(
+        self, lines: Sequence[RevenueLine], department: ReportDepartment, sheets: Sequence[Costsheet],
+        jobs: Sequence[DyeingJob],
+    ) -> int:  # fmt: skip
+        """BR-173: lines "Chưa có đơn giá" whose OC now has a costsheet / dyeing job line."""
+        return sum(
+            1 for x in lines
+            if x.source == MISSING and (self._best_sheet(sheets, department, oc_key(x.oc_no)) is not None
+                                        or self._best_job_line(jobs, department, oc_key(x.oc_no)) is not None)
+        )  # fmt: skip
+
+    @staticmethod
+    def missing_help(
+        lines: Sequence[RevenueLine], department: ReportDepartment, sheets: Sequence[Costsheet],
+        jobs: Sequence[DyeingJob], requests: Sequence[SalesRequest],
+    ) -> dict[int, tuple[str, str, str]]:  # fmt: skip
+        """BR-172: line no -> (suggested sales username, name, waiting request number) of the lines without price.
+        Sales: creator of a Nháp / Trả lại costsheet with the OC (latest version), else BR-118 by customer."""
+        reviews = DepartmentReviewBusiness()
+        review_department = Department(department.value)
+        latest: dict[str, Costsheet] = {}
+        for sheet in sheets:
+            if sheet.costsheet_no not in latest or sheet.version > latest[sheet.costsheet_no].version:
+                latest[sheet.costsheet_no] = sheet
+        result: dict[int, tuple[str, str, str]] = {}
+        for x in lines:
+            if x.source != MISSING:
+                continue
+            oc = oc_key(x.oc_no)
+            drafts = [s for s in latest.values() if oc_key(s.oc_no) == oc and s.status in (S.NHAP, S.TRA_LAI)]
+            if drafts:
+                top = max(drafts, key=lambda s: s.updated_at.timestamp())
+                username, name = top.sales_username, top.sales_name
+            else:
+                username, name = reviews.suggest_sales(x.customer, sheets, jobs)
+            waiting = reviews.open_request(requests, review_department, x.oc_no)
+            result[x.no] = (username, name, waiting.request_no if waiting else "")
+        return result
 
     # ---- BR-122 totals -----------------------------------------------------------------------------------------------
     @staticmethod

@@ -37,7 +37,7 @@ from frontend.features.woven_costing.components.dialogs import confirm_dialog
 from frontend.features.woven_costing.components.email_dialog import email_dialog
 from frontend.features.woven_costing.components.errors import attempt
 from frontend.features.woven_costing.components.flash import set_flash, show_flash, with_mail
-from frontend.features.woven_costing.components.labels import dec, num
+from frontend.features.woven_costing.components.labels import dec, num, req
 
 KIND = "cq.kind"
 OPEN = "cq.open"  # id of the version open in the editor, "" = new line
@@ -352,8 +352,10 @@ class ChemicalQuotePage(BasePage):
             values["treatment"] = c4.text_input(label, value=base.treatment, key=k("treat"), disabled=off)
             c5, c6, c7, c8 = st.columns(4)
             if kind == QuoteKind.FEATURE:
-                values["stage"] = c5.text_input("Công đoạn", value=base.stage, key=k("stage"), disabled=off)
-                values["manual_price_vnd"] = dec(c6.number_input("Đơn giá (đ/m)", min_value=0.0, value=num(base.manual_price_vnd),
+                # BR-174 (2026-12-09): mandatory for a special feature (4.33)
+                values["stage"] = c5.text_input(req("Công đoạn", not off), value=base.stage, key=k("stage"),
+                                                disabled=off)  # fmt: skip
+                values["manual_price_vnd"] = dec(c6.number_input(req("Đơn giá (đ/m)", not off), min_value=0.0, value=num(base.manual_price_vnd),
                                                                  key=k("manual"), disabled=off))  # fmt: skip
             else:
                 values["process"] = c5.text_input("Quy trình", value=base.process, key=k("process"), disabled=off)

@@ -7,6 +7,7 @@ from backend.core.base import BaseService, utc_now
 from backend.features.woven_costing.builders.costsheet_input_builder import CostsheetInputBuilder
 from backend.features.woven_costing.builders.costsheet_response_builder import CostsheetResponseBuilder
 from backend.features.woven_costing.business.access_business import AccessBusiness
+from backend.features.woven_costing.business.approval_business import ApprovalBusiness
 from backend.features.woven_costing.business.costsheet_business import CostsheetBusiness
 from backend.features.woven_costing.business.email_business import EmailBusiness
 from backend.features.woven_costing.business.fabric_business import FabricBusiness
@@ -65,6 +66,7 @@ class SubmitCostsheetService(BaseService[CostsheetActionRequest, CostsheetRespon
             oc_no = workflow.clean_oc(typed.oc_no) if typed.oc_no.strip() else ""
             if oc_no:
                 workflow.ensure_oc(oc_no)
+                workflow.ensure_oc_one_costsheet(oc_no, sheet.costsheet_no, self.repository.latest_versions())  # BR-169
             sheet = sheet.model_copy(update={"oc_no": oc_no})
             wanted = {o.code: o.used_value for o in typed.parameter_overrides}
         business.check_header(sheet, [c.name for c in CustomerRepository().list_all()], data.fabric is not None)
@@ -90,10 +92,15 @@ class SubmitCostsheetService(BaseService[CostsheetActionRequest, CostsheetRespon
             sheet = sheet.model_copy(update={"status": CostsheetStatus.DA_DUYET, "approved_by": who,
                                              "approved_by_name": f"{name} (duyệt tự động)",
                                              "approved_at": utc_now()})  # fmt: skip
+            sheet, closing = ApprovalBusiness().close_on_approval(sheet, self.repository.list_all(), who, name)
             self.repository.save_many([sheet, *business.superseded(sheet, versions)])
             history.add(CostsheetHistory(costsheet_no=sheet.costsheet_no, version=sheet.version,
                                          action=HistoryAction.AUTO_APPROVE, by=who, by_name=name))  # fmt: skip
+            if closing is not None:  # BR-170 b (2026-12-09)
+                history.add(closing)
             message = f"Phiên bản {sheet.version} không thay đổi giá so với phiên bản đã duyệt nên được duyệt tự động."
+            if closing is not None:
+                message += f" Phiếu đã chốt đơn với OC {sheet.oc_no}."
         else:
             workflow.ensure_transition(sheet, CostsheetStatus.CHO_DUYET)
             sheet = self.repository.update(sheet.model_copy(update={"status": CostsheetStatus.CHO_DUYET}))

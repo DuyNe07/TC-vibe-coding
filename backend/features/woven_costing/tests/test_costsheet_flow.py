@@ -220,7 +220,11 @@ def test_oc_and_close_order() -> None:
     other = _approved()
     with as_user(SALES_FS1), pytest.raises(BusinessRuleViolation) as taken:
         SaveOcService().handle(SaveOcRequest(costsheet_id=other.id, oc_no="KDV10-SX-LO-0726-6564.1", close_order=True))
-    assert taken.value.message == f"OC KDV10-SX-LO-0726-6564.1 đã được chốt ở costsheet {closed.costsheet_no}."
+    # AC-26 changed 2026-12-09 (BR-169): the OC is refused as soon as it is saved, with who holds it
+    assert taken.value.message == (
+        f"OC KDV10-SX-LO-0726-6564.1 đang thuộc costsheet {closed.costsheet_no} (Đã chốt đơn, Sales "
+        f"{closed.sales_name}). Mỗi OC chỉ được ở 1 costsheet."
+    )
 
 
 def test_cancel_needs_reason() -> None:
