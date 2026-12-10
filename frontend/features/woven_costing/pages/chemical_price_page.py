@@ -3,8 +3,6 @@
 from datetime import date
 from typing import Any
 
-import streamlit as st
-
 from backend.core.gateway import gateway
 from backend.features.woven_costing import WovenCostingController
 from backend.features.woven_costing.dto.quote_dto import (
@@ -15,32 +13,33 @@ from backend.features.woven_costing.dto.quote_dto import (
     PriceListRequest,
     SaveBlendsRequest,
 )
-from frontend.core.base_page import BasePage
-from frontend.core.components import (
+from frontend.features.woven_costing.components.dialogs import confirm_dialog
+from frontend.features.woven_costing.components.errors import attempt
+from frontend.features.woven_costing.components.flash import set_flash, show_flash, with_mail
+from frontend.features.woven_costing.components.i18n import (
     data_table,
     download_button,
     editable_table,
     empty_state,
     file_upload,
+    format_number,
     panel,
+    st,
     stat_row,
 )
-from frontend.core.formatting import format_number
-from frontend.features.woven_costing.components.dialogs import confirm_dialog
-from frontend.features.woven_costing.components.errors import attempt
-from frontend.features.woven_costing.components.flash import set_flash, show_flash, with_mail
 from frontend.features.woven_costing.components.labels import dec
+from frontend.features.woven_costing.components.woven_page import WovenPage
 
 PICK = "hc.list"
 PREVIEW = "hc.preview"
 MONEY = st.column_config.NumberColumn(format="localized")
 
 
-class ChemicalPricePage(BasePage):
-    title = "Đơn giá hóa chất"
+class ChemicalPricePage(WovenPage):
+    title = "Đơn giá hóa chất · Chemical price"
     icon = "🧪"
     slug = "don-gia-hoa-chat"
-    menu_group = "Phòng SO"
+    menu_group = "Phòng SO · SO department"
     description = "Bảng đơn giá hóa chất (đ/kg) dùng cho báo giá của ngành Nhuộm TCDN; SO tải lên theo tháng."
 
     def render(self) -> None:

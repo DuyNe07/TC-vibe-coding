@@ -4,8 +4,6 @@ costsheet từ file Excel (UC-69, UC-70)."""
 from datetime import date, timedelta
 from typing import Any
 
-import streamlit as st
-
 from backend.core.base import EmptyRequest
 from backend.core.gateway import gateway
 from backend.features.woven_costing import WovenCostingController
@@ -18,17 +16,24 @@ from backend.features.woven_costing.dto.common_dto import (
 )
 from backend.features.woven_costing.dto.costsheet_import_dto import CostsheetFileRequest, CostsheetImportResponse
 from backend.features.woven_costing.dto.list_dto import ListCostsheetsRequest
-from frontend.core.base_page import BasePage
-from frontend.core.components import data_table, download_button, file_upload, panel, stat_row
-from frontend.core.formatting import format_number
 from frontend.features.woven_costing.components.costsheet_order import customer_box
 from frontend.features.woven_costing.components.errors import attempt
 from frontend.features.woven_costing.components.excel_import import anomaly_table, compare_table
 from frontend.features.woven_costing.components.flash import set_flash, show_flash
+from frontend.features.woven_costing.components.i18n import (
+    data_table,
+    download_button,
+    file_upload,
+    format_number,
+    panel,
+    st,
+    stat_row,
+)
 from frontend.features.woven_costing.components.labels import enum_values, num, status_column, text, to_pct
 from frontend.features.woven_costing.components.navigation import new_costsheet, open_costsheet
 from frontend.features.woven_costing.components.numbers import local_dt
 from frontend.features.woven_costing.components.roles import has_any
+from frontend.features.woven_costing.components.woven_page import WovenPage
 
 RECENT_DAYS = 90
 IMPORT_PREVIEW = "cs_list.import_preview"
@@ -58,8 +63,8 @@ ORDER = [
 ]  # fmt: skip
 
 
-class CostsheetListPage(BasePage):
-    title = "Danh sách costsheet"
+class CostsheetListPage(WovenPage):
+    title = "Danh sách costsheet · Costsheet list"
     icon = "📋"
     menu_group = "Sales"
     description = "Lọc, xem mọi costsheet được phép xem; tạo mới và xuất Excel."

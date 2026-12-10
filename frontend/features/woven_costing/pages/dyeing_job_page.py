@@ -5,8 +5,6 @@ from collections.abc import Callable
 from datetime import date, timedelta
 from typing import Any
 
-import streamlit as st
-
 from backend.core.base import EmptyRequest
 from backend.core.exceptions import InvalidInputError
 from backend.core.gateway import gateway
@@ -27,15 +25,22 @@ from backend.features.woven_costing.dto.dyeing_job_dto import (
 )
 from backend.features.woven_costing.dto.email_dto import SendManualEmailRequest
 from backend.features.woven_costing.dto.list_dto import CostsheetOptionsResponse, StandardProcessRequest
-from frontend.core.base_page import BasePage
-from frontend.core.components import data_table, download_button, editable_table, panel, section_title, stat_row
-from frontend.core.formatting import format_number
 from frontend.features.woven_costing.components.costsheet_dyeing import job_line_dyeing
 from frontend.features.woven_costing.components.department_box import department_box
 from frontend.features.woven_costing.components.dialogs import confirm_dialog
 from frontend.features.woven_costing.components.email_dialog import email_dialog
 from frontend.features.woven_costing.components.errors import attempt
 from frontend.features.woven_costing.components.flash import set_flash, show_flash, with_mail
+from frontend.features.woven_costing.components.i18n import (
+    data_table,
+    download_button,
+    editable_table,
+    format_number,
+    panel,
+    section_title,
+    st,
+    stat_row,
+)
 from frontend.features.woven_costing.components.job_import import job_import_box, job_import_view
 from frontend.features.woven_costing.components.labels import (
     dec,
@@ -49,6 +54,7 @@ from frontend.features.woven_costing.components.labels import (
 )
 from frontend.features.woven_costing.components.process_reference import FORCE_CALC, ProcessRefView, process_ref_view
 from frontend.features.woven_costing.components.quote_picker import QuoteContext, item_quote_controls
+from frontend.features.woven_costing.components.woven_page import WovenPage
 
 OPEN, WORKING, REV, DIRTY, BASE = "gc.open", "gc.working", "gc.rev", "gc.dirty", "gc.base"
 PLANTS = [p.value for p in DyePlant]
@@ -77,8 +83,8 @@ MIN_REASON = 5
 NO_APPROVE_REASON = "Vui lòng nhập lý do không duyệt (ít nhất 5 ký tự)."  # BR-164
 
 
-class DyeingJobPage(BasePage):
-    title = "Gia công nhuộm"
+class DyeingJobPage(WovenPage):
+    title = "Gia công nhuộm · Dyeing jobs"
     icon = "🎨"
     slug = "gia-cong-nhuom"
     menu_group = "Sales"

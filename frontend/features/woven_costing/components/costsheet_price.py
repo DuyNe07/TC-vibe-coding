@@ -2,13 +2,10 @@
 
 from typing import Any
 
-import streamlit as st
-
 from backend.features.woven_costing.dto.common_dto import Currency, PriceType, SaleForm
 from backend.features.woven_costing.dto.costsheet_dto import CostsheetResponse
 from frontend.core.base_page import BasePage
-from frontend.core.components import data_table
-from frontend.core.formatting import format_number
+from frontend.features.woven_costing.components.i18n import data_table, format_number, st
 from frontend.features.woven_costing.components.labels import (
     RED_FLAG,
     dec,

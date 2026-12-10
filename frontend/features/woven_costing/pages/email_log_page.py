@@ -3,17 +3,15 @@ the last 7 days by default; rows that could not be sent are marked red (🔴); "
 
 from datetime import date, timedelta
 
-import streamlit as st
-
 from backend.core.gateway import gateway
 from backend.features.woven_costing import WovenCostingController
 from backend.features.woven_costing.dto.email_dto import EmailLogRequest, EmailLogRowDTO, ResendEmailRequest
-from frontend.core.base_page import BasePage
-from frontend.core.components import data_table, stat_row
 from frontend.features.woven_costing.components.dialogs import confirm_dialog
 from frontend.features.woven_costing.components.errors import attempt
 from frontend.features.woven_costing.components.flash import show_flash, with_mail
+from frontend.features.woven_costing.components.i18n import data_table, st, stat_row
 from frontend.features.woven_costing.components.numbers import local_dt
+from frontend.features.woven_costing.components.woven_page import WovenPage
 
 ALL = "Tất cả"
 STATUSES = ("Đã gửi", "Không gửi được", "Không có người nhận")
@@ -27,11 +25,11 @@ def _row(r: EmailLogRowDTO) -> dict[str, object]:
             "Gửi lại": "Có" if r.resent else ""}  # fmt: skip
 
 
-class EmailLogPage(BasePage):
-    title = "Lịch sử email"
+class EmailLogPage(WovenPage):
+    title = "Lịch sử email · Email log"
     icon = "🗂️"
     slug = "lich-su-email"
-    menu_group = "Phòng SO"
+    menu_group = "Phòng SO · SO department"
     description = "Các email ứng dụng đã gửi hoặc chưa gửi được, kèm lý do; gửi lại email chưa gửi được."
 
     def render(self) -> None:

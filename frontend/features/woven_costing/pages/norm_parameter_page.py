@@ -3,8 +3,6 @@
 
 from datetime import date
 
-import streamlit as st
-
 from backend.core.base import EmptyRequest
 from backend.core.current_user import get_current_user, set_current_user
 from backend.core.gateway import gateway
@@ -19,16 +17,24 @@ from backend.features.woven_costing.dto.master_dto import (
     ViewNormSetRequest,
 )
 from backend.features.woven_costing.dto.process_ref_dto import ProcessRefImportRequest
-from frontend.core.base_page import BasePage
-from frontend.core.components import data_table, download_button, empty_state, file_upload, panel, stat_row
-from frontend.core.formatting import format_number
 from frontend.features.woven_costing.components.dialogs import confirm_dialog
 from frontend.features.woven_costing.components.errors import attempt
 from frontend.features.woven_costing.components.flash import set_flash, show_flash
+from frontend.features.woven_costing.components.i18n import (
+    data_table,
+    download_button,
+    empty_state,
+    file_upload,
+    format_number,
+    panel,
+    st,
+    stat_row,
+)
 from frontend.features.woven_costing.components.labels import dec, enum_values, index_of, num, text
 from frontend.features.woven_costing.components.numbers import local_dt
 from frontend.features.woven_costing.components.parameter_editor import parameter_sets_tab
 from frontend.features.woven_costing.components.roles import has_any
+from frontend.features.woven_costing.components.woven_page import WovenPage
 
 NORM_CODE = "norm.code"
 NORM_PREVIEW = "norm.preview"
@@ -37,11 +43,11 @@ PROCESS_PREVIEW = "process.preview"  # (file name, UC-52 answer) of the process 
 NORM_GROUPS = ("Dệt", "Nhuộm HCM", "Nhuộm TCDN", "Danh mục chọn")
 
 
-class NormParameterPage(BasePage):
-    title = "Định mức và tham số"
+class NormParameterPage(WovenPage):
+    title = "Định mức và tham số · Norms and parameters"
     icon = "📐"
     slug = "dinh-muc"
-    menu_group = "Phòng SO"
+    menu_group = "Phòng SO · SO department"
     description = "Bộ định mức, bộ tham số chung, hệ số theo mã hàng và ngày lễ."
 
     def render(self) -> None:

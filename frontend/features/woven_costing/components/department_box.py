@@ -1,8 +1,6 @@
 """UC-100 (extension 2026-12-08, BR-162, BR-163): box "Duyệt giá ngành <ngành>" on Screens 2 and 8 when the document
 (or a dyeing job line) waits for the department of the person looking at it, and the way Screen 9 opens a document."""
 
-import streamlit as st
-
 from backend.features.woven_costing import WovenCostingController
 from backend.features.woven_costing.dto.department_dto import (
     DocReviewRequest,
@@ -15,6 +13,7 @@ from backend.features.woven_costing.dto.department_dto import (
 from frontend.core.base_page import BasePage
 from frontend.features.woven_costing.components.errors import attempt
 from frontend.features.woven_costing.components.flash import set_flash, with_mail
+from frontend.features.woven_costing.components.i18n import st
 
 FROM_REVIEW = "dept.opened"  # (doc_id, line_no) opened with the "Mở" column of Screen 9 (BR-162)
 

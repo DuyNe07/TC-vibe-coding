@@ -2,7 +2,6 @@
 
 from collections.abc import Callable, Sequence
 
-import streamlit as st
 from pydantic import ValidationError as PydanticValidationError
 
 from backend.core.current_user import get_current_user, set_current_user
@@ -10,6 +9,7 @@ from backend.core.exceptions import AppError, InvalidInputError
 from frontend.core.session_state import SessionState
 from frontend.features.woven_costing.components.errors import show_error_list
 from frontend.features.woven_costing.components.flash import set_flash
+from frontend.features.woven_costing.components.i18n import st
 
 ActionResult = tuple[str, Sequence[str]]
 

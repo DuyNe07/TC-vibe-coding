@@ -4,8 +4,6 @@
 from datetime import date
 from typing import Any
 
-import streamlit as st
-
 from backend.core.base import EmptyRequest
 from backend.features.woven_costing import WovenCostingController
 from backend.features.woven_costing.dto.common_dto import DiscountCondition, DiscountDepartment, ParamGroup, SaleForm
@@ -19,9 +17,16 @@ from backend.features.woven_costing.dto.master_dto import (
     SaveParameterSetRequest,
 )
 from frontend.core.base_page import BasePage
-from frontend.core.components import data_table, editable_table, empty_state, panel, section_title
 from frontend.features.woven_costing.components.errors import attempt
 from frontend.features.woven_costing.components.flash import set_flash
+from frontend.features.woven_costing.components.i18n import (
+    data_table,
+    editable_table,
+    empty_state,
+    panel,
+    section_title,
+    st,
+)
 from frontend.features.woven_costing.components.labels import dec, enum_values, from_pct, num, text, to_pct
 from frontend.features.woven_costing.components.numbers import local_dt
 

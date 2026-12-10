@@ -2,9 +2,8 @@
 
 from collections.abc import Sequence
 
-import streamlit as st
-
 from backend.core.base import UploadedFileDTO
+from frontend.features.woven_costing.components.i18n import st
 
 
 def multi_file_upload(label: str, *, types: Sequence[str], key: str, max_files: int = 4) -> list[UploadedFileDTO]:

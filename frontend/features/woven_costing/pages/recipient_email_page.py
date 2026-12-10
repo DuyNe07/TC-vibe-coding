@@ -1,24 +1,22 @@
 """Screen 16 - Email người nhận (extension 2026-12-03, UC-90, BR-153): the company address of every user of the app."""
 
-import streamlit as st
-
 from backend.core.base import EmptyRequest
 from backend.core.gateway import gateway
 from backend.features.woven_costing import WovenCostingController
 from backend.features.woven_costing.dto.email_dto import DeleteRecipientEmailRequest, SaveRecipientEmailRequest
-from frontend.core.base_page import BasePage
-from frontend.core.components import data_table, stat_row
 from frontend.features.woven_costing.components.dialogs import confirm_dialog
 from frontend.features.woven_costing.components.errors import attempt
 from frontend.features.woven_costing.components.flash import set_flash, show_flash
+from frontend.features.woven_costing.components.i18n import data_table, st, stat_row
 from frontend.features.woven_costing.components.numbers import local_dt
+from frontend.features.woven_costing.components.woven_page import WovenPage
 
 
-class RecipientEmailPage(BasePage):
-    title = "Email người nhận"
+class RecipientEmailPage(WovenPage):
+    title = "Email người nhận · Recipient emails"
     icon = "📧"
     slug = "email-nguoi-nhan"
-    menu_group = "Phòng SO"
+    menu_group = "Phòng SO · SO department"
     description = (
         "Email công ty của từng người dùng ứng dụng: app gửi thông báo duyệt, trả lại, yêu cầu tới các địa chỉ này."
     )

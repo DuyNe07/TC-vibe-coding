@@ -3,12 +3,15 @@
 from datetime import date
 
 from backend.core.base import BaseService, FileDownloadDTO
+from backend.features.woven_costing.builders.localize_builders import localize_workbook
 from backend.features.woven_costing.builders.quote_file_builders import ChemicalQuotesExportBuilder
 from backend.features.woven_costing.business.access_business import AccessBusiness
+from backend.features.woven_costing.business.translation_business import TranslationBusiness
 from backend.features.woven_costing.dto.quote_dto import ChemicalQuoteListRequest
 from backend.features.woven_costing.models.access import QUOTE_STAFF
 from backend.features.woven_costing.models.enums import QuoteStatus
 from backend.features.woven_costing.repositories.quote_data import quote_versions
+from backend.features.woven_costing.repositories.user_language_repository import UserLanguageRepository
 
 
 class ExportChemicalQuotesService(BaseService[ChemicalQuoteListRequest, FileDownloadDTO]):
@@ -36,4 +39,11 @@ class ExportChemicalQuotesService(BaseService[ChemicalQuoteListRequest, FileDown
             quotes.append(quote)
         quotes.sort(key=lambda q: q.quote_code)
         name = f"bao-gia-{request.kind.value.lower().replace(' ', '-')}-{date.today():%Y%m%d}.xlsx"
-        return ChemicalQuotesExportBuilder(quotes, name).build()
+        return self._in_my_language(ChemicalQuotesExportBuilder(quotes, name).build())
+
+    def _in_my_language(self, file: FileDownloadDTO) -> FileDownloadDTO:
+        """BR-179: the file in the language of the person who clicked (Tiếng Việt: unchanged)."""
+        user = self.current_user
+        language = UserLanguageRepository().language_of(user.username if user else None)
+        translation = TranslationBusiness(language)
+        return localize_workbook(file, translation.text) if translation.english else file

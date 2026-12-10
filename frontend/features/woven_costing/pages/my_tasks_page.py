@@ -6,8 +6,6 @@ from the table (UC-22); "Phiếu gia công chờ tôi duyệt" approves many job
 from decimal import Decimal
 from typing import Any
 
-import streamlit as st
-
 from backend.core.base import EmptyRequest
 from backend.core.gateway import gateway
 from backend.features.woven_costing import WovenCostingController
@@ -21,15 +19,14 @@ from backend.features.woven_costing.dto.quote_dto import (
     ReviewQuotesRequest,
     UpdateQuoteRequestRequest,
 )
-from frontend.core.base_page import BasePage
-from frontend.core.components import data_table, empty_state, panel, stat_row
-from frontend.core.formatting import format_number
 from frontend.features.woven_costing.components.dialogs import confirm_dialog
 from frontend.features.woven_costing.components.email_settings import my_email_box
 from frontend.features.woven_costing.components.flash import show_flash, with_mail
+from frontend.features.woven_costing.components.i18n import data_table, empty_state, format_number, panel, st, stat_row
 from frontend.features.woven_costing.components.labels import RED_FLAG, to_pct
 from frontend.features.woven_costing.components.navigation import open_costsheet, open_job, prefill_costsheet
 from frontend.features.woven_costing.components.numbers import local_dt
+from frontend.features.woven_costing.components.woven_page import WovenPage
 from frontend.features.woven_costing.pages.chemical_quote_page import ChemicalQuotePage
 from frontend.features.woven_costing.pages.exchange_rate_page import ExchangeRatePage
 from frontend.features.woven_costing.pages.fabric_data_page import FabricDataPage
@@ -55,8 +52,8 @@ ICONS = {
 }
 
 
-class MyTasksPage(BasePage):
-    title = "Việc chờ tôi"
+class MyTasksPage(WovenPage):
+    title = "Việc chờ tôi · My tasks"
     icon = "📥"
     slug = "viec-cho-toi"
     menu_group = "Sales"

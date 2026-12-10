@@ -4,8 +4,6 @@ the TCDN plant (Coating with glue layers, Santa, Bonding, Tính năng đặc bi�
 import hashlib
 from typing import Any
 
-import streamlit as st
-
 from backend.core.gateway import gateway
 from backend.features.woven_costing import WovenCostingController
 from backend.features.woven_costing.dto.email_dto import SendManualEmailRequest
@@ -30,14 +28,22 @@ from backend.features.woven_costing.dto.quote_dto import (
     SalesQuoteRequest,
     SubmitQuotesRequest,
 )
-from frontend.core.base_page import BasePage
-from frontend.core.components import data_table, download_button, editable_table, file_upload, panel, stat_row
-from frontend.core.formatting import format_number
 from frontend.features.woven_costing.components.dialogs import confirm_dialog
 from frontend.features.woven_costing.components.email_dialog import email_dialog
 from frontend.features.woven_costing.components.errors import attempt
 from frontend.features.woven_costing.components.flash import set_flash, show_flash, with_mail
+from frontend.features.woven_costing.components.i18n import (
+    data_table,
+    download_button,
+    editable_table,
+    file_upload,
+    format_number,
+    panel,
+    st,
+    stat_row,
+)
 from frontend.features.woven_costing.components.labels import dec, num, req
+from frontend.features.woven_costing.components.woven_page import WovenPage
 
 KIND = "cq.kind"
 OPEN = "cq.open"  # id of the version open in the editor, "" = new line
@@ -58,11 +64,11 @@ def _price(value: Any) -> str:
     return "—" if value is None else format_number(value, 2)
 
 
-class ChemicalQuotePage(BasePage):
-    title = "Báo giá hóa chất"
+class ChemicalQuotePage(WovenPage):
+    title = "Báo giá hóa chất · Chemical quotes"
     icon = "🧴"
     slug = "bao-gia-hoa-chat"
-    menu_group = "Báo giá TCDN"
+    menu_group = "Báo giá TCDN · TCDN quotes"
     description = "Giá hóa chất Coating, Santa, Bonding, tính năng đặc biệt, thuốc nhuộm đặc biệt của ngành Nhuộm TCDN."
 
     def render(self) -> None:

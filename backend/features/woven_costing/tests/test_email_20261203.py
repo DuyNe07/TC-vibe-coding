@@ -166,7 +166,9 @@ def test_ac162_costsheet_waiting_returned_and_no_mail_when_approved_automaticall
     assert sent.status == CostsheetStatus.CHO_DUYET and sent.email_note == "Đã gửi email cho 2 người."
     first = mailer.sent[0]
     assert sorted(first.to) == [mail("head"), mail("lead1")], "team FS1 leader + head; not Sales, FS2 or SO"
-    assert first.subject == f"[Tính giá vải dệt] Costsheet {sent.costsheet_no} v1 chờ duyệt"
+    # BR-180 (2026-12-09): "<English> / <Tiếng Việt>"
+    assert first.subject == (f"[Tính giá vải dệt] Costsheet {sent.costsheet_no} v1 pending approval / "
+                             f"Costsheet {sent.costsheet_no} v1 chờ duyệt")  # fmt: skip
     body = mailer.text(0)
     for fact in (sent.costsheet_no, "EM35790026", "Ichimura Sangyo", "GP%", "Kính gửi anh/chị,"):
         assert fact in body

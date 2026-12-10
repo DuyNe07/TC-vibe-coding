@@ -6,8 +6,6 @@ OC file with bulk approval, F-12 export."""
 from datetime import date, timedelta
 from typing import Any
 
-import streamlit as st
-
 from backend.core.base import EmptyRequest
 from backend.core.gateway import gateway
 from backend.features.woven_costing import WovenCostingController
@@ -32,23 +30,24 @@ from backend.features.woven_costing.dto.department_dto import (
     ReviewTargetDTO,
     SalesOptionDTO,
 )
-from frontend.core.base_page import BasePage
-from frontend.core.components import (
+from frontend.features.woven_costing.components.department_box import FROM_REVIEW
+from frontend.features.woven_costing.components.dialogs import confirm_dialog
+from frontend.features.woven_costing.components.errors import attempt
+from frontend.features.woven_costing.components.flash import set_flash, show_flash, with_mail
+from frontend.features.woven_costing.components.i18n import (
     data_table,
     download_button,
     editable_table,
     empty_state,
     file_upload,
+    format_number,
     panel,
+    st,
     stat_row,
 )
-from frontend.core.formatting import format_number
-from frontend.features.woven_costing.components.department_box import FROM_REVIEW
-from frontend.features.woven_costing.components.dialogs import confirm_dialog
-from frontend.features.woven_costing.components.errors import attempt
-from frontend.features.woven_costing.components.flash import set_flash, show_flash, with_mail
 from frontend.features.woven_costing.components.navigation import open_costsheet, open_job
 from frontend.features.woven_costing.components.numbers import local_dt
+from frontend.features.woven_costing.components.woven_page import WovenPage
 
 DEPARTMENT = "dept.department"
 SEARCH = "dept.search"  # (oc, OcSearchResponse) of the last search
@@ -151,11 +150,11 @@ def _sales_label(option: SalesOptionDTO) -> str:
     return f"{option.name} ({option.username})"
 
 
-class DepartmentReviewPage(BasePage):
-    title = "Duyệt giá ngành"
+class DepartmentReviewPage(WovenPage):
+    title = "Duyệt giá ngành · Factory price review"
     icon = "🔎"
     slug = "duyet-gia-nganh"
-    menu_group = "Ngành"
+    menu_group = "Ngành · Factory"
     description = "Ngành nhuộm kiểm giá Sales đã tính: so với quy trình thật của OC, duyệt hoặc từ chối."
 
     def render(self) -> None:

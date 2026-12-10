@@ -4,10 +4,8 @@
 from collections.abc import Sequence
 from decimal import Decimal
 
-import streamlit as st
-
 from backend.features.woven_costing.dto.costsheet_import_dto import AnomalyDTO, CompareRowDTO
-from frontend.core.components import data_table
+from frontend.features.woven_costing.components.i18n import data_table, st
 from frontend.features.woven_costing.components.numbers import number_text
 
 FLAG = "⚠️ Lệch > 1%"

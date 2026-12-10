@@ -4,8 +4,6 @@ from collections.abc import Sequence
 from decimal import Decimal
 from typing import Any
 
-import streamlit as st
-
 from backend.core.current_user import get_current_user, set_current_user
 from backend.features.woven_costing import WovenCostingController
 from backend.features.woven_costing.dto.costsheet_dto import CostsheetResponse, UpdateFabricOverrideRequest
@@ -16,7 +14,6 @@ from backend.features.woven_costing.dto.fabric_dto import (
     SaveFabricRequest,
 )
 from frontend.core.base_page import BasePage
-from frontend.core.components import editable_table
 from frontend.features.woven_costing.components.errors import attempt
 from frontend.features.woven_costing.components.fabric_view import (
     DIRECTION_OPTIONS,
@@ -24,6 +21,7 @@ from frontend.features.woven_costing.components.fabric_view import (
     YARN_KIND_OPTIONS,
 )
 from frontend.features.woven_costing.components.flash import set_flash
+from frontend.features.woven_costing.components.i18n import editable_table, st
 from frontend.features.woven_costing.components.labels import dec, from_pct, num, text, text_or_empty, to_pct
 from frontend.features.woven_costing.components.working import replace_working
 

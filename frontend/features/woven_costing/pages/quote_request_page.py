@@ -1,7 +1,5 @@
 """Screen 15 - Yêu cầu báo giá (phase 2, 2026-12-03, UC-88, BR-144, BR-145): the requests of Sales to the TCDN plant."""
 
-import streamlit as st
-
 from backend.core.gateway import gateway
 from backend.features.woven_costing import WovenCostingController
 from backend.features.woven_costing.dto.quote_dto import (
@@ -14,14 +12,14 @@ from backend.features.woven_costing.dto.quote_dto import (
     ReviewDocType,
     UpdateQuoteRequestRequest,
 )
-from frontend.core.base_page import BasePage
-from frontend.core.components import data_table, stat_row
 from frontend.features.woven_costing.components.dialogs import confirm_dialog
 from frontend.features.woven_costing.components.errors import attempt
 from frontend.features.woven_costing.components.flash import set_flash, show_flash, with_mail
+from frontend.features.woven_costing.components.i18n import data_table, st, stat_row
 from frontend.features.woven_costing.components.labels import req, required_note
 from frontend.features.woven_costing.components.navigation import open_costsheet, open_job
 from frontend.features.woven_costing.components.numbers import local_dt
+from frontend.features.woven_costing.components.woven_page import WovenPage
 from frontend.features.woven_costing.pages.chemical_quote_page import ChemicalQuotePage
 from frontend.features.woven_costing.pages.item_quote_page import ItemQuotePage
 
@@ -30,11 +28,11 @@ PREFILL = "quote.prefill"
 OPEN_STATUSES = (QuoteRequestStatus.NEW, QuoteRequestStatus.WORKING, QuoteRequestStatus.WAITING)
 
 
-class QuoteRequestPage(BasePage):
-    title = "Yêu cầu báo giá"
+class QuoteRequestPage(WovenPage):
+    title = "Yêu cầu báo giá · Quote requests"
     icon = "📬"
     slug = "yeu-cau-bao-gia"
-    menu_group = "Báo giá TCDN"
+    menu_group = "Báo giá TCDN · TCDN quotes"
     description = "Các yêu cầu báo giá Sales gửi ngành Nhuộm TCDN: nhận làm, lập báo giá, dùng giá có sẵn hoặc từ chối."
 
     def render(self) -> None:

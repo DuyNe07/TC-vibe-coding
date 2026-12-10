@@ -1,12 +1,9 @@
 """Screen 2 (UI change 2026-11-23, a tab since 2026-11-27): "Chuỗi nhu cầu" and the warnings shown at the top of each
 tab."""
 
-import streamlit as st
-
 from backend.features.woven_costing.dto.common_dto import WarningDTO
 from backend.features.woven_costing.dto.costsheet_dto import CostsheetResponse
-from frontend.core.components import data_table, empty_state
-from frontend.core.formatting import format_number
+from frontend.features.woven_costing.components.i18n import data_table, empty_state, format_number, st
 from frontend.features.woven_costing.components.labels import num, text
 from frontend.features.woven_costing.components.marks import heading
 

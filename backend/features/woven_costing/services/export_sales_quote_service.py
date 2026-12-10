@@ -3,12 +3,15 @@
 from datetime import date
 
 from backend.core.base import BaseService, FileDownloadDTO
+from backend.features.woven_costing.builders.localize_builders import localize_workbook
 from backend.features.woven_costing.builders.quote_file_builders import SalesQuoteBuilder
 from backend.features.woven_costing.business.access_business import AccessBusiness
 from backend.features.woven_costing.business.chemical_price_business import ChemicalPriceBusiness
+from backend.features.woven_costing.business.translation_business import TranslationBusiness
 from backend.features.woven_costing.dto.quote_dto import SalesQuoteRequest
 from backend.features.woven_costing.exceptions import WovenFileError
 from backend.features.woven_costing.repositories.quote_data import price_lists, quotes_in_use, rate_on
+from backend.features.woven_costing.repositories.user_language_repository import UserLanguageRepository
 
 MAX_CODES = 10
 
@@ -33,4 +36,11 @@ class ExportSalesQuoteService(BaseService[SalesQuoteRequest, FileDownloadDTO]):
         info = {"Số đơn hàng": request.order_no, "Khách hàng": request.customer, "Mã hàng": request.item_code,
                 "Sản lượng": f"{request.quantity or ''} {request.unit}".strip(), "Quy trình": request.process}  # fmt: skip
         name = f"bao-gia-cho-sales-{request.order_no or today.strftime('%Y%m%d')}.xlsx"
-        return SalesQuoteBuilder(info, [in_use[c] for c in codes], rate, name).build()
+        return self._in_my_language(SalesQuoteBuilder(info, [in_use[c] for c in codes], rate, name).build())
+
+    def _in_my_language(self, file: FileDownloadDTO) -> FileDownloadDTO:
+        """BR-179: the file in the language of the person who clicked (Tiếng Việt: unchanged)."""
+        user = self.current_user
+        language = UserLanguageRepository().language_of(user.username if user else None)
+        translation = TranslationBusiness(language)
+        return localize_workbook(file, translation.text) if translation.english else file

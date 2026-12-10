@@ -5,8 +5,6 @@ import hashlib
 from datetime import date, timedelta
 from typing import Any
 
-import streamlit as st
-
 from backend.core.gateway import gateway
 from backend.features.woven_costing import WovenCostingController
 from backend.features.woven_costing.dto.quote_dto import (
@@ -24,13 +22,20 @@ from backend.features.woven_costing.dto.quote_dto import (
     StageChemicalDTO,
     SubmitQuotesRequest,
 )
-from frontend.core.base_page import BasePage
-from frontend.core.components import data_table, download_button, editable_table, panel, stat_row
-from frontend.core.formatting import format_number
 from frontend.features.woven_costing.components.dialogs import confirm_dialog
 from frontend.features.woven_costing.components.errors import attempt
 from frontend.features.woven_costing.components.flash import set_flash, show_flash, with_mail
+from frontend.features.woven_costing.components.i18n import (
+    data_table,
+    download_button,
+    editable_table,
+    format_number,
+    panel,
+    st,
+    stat_row,
+)
 from frontend.features.woven_costing.components.labels import dec, from_pct, num, to_pct
+from frontend.features.woven_costing.components.woven_page import WovenPage
 
 OPEN = "iq.open"
 REV = "iq.rev"
@@ -43,11 +48,11 @@ SIX = (("Nhân công", "labor"), ("Khấu hao", "depreciation"), ("Điện", "po
        ("Vật tư", "material"), ("CPQL", "overhead"))  # fmt: skip
 
 
-class ItemQuotePage(BasePage):
-    title = "Báo giá từng mặt hàng"
+class ItemQuotePage(WovenPage):
+    title = "Báo giá từng mặt hàng · Item quotes"
     icon = "📑"
     slug = "bao-gia-tung-mat-hang"
-    menu_group = "Báo giá TCDN"
+    menu_group = "Báo giá TCDN · TCDN quotes"
     description = "Báo giá cả quy trình nhuộm của 1 mã hàng / OC theo thời gian sản xuất từng công đoạn."
 
     def render(self) -> None:

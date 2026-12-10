@@ -61,6 +61,8 @@ class EmailStatus(StrEnum):
 
 
 SUBJECT_PREFIX: Final = "[Tính giá vải dệt]"
+SEPARATOR: Final = "────────────────────────────────────────"  # BR-180 between the English and the Vietnamese part
+MAIL_WORDS: Final = ("Lời nhắn", "Thông tin", "Giá trị", "Lý do")  # fixed words of the body (BR-151)
 AUTO_SENDER: Final = "Lịch tự động"
 APP_MAILBOX: Final = "Hộp thư chung"
 
@@ -126,15 +128,29 @@ class MailNotice(BaseValueObject):
     doc_no: str = ""
     version: int | None = None
 
-    def mail_content(self, greeting: str, url: str) -> MailContent:
-        """BR-151 the body: greeting, one sentence, the main facts, the reason, tables, the link."""
-        content = MailContent().add_paragraph(greeting).add_paragraph(self.intro)
+    words: dict[str, str] = Field(default_factory=dict)  # BR-180: the fixed words of the body in another language
+    english: "MailNotice | None" = None  # BR-180: the English part shown above the Vietnamese one (E-01..E-05)
+
+    def mail_content(self, greeting: str, url: str, greeting_en: str = "Dear Sir/Madam,") -> MailContent:
+        """BR-151 the body: greeting, one sentence, the main facts, the reason, tables, the link. BR-180: with an
+        English part, that part comes first, then a line, then the Vietnamese part."""
+        content = MailContent()
+        if self.english is not None:
+            self.english.fill(content, greeting_en, url)
+            content.add_paragraph(SEPARATOR)
+        return self.fill(content, greeting, url)
+
+    def fill(self, content: MailContent, greeting: str, url: str) -> MailContent:
+        def word(text: str) -> str:
+            return self.words.get(text, text)
+
+        content.add_paragraph(greeting).add_paragraph(self.intro)
         if self.message:
-            content.add_paragraph(f"Lời nhắn: {self.message}")
+            content.add_paragraph(f"{word('Lời nhắn')}: {self.message}")
         if self.facts:
-            content.add_table([{"Thông tin": f.label, "Giá trị": f.value} for f in self.facts])
+            content.add_table([{word("Thông tin"): f.label, word("Giá trị"): f.value} for f in self.facts])
         if self.reason:
-            content.add_paragraph(f"{self.reason_label or 'Lý do'}: {self.reason}")
+            content.add_paragraph(f"{self.reason_label or word('Lý do')}: {self.reason}")
         for title, rows in ((self.table_title, self.table), *self.extra_tables):
             if rows:
                 if title:

@@ -2,27 +2,25 @@
 
 from datetime import date
 
-import streamlit as st
-
 from backend.core.base import EmptyRequest
 from backend.core.gateway import gateway
 from backend.features.woven_costing import WovenCostingController
 from backend.features.woven_costing.dto.common_dto import RoleCode
 from backend.features.woven_costing.dto.master_dto import SaveExchangeRateRequest
-from frontend.core.base_page import BasePage
-from frontend.core.components import data_table, panel
 from frontend.features.woven_costing.components.errors import attempt
 from frontend.features.woven_costing.components.flash import set_flash, show_flash
+from frontend.features.woven_costing.components.i18n import data_table, panel, st
 from frontend.features.woven_costing.components.labels import dec, num
 from frontend.features.woven_costing.components.numbers import local_dt
 from frontend.features.woven_costing.components.roles import has_any
+from frontend.features.woven_costing.components.woven_page import WovenPage
 
 
-class ExchangeRatePage(BasePage):
-    title = "Tỷ giá"
+class ExchangeRatePage(WovenPage):
+    title = "Tỷ giá · Exchange rate"
     icon = "💱"
     slug = "ty-gia"
-    menu_group = "Phòng SO"
+    menu_group = "Phòng SO · SO department"
     description = "Tỷ giá VND/USD theo tháng dùng cho costsheet."
 
     def render(self) -> None:

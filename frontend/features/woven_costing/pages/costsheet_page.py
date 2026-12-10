@@ -4,8 +4,6 @@ import hashlib
 from datetime import date, timedelta
 from typing import Any
 
-import streamlit as st
-
 from backend.core.base import EmptyRequest
 from backend.core.exceptions import AppError
 from backend.core.gateway import gateway
@@ -25,8 +23,6 @@ from backend.features.woven_costing.dto.list_dto import (
     ListCostsheetsRequest,
     StandardProcessRequest,
 )
-from frontend.core.base_page import BasePage
-from frontend.core.formatting import format_datetime, format_number
 from frontend.features.woven_costing.components.costsheet_chain import (
     demand_chain_tab,
     section_warnings,
@@ -49,6 +45,7 @@ from frontend.features.woven_costing.components.department_box import department
 from frontend.features.woven_costing.components.errors import attempt, show_error_list
 from frontend.features.woven_costing.components.excel_import import anomaly_table, compare_table
 from frontend.features.woven_costing.components.flash import show_flash
+from frontend.features.woven_costing.components.i18n import format_datetime, format_number, st
 from frontend.features.woven_costing.components.labels import pct_text, status_badge, text
 from frontend.features.woven_costing.components.marks import guide, tab_label
 from frontend.features.woven_costing.components.process_reference import FORCE_CALC, ProcessRefView, process_ref_view
@@ -61,6 +58,7 @@ from frontend.features.woven_costing.components.working import (
     open_id,
     replace_working,
 )
+from frontend.features.woven_costing.components.woven_page import WovenPage
 
 RECENT_DAYS = 90
 MAX_PICKER_ITEMS = 200
@@ -78,7 +76,7 @@ INPUT_TABS = (PRICE, DYEING, WEAVING, YARN, PARAMS)  # tabs with cells to type i
 TAB_CHOICE = "cs.tab"  # + costsheet id: name of the open tab (fix 2026-12-01)
 
 
-class CostsheetPage(BasePage):
+class CostsheetPage(WovenPage):
     title = "Costsheet"
     icon = "🧾"
     slug = "costsheet"

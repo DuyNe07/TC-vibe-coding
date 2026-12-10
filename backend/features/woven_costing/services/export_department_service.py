@@ -8,10 +8,13 @@ from backend.features.woven_costing.builders.department_builders import (
     ReviewItemsBuilder,
     SalesRequestsBuilder,
 )
+from backend.features.woven_costing.builders.localize_builders import localize_workbook
 from backend.features.woven_costing.business.access_business import AccessBusiness
 from backend.features.woven_costing.business.department_review_business import DepartmentReviewBusiness
+from backend.features.woven_costing.business.translation_business import TranslationBusiness
 from backend.features.woven_costing.dto.department_dto import ReviewExportRequest
 from backend.features.woven_costing.repositories.department_data import load_review_sources, refresh_requests
+from backend.features.woven_costing.repositories.user_language_repository import UserLanguageRepository
 
 
 class ExportDepartmentService(BaseService[ReviewExportRequest, FileDownloadDTO]):
@@ -27,7 +30,7 @@ class ExportDepartmentService(BaseService[ReviewExportRequest, FileDownloadDTO])
         departments = business.departments(roles)
         department = request.review.department or (departments[0] if departments else None)
         if department is None:
-            return DepartmentExportBuilder([], [], f"kiem-nganh-{self.today:%Y%m%d}.xlsx").build()
+            return self._in_my_language(DepartmentExportBuilder([], [], f"kiem-nganh-{self.today:%Y%m%d}.xlsx").build())
         business.ensure_department(roles, department)
         sources, norm_sets = load_review_sources(department)
         sources = business.prepare(sources, norm_sets)
@@ -44,5 +47,12 @@ class ExportDepartmentService(BaseService[ReviewExportRequest, FileDownloadDTO])
         ]
         self.logger.info("F-12 %s: %s rows, %s requests", department.value, len(items), len(rows))
         name = f"kiem-nganh-{department.name.lower()}-{self.today:%Y%m%d}.xlsx"
-        return DepartmentExportBuilder(ReviewItemsBuilder(items).build(), SalesRequestsBuilder(rows).build(),
-                                       name).build()  # fmt: skip
+        return self._in_my_language(DepartmentExportBuilder(ReviewItemsBuilder(items).build(), SalesRequestsBuilder(rows).build(),
+                                       name).build())  # fmt: skip
+
+    def _in_my_language(self, file: FileDownloadDTO) -> FileDownloadDTO:
+        """BR-179: the file in the language of the person who clicked (Tiếng Việt: unchanged)."""
+        user = self.current_user
+        language = UserLanguageRepository().language_of(user.username if user else None)
+        translation = TranslationBusiness(language)
+        return localize_workbook(file, translation.text) if translation.english else file

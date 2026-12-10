@@ -5,8 +5,6 @@ from collections.abc import Callable
 from dataclasses import dataclass
 from typing import Any
 
-import streamlit as st
-
 from backend.features.woven_costing import WovenCostingController
 from backend.features.woven_costing.dto.process_ref_dto import (
     ProcessRefRequest,
@@ -17,6 +15,7 @@ from backend.features.woven_costing.dto.process_ref_dto import (
 from frontend.core.base_page import BasePage
 from frontend.features.woven_costing.components.errors import attempt
 from frontend.features.woven_costing.components.flash import set_flash
+from frontend.features.woven_costing.components.i18n import st
 
 LABEL = "Process reference"
 BUTTON = "Lấy công đoạn từ Process reference"

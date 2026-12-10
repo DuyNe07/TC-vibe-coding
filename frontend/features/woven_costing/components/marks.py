@@ -9,9 +9,7 @@
 
 from typing import Any
 
-import streamlit as st
-
-from frontend.core.components import editable_table
+from frontend.features.woven_costing.components.i18n import editable_table, st
 
 APPLY = "Áp dụng & tính"
 INPUT_BADGE = "Nhập liệu"

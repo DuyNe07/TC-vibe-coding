@@ -1,14 +1,13 @@
 """Box "Email của tôi" at the bottom of Screen 3 (extension 2026-12-03, UC-91, 4.37): my address and the e-mails I
 receive. Collapsed by default."""
 
-import streamlit as st
-
 from backend.core.base import EmptyRequest
 from backend.features.woven_costing import WovenCostingController
 from backend.features.woven_costing.dto.email_dto import SaveMyEmailSettingsRequest
 from frontend.core.base_page import BasePage
 from frontend.features.woven_costing.components.errors import attempt
 from frontend.features.woven_costing.components.flash import set_flash
+from frontend.features.woven_costing.components.i18n import st
 
 
 def my_email_box(page: BasePage, feature: WovenCostingController) -> None:

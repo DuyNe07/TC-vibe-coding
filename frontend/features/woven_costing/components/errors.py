@@ -3,10 +3,10 @@
 from collections.abc import Callable
 from typing import Any, TypeVar
 
-import streamlit as st
 from pydantic import ValidationError as PydanticValidationError
 
 from backend.core.exceptions import AppError, InvalidInputError
+from frontend.features.woven_costing.components.i18n import st
 
 T = TypeVar("T")
 
