@@ -3,7 +3,7 @@
 from datetime import datetime
 from decimal import Decimal
 
-from frontend.core.formatting import format_number
+from frontend.features.woven_costing.components.i18n import format_number
 
 
 def number_text(value: Decimal | float | None, digits: int = 2) -> str:

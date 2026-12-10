@@ -9,12 +9,14 @@ from decimal import Decimal
 
 from backend.core.base import BaseBusiness, BaseBusinessRule
 from backend.core.current_user import CurrentUser
+from backend.features.woven_costing.business.translation_business import TranslationBusiness
 from backend.features.woven_costing.constants import FEATURE_KEY
 from backend.features.woven_costing.models.checks import Check
 from backend.features.woven_costing.models.costsheet import Costsheet
 from backend.features.woven_costing.models.department_review import ReviewItem, SalesRequest
 from backend.features.woven_costing.models.dyeing_job import DyeingJob
 from backend.features.woven_costing.models.email import (
+    MAIL_WORDS,
     SUBJECT_PREFIX,
     AddressBook,
     AppUser,
@@ -27,6 +29,7 @@ from backend.features.woven_costing.models.email import (
 from backend.features.woven_costing.models.enums import QuoteRequestKind, QuoteRequestStatus, ReviewDocType, RoleCode
 from backend.features.woven_costing.models.quote_request import QuoteRequest
 from backend.features.woven_costing.models.revenue_report import ITEM_FIELDS, RevenueReport
+from backend.features.woven_costing.models.user_language import AppLanguage
 
 EMAIL_PATTERN = re.compile(r"^[^@\s<>,;\"]+@[^@\s<>,;\"]+\.[^@\s<>,;\"]+$")
 MAX_EMAIL_LENGTH = 254
@@ -263,33 +266,33 @@ class EmailBusiness(BaseBusiness):
 
     def costsheet_waiting(self, sheet: Costsheet) -> MailNotice:
         label = f"{sheet.costsheet_no} v{sheet.version}"
-        return MailNotice(email_type=EmailType.COSTSHEET_WAITING, subject=subject(f"Costsheet {label} chờ duyệt"),
+        return bilingual(MailNotice(email_type=EmailType.COSTSHEET_WAITING, subject=subject(f"Costsheet {label} chờ duyệt"),
                           intro=f"Costsheet {label} của {sheet.sales_name or sheet.sales_username} đang chờ anh/chị duyệt.",
                           facts=self._sheet_facts(sheet), link_slug=COSTSHEET_PAGE, link_params={"costsheet": sheet.id},
-                          doc_type=ReviewDocType.COSTSHEET.value, doc_no=sheet.costsheet_no, version=sheet.version)  # fmt: skip
+                          doc_type=ReviewDocType.COSTSHEET.value, doc_no=sheet.costsheet_no, version=sheet.version))  # fmt: skip
 
     def costsheet_decided(self, sheet: Costsheet, approved: bool, by_name: str, reason: str = "") -> MailNotice:
         label = f"{sheet.costsheet_no} v{sheet.version}"
         word = "đã được duyệt" if approved else "bị trả lại"
-        return MailNotice(email_type=EmailType.COSTSHEET_DECIDED, subject=subject(f"Costsheet {label} {word}"),
+        return bilingual(MailNotice(email_type=EmailType.COSTSHEET_DECIDED, subject=subject(f"Costsheet {label} {word}"),
                           intro=f"Costsheet {label} {word} bởi {by_name}.", facts=self._sheet_facts(sheet),
                           reason_label="Lý do trả lại", reason="" if approved else reason, link_slug=COSTSHEET_PAGE,
                           link_params={"costsheet": sheet.id}, doc_type=ReviewDocType.COSTSHEET.value,
-                          doc_no=sheet.costsheet_no, version=sheet.version)  # fmt: skip
+                          doc_no=sheet.costsheet_no, version=sheet.version))  # fmt: skip
 
     def job_waiting(self, job: DyeingJob) -> MailNotice:
-        return MailNotice(email_type=EmailType.JOB_WAITING, subject=subject(f"Phiếu gia công {job.job_no} chờ duyệt"),
+        return bilingual(MailNotice(email_type=EmailType.JOB_WAITING, subject=subject(f"Phiếu gia công {job.job_no} chờ duyệt"),
                           intro=f"Phiếu gia công {job.job_no} của {job.sales_name or job.sales_username} đang chờ "
                                 "anh/chị duyệt.",
                           facts=self._job_facts(job), link_slug=JOB_PAGE, link_params={"job": job.id},
-                          doc_type=ReviewDocType.JOB.value, doc_no=job.job_no)  # fmt: skip
+                          doc_type=ReviewDocType.JOB.value, doc_no=job.job_no))  # fmt: skip
 
     def job_decided(self, job: DyeingJob, approved: bool, by_name: str, reason: str = "") -> MailNotice:
         word = "đã được duyệt" if approved else "bị trả lại"
-        return MailNotice(email_type=EmailType.JOB_DECIDED, subject=subject(f"Phiếu gia công {job.job_no} {word}"),
+        return bilingual(MailNotice(email_type=EmailType.JOB_DECIDED, subject=subject(f"Phiếu gia công {job.job_no} {word}"),
                           intro=f"Phiếu gia công {job.job_no} {word} bởi {by_name}.", facts=self._job_facts(job),
                           reason_label="Lý do trả lại", reason="" if approved else reason, link_slug=JOB_PAGE,
-                          link_params={"job": job.id}, doc_type=ReviewDocType.JOB.value, doc_no=job.job_no)  # fmt: skip
+                          link_params={"job": job.id}, doc_type=ReviewDocType.JOB.value, doc_no=job.job_no))  # fmt: skip
 
     def department_rejected(self, department: str, items: Sequence[tuple[ReviewItem, str]]) -> MailNotice:
         """E-05: one e-mail per creator with every row the department rejected in one action."""
@@ -304,12 +307,12 @@ class EmailBusiness(BaseBusiness):
             title = f"Ngành {department} từ chối {len(items)} phiếu"
         page, params = (COSTSHEET_PAGE, {"costsheet": first.doc_id}) if first.doc_type == ReviewDocType.COSTSHEET \
             else (JOB_PAGE, {"job": first.doc_id})  # fmt: skip
-        return MailNotice(email_type=EmailType.DEPARTMENT_REJECTED, subject=subject(title),
+        return bilingual(MailNotice(email_type=EmailType.DEPARTMENT_REJECTED, subject=subject(title),
                           intro=f"Ngành {department} đã từ chối giá anh/chị tính. Anh/chị xem lý do và sửa phiếu.",
                           table_title="Phiếu bị từ chối", table=capped(rows), link_slug=page,
                           link_params=params if len(items) == 1 else {}, doc_type=first.doc_type.value,
                           doc_no=first.doc_no if len(items) == 1 else "", reason_label="Ngành",
-                          reason=department)  # fmt: skip
+                          reason=department))  # fmt: skip
 
     def sales_requests(self, department: str, requests: Sequence[SalesRequest], by_name: str) -> MailNotice:
         """E-06: one e-mail per sales person."""
@@ -449,3 +452,21 @@ class EmailBusiness(BaseBusiness):
         prefix = f"{FEATURE_KEY}/@"
         return CurrentUser(username=user.username, full_name=user.display_name,
                            permissions=frozenset(prefix + r for r in user.roles))  # fmt: skip
+
+
+def bilingual(notice: MailNotice) -> MailNotice:
+    """BR-180 (E-01..E-05): one e-mail in two languages - subject "<English> / <Tiếng Việt>", the English part above
+    the Vietnamese one. Reasons, notes and names typed by the users are shown as they are in both parts."""
+    english = TranslationBusiness(AppLanguage.EN).text
+    vietnamese = notice.subject.removeprefix(SUBJECT_PREFIX).strip()
+    keep = {"Lý do"}  # typed by the department: never translated
+    part = notice.model_copy(update={
+        "intro": english(notice.intro),
+        "facts": tuple(NoticeFact(label=english(f.label), value=english(f.value)) for f in notice.facts),
+        "reason_label": english(notice.reason_label),
+        "table_title": english(notice.table_title),
+        "table": tuple({english(k): (v if k in keep else english(v)) for k, v in row.items()} for row in notice.table),
+        "link_label": english(notice.link_label),
+        "words": {w: english(w) for w in MAIL_WORDS},
+    })  # fmt: skip
+    return notice.model_copy(update={"subject": subject(f"{english(vietnamese)} / {vietnamese}"), "english": part})

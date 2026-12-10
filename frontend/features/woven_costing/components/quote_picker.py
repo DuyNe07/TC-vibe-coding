@@ -6,8 +6,6 @@ from dataclasses import dataclass
 from decimal import Decimal
 from typing import Any
 
-import streamlit as st
-
 from backend.core.current_user import get_current_user, set_current_user
 from backend.features.woven_costing import WovenCostingController
 from backend.features.woven_costing.dto.costsheet_dto import QuotePickDTO
@@ -22,10 +20,9 @@ from backend.features.woven_costing.dto.quote_dto import (
     ReviewDocType,
 )
 from frontend.core.base_page import BasePage
-from frontend.core.components import data_table
-from frontend.core.formatting import format_number
 from frontend.features.woven_costing.components.errors import attempt
 from frontend.features.woven_costing.components.flash import set_flash, with_mail
+from frontend.features.woven_costing.components.i18n import data_table, format_number, st
 from frontend.features.woven_costing.components.process_reference import FORCE_CALC
 
 ALL_CUSTOMERS = "Tất cả khách hàng"

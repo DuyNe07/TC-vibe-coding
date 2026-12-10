@@ -112,8 +112,9 @@ def deliver(
         return EmailOutcome(status=EmailStatus.NO_RECIPIENT, log_id=stored.id)
     single = len(outgoing.to) == 1 and outgoing.to_names
     greeting = f"Kính gửi anh/chị {outgoing.to_names[0]}," if single else "Kính gửi anh/chị,"
+    greeting_en = f"Dear {outgoing.to_names[0]}," if single else "Dear Sir/Madam,"  # BR-180 English part
     try:
-        content = notice.mail_content(greeting, page_link(notice))
+        content = notice.mail_content(greeting, page_link(notice), greeting_en)
         message = MailMessage(to=list(outgoing.to), cc=list(outgoing.cc), subject=notice.subject, content=content,
                               attachments=list(attachments))  # fmt: skip
         mailer.send(message)

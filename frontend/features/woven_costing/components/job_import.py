@@ -4,8 +4,6 @@ file Excel" of a dyeing job order created from a file."""
 from collections.abc import Callable, Sequence
 from decimal import Decimal
 
-import streamlit as st
-
 from backend.features.woven_costing import WovenCostingController
 from backend.features.woven_costing.dto.dyeing_job_import_dto import (
     DyeingJobFileRequest,
@@ -15,12 +13,18 @@ from backend.features.woven_costing.dto.dyeing_job_import_dto import (
 )
 from backend.features.woven_costing.dto.list_dto import CostsheetOptionsResponse
 from frontend.core.base_page import BasePage
-from frontend.core.components import data_table, file_upload, stat_row
-from frontend.core.formatting import format_datetime, format_number
 from frontend.features.woven_costing.components.costsheet_order import customer_box
 from frontend.features.woven_costing.components.errors import attempt
 from frontend.features.woven_costing.components.excel_import import FLAG, anomaly_table
 from frontend.features.woven_costing.components.flash import set_flash
+from frontend.features.woven_costing.components.i18n import (
+    data_table,
+    file_upload,
+    format_datetime,
+    format_number,
+    st,
+    stat_row,
+)
 from frontend.features.woven_costing.components.numbers import number_text
 
 PREVIEW = "gc.import_preview"  # (file, result of "Kiểm tra file")

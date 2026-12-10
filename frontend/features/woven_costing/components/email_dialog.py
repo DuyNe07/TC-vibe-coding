@@ -3,7 +3,6 @@ and a message; the file of the screen is attached. "Gửi email" sends at once (
 
 from collections.abc import Callable
 
-import streamlit as st
 from pydantic import ValidationError as PydanticValidationError
 
 from backend.core.base import EmptyRequest
@@ -14,6 +13,7 @@ from backend.features.woven_costing.dto.email_dto import SendManualEmailRequest
 from frontend.core.base_page import BasePage
 from frontend.features.woven_costing.components.errors import show_error_list
 from frontend.features.woven_costing.components.flash import set_flash, with_mail
+from frontend.features.woven_costing.components.i18n import st
 
 Builder = Callable[[list[str], list[str], list[str], str], SendManualEmailRequest]
 

@@ -2,13 +2,11 @@
 
 from collections.abc import Sequence
 
-import streamlit as st
-
 from backend.core.current_user import get_current_user, set_current_user
 from backend.features.woven_costing import WovenCostingController
 from backend.features.woven_costing.dto.fabric_dto import LabelInputDTO, PrintLabelRequest
-from frontend.core.components import download_button, editable_table
 from frontend.features.woven_costing.components.errors import attempt
+from frontend.features.woven_costing.components.i18n import download_button, editable_table, st
 from frontend.features.woven_costing.components.labels import text_or_empty
 
 

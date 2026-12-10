@@ -3,10 +3,8 @@
 from collections.abc import Sequence
 from typing import Any
 
-import streamlit as st
-
-from frontend.core.components import show_success
 from frontend.core.session_state import SessionState
+from frontend.features.woven_costing.components.i18n import show_success, st
 
 FLASH_KEY = "flash"
 FLASH_WARNINGS_KEY = "flash_warnings"

@@ -1,12 +1,15 @@
 """UC-68 Xuất Excel báo cáo doanh thu ngành, file F-14 (extension 2026-12-02)."""
 
 from backend.core.base import BaseService, FileDownloadDTO
+from backend.features.woven_costing.builders.localize_builders import localize_workbook
 from backend.features.woven_costing.builders.revenue_builders import RevenueExcelBuilder
 from backend.features.woven_costing.business.access_business import AccessBusiness
 from backend.features.woven_costing.business.revenue_report_business import RevenueReportBusiness
+from backend.features.woven_costing.business.translation_business import TranslationBusiness
 from backend.features.woven_costing.dto.revenue_dto import RevenueReportRequest
 from backend.features.woven_costing.exceptions import CostsheetNotFoundError
 from backend.features.woven_costing.repositories.revenue_report_repository import RevenueReportRepository
+from backend.features.woven_costing.repositories.user_language_repository import UserLanguageRepository
 
 
 class ExportRevenueReportService(BaseService[RevenueReportRequest, FileDownloadDTO]):
@@ -24,4 +27,11 @@ class ExportRevenueReportService(BaseService[RevenueReportRequest, FileDownloadD
         if report is None:
             raise CostsheetNotFoundError(f"Chưa có báo cáo tháng {request.month:02d}/{request.year}.")
         self.logger.info("UC-68 %s %02d/%s exported", department.value, request.month, request.year)
-        return RevenueExcelBuilder(report).build()
+        return self._in_my_language(RevenueExcelBuilder(report).build())
+
+    def _in_my_language(self, file: FileDownloadDTO) -> FileDownloadDTO:
+        """BR-179: the file in the language of the person who clicked (Tiếng Việt: unchanged)."""
+        user = self.current_user
+        language = UserLanguageRepository().language_of(user.username if user else None)
+        translation = TranslationBusiness(language)
+        return localize_workbook(file, translation.text) if translation.english else file

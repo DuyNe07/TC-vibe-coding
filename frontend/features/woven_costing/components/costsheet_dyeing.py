@@ -4,14 +4,11 @@ from collections.abc import Callable, Sequence
 from types import SimpleNamespace
 from typing import Any
 
-import streamlit as st
-
 from backend.features.woven_costing.dto.common_dto import DyePlant, ExtraCostType
 from backend.features.woven_costing.dto.costsheet_dto import CostsheetResponse, ExtraCostDTO
 from backend.features.woven_costing.dto.list_dto import CostsheetOptionsResponse
 from frontend.core.base_page import BasePage
-from frontend.core.components import data_table, stat_row
-from frontend.core.formatting import format_number
+from frontend.features.woven_costing.components.i18n import data_table, format_number, st, stat_row
 from frontend.features.woven_costing.components.labels import (
     dec,
     enum_values,

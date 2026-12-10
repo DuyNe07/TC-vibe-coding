@@ -3,8 +3,6 @@
 from collections.abc import Callable
 from typing import Any
 
-import streamlit as st
-
 from backend.features.woven_costing import WovenCostingController
 from backend.features.woven_costing.dto.common_dto import CostsheetAction, CostsheetStatus
 from backend.features.woven_costing.dto.costsheet_dto import (
@@ -20,6 +18,7 @@ from frontend.features.woven_costing.components.dialogs import ActionResult, con
 from frontend.features.woven_costing.components.errors import attempt
 from frontend.features.woven_costing.components.fabric_form import override_dialog
 from frontend.features.woven_costing.components.flash import set_flash, with_mail
+from frontend.features.woven_costing.components.i18n import st
 from frontend.features.woven_costing.components.label_dialog import label_dialog
 from frontend.features.woven_costing.components.labels import MISSING_KEY, mark_missing, missing_banner, pct_text
 from frontend.features.woven_costing.components.working import DIRTY, replace_working

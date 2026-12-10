@@ -2,37 +2,34 @@
 
 from typing import Any
 
-import streamlit as st
-
 from backend.core.base import EmptyRequest
 from backend.core.gateway import gateway
 from backend.features.woven_costing import WovenCostingController
 from backend.features.woven_costing.dto.common_dto import FabricSource, ImportResult, RoleCode
 from backend.features.woven_costing.dto.fabric_dto import PreviewFabricImportRequest, SearchFabricsRequest
-from frontend.core.base_page import BasePage
-from frontend.core.components import data_table, panel, stat_row
-from frontend.core.formatting import format_number
 from frontend.features.woven_costing.components.dialogs import confirm_dialog
 from frontend.features.woven_costing.components.errors import attempt
 from frontend.features.woven_costing.components.fabric_form import fabric_dialog
 from frontend.features.woven_costing.components.fabric_view import spec_table, yarn_table
 from frontend.features.woven_costing.components.flash import show_flash
+from frontend.features.woven_costing.components.i18n import data_table, format_number, panel, st, stat_row
 from frontend.features.woven_costing.components.label_dialog import label_dialog
 from frontend.features.woven_costing.components.labels import enum_values, num, pct_text, text, to_pct
 from frontend.features.woven_costing.components.multi_upload import multi_file_upload
 from frontend.features.woven_costing.components.numbers import local_dt
 from frontend.features.woven_costing.components.roles import has_any
+from frontend.features.woven_costing.components.woven_page import WovenPage
 
 ALL = "Tất cả"
 SHOWN_RESULTS = {ImportResult.NEW.value, ImportResult.CHANGED.value, ImportResult.ERROR.value}
 PREVIEW = "fab.preview"
 
 
-class FabricDataPage(BasePage):
-    title = "Dữ liệu mã vải"
+class FabricDataPage(WovenPage):
+    title = "Dữ liệu mã vải · Fabric data"
     icon = "🧶"
     slug = "ma-vai"
-    menu_group = "Phòng SO"
+    menu_group = "Phòng SO · SO department"
     description = "Tải dữ liệu vải Peace / WFX, tra cứu, nhập nhanh mã vải và in nhãn."
 
     def render(self) -> None:

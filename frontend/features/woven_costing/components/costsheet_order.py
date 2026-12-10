@@ -7,8 +7,6 @@ from datetime import date
 from decimal import Decimal
 from typing import Any
 
-import streamlit as st
-
 from backend.features.woven_costing import WovenCostingController
 from backend.features.woven_costing.dto.common_dto import (
     CostsheetAction,
@@ -23,11 +21,10 @@ from backend.features.woven_costing.dto.common_dto import (
 from backend.features.woven_costing.dto.costsheet_dto import CostsheetResponse, CreateCostsheetRequest
 from backend.features.woven_costing.dto.list_dto import CostsheetOptionsResponse
 from frontend.core.base_page import BasePage
-from frontend.core.components import panel
-from frontend.core.formatting import format_number
 from frontend.features.woven_costing.components.customer_dialog import add_customer_dialog
 from frontend.features.woven_costing.components.errors import attempt
 from frontend.features.woven_costing.components.flash import set_flash
+from frontend.features.woven_costing.components.i18n import format_number, panel, st
 from frontend.features.woven_costing.components.labels import (
     MISSING_KEY,
     dec,

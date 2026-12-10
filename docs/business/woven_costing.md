@@ -909,6 +909,15 @@ ra là phiếu gia công bình thường (Nháp). Phiếu tạo tay không có b
 **4.39a Dòng so sánh**: STT dòng, Mã hàng, Tổng định mức Excel / App (đ/m), Định mức TP Excel / App (đ/m), %GP Excel /
 App, Chênh lệch định mức (App − Excel), Chênh lệch %. Số Excel trống hoặc lỗi -> ô Excel để trống, không tính chênh lệch.
 
+### 4.40 Ngôn ngữ của người dùng (User language) (thêm 2026-12-09)
+Một dòng = 1 người dùng đã chọn ngôn ngữ trên app vải (UC-102). Chưa có dòng = Tiếng Việt: mọi người dùng hiện có giữ
+nguyên tiếng Việt cho tới khi tự chọn English. Chỉ đổi chữ hiển thị, không đổi dữ liệu nào khác (BR-177).
+| Field | Type | Required | Description | Example |
+|---|---|---|---|---|
+| username | text | Có | Tên đăng nhập (không trùng) | FS |
+| language | list: Tiếng Việt / English | Có | Mặc định Tiếng Việt | English |
+| updated_at | ngày giờ | Có | Lúc chọn gần nhất | 09/12/2026 15:20 |
+
 ## 5. Input / output files (File nhập / xuất)
 
 Giới hạn chung cho mọi file nhập:
@@ -1017,6 +1026,12 @@ Thiếu sheet `Spandex` (file 12 sheet cũ): bảng spandex lấy từ bộ đan
 | `{{remark}}` | REMARK: người in nhập khi in (có thể trống) |
 
 Thông số lấy theo BR-75.
+
+**Ngôn ngữ của file (thêm 2026-12-09, BR-179):** mọi file Excel app **xuất ra** (danh sách costsheet F-08, bảng giá /
+phiếu gia công, báo giá, báo cáo doanh thu, danh sách trên các trang SO và ngành) dùng ngôn ngữ của người bấm nút xuất:
+tên sheet, tiêu đề cột, chữ cố định trong ô và giá trị danh sách (trạng thái, hình thức bán…); số vẫn là số. Các file
+**tải lên** (F-01..F-06, F-13, F-15, F-20…) và file mẫu tải về để điền giữ nguyên tên sheet, tên cột, tiêu đề tiếng Việt
+như hiện nay, ở cả hai ngôn ngữ. Nhãn F-07 giữ nguyên.
 
 ## 6. Use cases (Nghiệp vụ)
 
@@ -1849,6 +1864,17 @@ Thông số lấy theo BR-75.
 - **Errors:** BR-124 (báo cáo đã chốt).
 - **Rules applied:** BR-120..BR-124, BR-155, BR-171, BR-173
 
+### UC-102: Chọn ngôn ngữ Tiếng Việt / English (thêm 2026-12-09)
+- **Actor:** mọi người dùng mở được ít nhất 1 màn hình của app vải
+- **Preconditions:** đã đăng nhập.
+- **Trigger:** bấm nút chọn "Tiếng Việt" / "English" trên một màn hình bất kỳ của app vải.
+- **Main flow:** app lưu lựa chọn cho tài khoản (4.40); trang hiện lại ngay bằng ngôn ngữ đã chọn; mọi màn hình khác của
+  app vải, file Excel người đó xuất và câu báo cho người đó dùng ngôn ngữ này (BR-177..BR-179), kể cả sau khi đăng xuất,
+  đăng nhập lại hoặc mở trên máy khác. Người khác không bị ảnh hưởng.
+- **Output:** trang hiện bằng ngôn ngữ mới (không có câu báo riêng).
+- **Errors:** -
+- **Rules applied:** BR-177, BR-178, BR-179, BR-181, BR-182
+
 ## 7. Business rules (Quy tắc nghiệp vụ)
 | ID | Rule | Error message shown to user (VI) |
 |---|---|---|
@@ -2008,6 +2034,12 @@ Thông số lấy theo BR-75.
 | BR-174 | **Đánh dấu ô bắt buộc** (thêm 2026-12-09, người dùng chọn 9a): trên mọi trang có ô nhập của Sales và ngành (Màn hình 2 Costsheet, 8 Gia công nhuộm, 10 Yêu cầu Sales, 11 Báo cáo doanh thu, Yêu cầu báo giá, các trang báo giá TCDN, khung tạo costsheet / tải file ở Màn hình 1): (a) ô bắt buộc có dấu * đỏ sau tên ô; (b) bảng nhập nhiều dòng: dấu * ở tiêu đề cột bắt buộc (tiêu đề cột không tô màu được); (c) ô chỉ bắt buộc trong một số trường hợp thì dấu * chỉ hiện khi trường hợp đó đúng (ví dụ Giá mộc mua ngoài khi Vải Nhuộm, Lý do độ co thấp khi độ co thấp, Lý do khi Từ chối); (d) đầu trang có dòng nhỏ "Ô có dấu * là bắt buộc."; (e) bấm Lưu / Tạo / Gửi duyệt / Gửi mà còn thiếu -> 1 thông báo liệt kê mọi ô còn thiếu, và chữ đỏ "Chưa nhập" ngay dưới từng ô lẻ còn thiếu. Ô nào bắt buộc lấy đúng theo tài liệu này (cột Required của mục 4, BR-42, BR-43, BR-99 và lỗi "Vui lòng nhập…" của từng UC), không thêm quy tắc mới | Ô có dấu * là bắt buộc. / Chưa nhập đủ: <danh sách ô>. |
 | BR-175 | **Giá mộc mua ngoài** (thêm 2026-12-09, người dùng chọn 10a, 11a): (a) khối Thông tin đơn luôn hiện ô "Giá mộc mua ngoài" ở hàng ô chính cạnh Hình thức bán, Loại giá, kể cả khi phiếu chỉ xem; hình thức bán khác Vải Nhuộm thì ô mờ, không nhập được, ghi chú "Chỉ dùng khi Vải Nhuộm"; (b) nút chọn VND / USD cạnh ô (cả ở khung tạo costsheet); USD -> greige_buy_price = greige_buy_input × exchange_rate của phiếu, dưới ô hiện "≈ <số> VND/m"; (c) phiếu đã lưu trước 2026-12-09 hiện VND với số cũ; (d) Màn hình 1 và F-08 thêm cột "Giá mộc mua ngoài (VND/m)"; (e) file F-15 (BR-128) đọc giá mộc là VND như cũ. Chỉ ô này có VND / USD (các ô giá khác giữ nguyên) | Chỉ dùng khi Vải Nhuộm. |
 | BR-176 | **Lọc OC trùng** (thêm 2026-12-09, người dùng chọn 8a): Màn hình 1 có ô "OC trùng" (tắt); bật -> chỉ hiện costsheet (phiên bản mới nhất, trừ Hủy) có OC cũng đang ở costsheet khác số, sắp theo OC. App không tự sửa OC của phiếu nào | - |
+| BR-177 | **Ngôn ngữ hiển thị** (thêm 2026-12-09, người dùng chọn 1a, 2a, 3a, 5a): ngôn ngữ theo 4.40 của người đang xem (chưa chọn = Tiếng Việt). English đổi trên **cả 17 màn hình** của app vải: tiêu đề, tên khối / thẻ / ô / cột / nút, dòng hướng dẫn, giá trị danh sách hiện trên màn hình (trạng thái, hình thức bán, thị trường, loại đơn, ngành, vai trò…) và mọi câu báo (thành công, cảnh báo, lỗi, câu hỏi lại, thông báo của các BR, kể cả câu báo lỗi khi tải file lên). **Không đổi:** dữ liệu người dùng nhập hoặc lưu (tên khách hàng, ghi chú, lý do, tên sợi, tên công đoạn, tên hóa chất, tên trong danh mục / bộ định mức…), số phiếu, mã, OC; giá trị lưu trong cơ sở dữ liệu (chỉ chữ hiện ra đổi); màn hình đăng nhập, khung chung bên trái và trang quản trị (phần chung của hệ thống); nhãn F-07; file tải lên và file mẫu (5. Ngôn ngữ của file). Ngôn ngữ chỉ đổi cách hiện, không đổi quy tắc, công thức, quyền hay trạng thái nào | - |
+| BR-178 | **Số và ngày khi English** (thêm 2026-12-09, người dùng chọn 1b, 2a): English hiện số theo kiểu tiếng Anh — dấu phẩy ngăn hàng nghìn, dấu chấm thập phân (25,860.50; 18.46%); Tiếng Việt giữ như cũ (25.860,50; 18,46%). Ô gõ số (ô có nút − +) giữ cách gõ như hiện nay ở cả hai ngôn ngữ (dấu chấm thập phân, không dấu ngăn nghìn). Ngày giữ dạng 09/12/2026 ở cả hai ngôn ngữ. Đơn vị tiền "đ" hiện là "VND" khi English | - |
+| BR-179 | **File Excel xuất theo người bấm** (thêm 2026-12-09, người dùng chọn 3a): xem mục 5 "Ngôn ngữ của file". Hai người xuất cùng một danh sách có thể được 2 file khác ngôn ngữ, cùng số liệu. File gửi kèm email tự động (ví dụ báo cáo doanh thu E-12) dùng Tiếng Việt như hiện nay | - |
+| BR-180 | **Email duyệt hai thứ tiếng** (thêm 2026-12-09, người dùng chọn 4 = gửi 2 thứ tiếng, 4b-a): email E-01, E-02, E-03, E-04, E-05 (gửi duyệt, đã duyệt, trả lại / không duyệt, ngành từ chối — costsheet và phiếu gia công nhuộm; gửi trong UC-92 khi chạy UC-20, UC-21, UC-22, UC-43, UC-47, UC-48, UC-58, UC-63): tiêu đề "<tiêu đề tiếng Anh> / <tiêu đề tiếng Việt>"; thân email phần tiếng Anh trước, một đường kẻ, rồi phần tiếng Việt như hiện nay; cùng người nhận, cùng một email (không gửi 2 lần). Lý do, ghi chú, tên khách do người dùng gõ hiện nguyên văn ở cả hai phần. Các email khác (E-06..E-14) giữ tiếng Việt như cũ | - |
+| BR-181 | **Menu theo ngôn ngữ đang chọn** (thêm 2026-12-09, người dùng chọn 6b; **sửa 2026-12-10** theo yêu cầu người dùng vì ghi hai thứ tiếng quá dài): tên các mục và tên nhóm (Sales, Phòng SO, Ngành, Báo giá TCDN) của app vải ở menu bên trái chỉ ghi theo ngôn ngữ người xem đã chọn (ví dụ "Việc chờ tôi" / "My tasks"), đổi ngay khi bấm nút. Tiêu đề lớn ở đầu mỗi trang cũng vậy | - |
+| BR-182 | **Từ điển Việt – Anh** (thêm 2026-12-09, người dùng chọn 7a): mọi chữ tiếng Anh lấy từ file từ điển "Từ điển Việt – Anh app Tính giá vải dệt" đã được người dùng duyệt (cột "English (dùng)"), không dịch tự động qua mạng. Chữ nào chưa có bản tiếng Anh thì hiện tiếng Việt (không để trống, không báo lỗi). Đổi một chữ tiếng Anh sau này = sửa từ điển qua bước sửa lỗi / mở rộng | - |
 
 ## 8. Screens (Màn hình)
 
@@ -2022,6 +2054,15 @@ Chung:
 - Hỏi lại (hộp thoại xác nhận) trước khi: Gửi duyệt, Duyệt, Trả lại, Chốt đơn, Hủy, Lưu dữ liệu vải, Lưu bộ định mức.
   Không hỏi lại với Lưu nháp, Tính lại.
 - Thông báo ngắn sau mỗi thao tác thành công.
+
+Tiếng Việt / English (2026-12-10, người dùng "ok" toàn bộ đề xuất 1a, 2a, 3a, 4a):
+- Nút chọn ngôn ngữ ở góc trên bên phải của mọi trang app vải, ngang dòng "Trang chủ › …": hai nút liền "Tiếng Việt |
+  English", nút đang chọn tô đậm. Bấm -> trang đổi ngay, không có câu báo.
+- Menu bên trái: "<tiếng Việt> · <English>", tên giống nhau ở hai thứ tiếng (ví dụ "Costsheet") chỉ ghi một lần.
+- **Sửa 2026-12-10 (người dùng: "đặt nút phía thanh công cụ để những danh mục cũng đồng thời điều chỉnh được ... hiển thị
+  như hiện tại thì quá dài"):** nút "Tiếng Việt | English" chuyển xuống thanh bên trái (dưới ô tên người dùng, nhãn
+  "Ngôn ngữ · Language"); menu bên trái chỉ ghi tên theo ngôn ngữ đang chọn (ví dụ "Việc chờ tôi" hoặc "My tasks"), đổi
+  ngay khi bấm nút. Thay hai dòng trên.
 
 Đợt 2 – báo giá ngành Nhuộm TCDN (2026-12-03, người dùng "ok" toàn bộ đề xuất):
 - Menu: nhóm mới **"Báo giá TCDN"** gồm 3 mục "Báo giá hóa chất" (Màn hình 13), "Báo giá từng mặt hàng" (Màn hình 14), "Yêu
@@ -2635,6 +2676,12 @@ Email (2026-12-03, người dùng "ok" toàn bộ đề xuất): nhóm menu "Ph�
   mở cửa sổ UC-94 (Người nhận, Địa chỉ khác, CC, Tiêu đề, Lời nhắn, tên file kèm, "Gửi").
 - **Các việc gửi email (UC-92):** thông báo của việc giữ nguyên, thêm "Đã gửi email cho <n> người." hoặc thông báo vàng BR-152.
 
+### Thay đổi màn hình cũ (thêm 2026-12-09, Tiếng Việt / English)
+- **Cả 17 màn hình:** có nút chọn "Tiếng Việt" / "English" (UC-102); chỗ đặt nút chốt ở vòng hỏi giao diện. Chữ trên trang
+  theo BR-177, số theo BR-178.
+- **Menu bên trái của app vải:** tên mục và tên nhóm theo ngôn ngữ đang chọn (BR-181, sửa 2026-12-10).
+- **Các nút "Xuất Excel":** file theo ngôn ngữ người bấm (BR-179).
+
 ## 9. Acceptance criteria (Tiêu chí nghiệm thu)
 
 **Dữ liệu vải**
@@ -3157,6 +3204,30 @@ Email (2026-12-03, người dùng "ok" toàn bộ đề xuất): nhóm menu "Ph�
 - [ ] AC-216 (hồi quy): các bài kiểm tra đã có vẫn đạt, trừ AC-24 và AC-26 đã sửa theo BR-169, BR-170; báo cáo tháng đã chốt
   không đổi số.
 
+**Tiếng Việt / English (thêm 2026-12-09)**
+- [ ] AC-217 (UC-102, BR-177): tài khoản FS mở Costsheet, bấm "English" -> khối "Order information", ô "Customer", "Fabric
+  code", nút "Save draft", "Submit for approval", trạng thái "Draft"; tên khách "AS'TY INC", ghi chú đã nhập, số phiếu
+  CS-ASTY-2026-00012 giữ nguyên. Mở Danh sách costsheet, Gia công nhuộm, Việc chờ tôi -> cũng tiếng Anh.
+- [ ] AC-218 (UC-102, 4.40): FS chọn English, đăng xuất, đăng nhập lại -> vẫn English; tài khoản xuanttt cùng lúc vẫn tiếng
+  Việt; người chưa từng chọn thấy tiếng Việt.
+- [ ] AC-219 (BR-177): English, khung tạo costsheet bỏ trống Khách hàng, bấm "Create costsheet" -> câu báo thiếu ô bằng
+  tiếng Anh (theo từ điển, ví dụ "Missing: Customer, …"); Tiếng Việt cùng thao tác -> "Chưa nhập đủ: Khách hàng, …" như cũ.
+- [ ] AC-220 (BR-178): costsheet có giá bán 28.380 đ/m, GP% 18,46% -> English hiện "28,380" và "18.46%", Tiếng Việt hiện
+  "28.380" và "18,46%"; ngày tính giá hiện "30/11/2026" ở cả hai.
+- [ ] AC-221 (BR-179): English bấm Xuất Excel ở Danh sách costsheet -> tiêu đề cột tiếng Anh, trạng thái "Approved"…, số
+  liệu bằng file Tiếng Việt xuất cùng lúc; Tiếng Việt -> file như trước 2026-12-09.
+- [ ] AC-222 (BR-180): gửi duyệt 1 costsheet (E-01) và trả lại 1 phiếu gia công (E-04) -> mỗi việc 1 email, tiêu đề dạng
+  "… pending approval / … chờ duyệt", thân email tiếng Anh ở trên, đường kẻ, tiếng Việt ở dưới, lý do trả lại nguyên văn ở
+  cả hai phần. Yêu cầu Sales (E-06) vẫn chỉ tiếng Việt.
+- [x] AC-223 (BR-181, sửa 2026-12-10): người chọn Tiếng Việt thấy menu "Việc chờ tôi", "Costsheet", "Gia công nhuộm"…;
+  bấm English ở thanh bên trái -> menu đổi ngay thành "My tasks", "Costsheet", "Dyeing jobs"….
+- [ ] AC-224 (BR-177, mục 5): English tải file F-15 costsheet và F-20 phiếu gia công có tiêu đề tiếng Việt -> app nhận như
+  cũ; câu báo lỗi của file hiện tiếng Anh; nút "Download template" tải về file mẫu tiếng Việt như cũ.
+- [ ] AC-225 (BR-182): chữ chưa có trong từ điển -> hiện tiếng Việt, trang không lỗi, không ô trống.
+- [ ] AC-226 (hồi quy): các bài kiểm tra đã có vẫn đạt; Tiếng Việt: tạo -> lưu nháp -> gửi duyệt -> duyệt -> Lưu OC một
+  costsheet chạy và hiện như trước; giá trị lưu trong dữ liệu (trạng thái, hình thức bán…) không đổi khi người dùng English
+  lưu phiếu.
+
 ## 10. Open questions (Câu hỏi mở)
 - Giả định: Tham số chung: sales sửa được trên từng phiếu mọi tham số trừ độ co tối thiểu, ngưỡng GP / OP và số ngày
   hiệu lực giá sợi (chỉ SO sửa).
@@ -3462,6 +3533,30 @@ Email (2026-12-03, người dùng "ok" toàn bộ đề xuất): nhóm menu "Ph�
   - Giả định: các costsheet đang trùng OC (ví dụ trong dữ liệu thử) không bị app tự sửa; Sales / SO lọc "OC trùng" để xử
     lý.
   - Giả định: Lưu nháp / Gửi duyệt phiếu Nháp có ô OC cũng kiểm BR-169 (cùng thông báo).
+- Mở rộng 2026-12-09 (b) (**nút chọn Tiếng Việt / English**; người dùng chọn 1a, 2a, 3a, email 2 thứ tiếng 4b-a, 5a, 6b,
+  7a, vòng 2: 1b, 2a, 3a): UC-102, BR-177..BR-182, 4.40 (bảng mới), AC-217..AC-226 mới; mục 5 thêm "Ngôn ngữ của file";
+  Màn hình 1..17 và menu sửa. Kế hoạch: `docs/plans/woven_costing-extension-20261209-ngonngu.md`. Từ điển:
+  `bao-cao/Từ điển Việt - Anh app Tính giá vải dệt.xlsx`.
+  - Giả định: email báo giá TCDN (E-09, E-10) không tính là "email duyệt" của câu 4b-a (người dùng nêu costsheet và phiếu
+    gia công), giữ tiếng Việt.
+  - Giả định: thẻ ứng dụng ở Trang chủ ("Tính giá vải dệt") và tên app giữ tiếng Việt (phần chung của hệ thống).
+  - Giả định: file đính kèm email tự động giữ tiếng Việt (không có "người bấm").
+  - Giả định: lịch sử phiếu, lịch sử email hiện tên việc / trạng thái theo ngôn ngữ người xem; nội dung người dùng gõ giữ
+    nguyên.
+  - Giả định (triển khai 2026-12-10): ô sửa trực tiếp trong bảng (dạng Excel) giữ giá trị lưu như cũ (ví dụ lựa chọn trong
+    ô sổ xuống vẫn là chữ tiếng Việt), chỉ tiêu đề cột đổi; bảng chỉ xem thì đổi cả giá trị danh sách.
+  - Giả định (triển khai 2026-12-10): chữ ghép từ nhiều phần không có sẵn nguyên câu trong từ điển được dịch từng phần;
+    phần nào từ điển không có thì giữ tiếng Việt (BR-182). Tên cột của file mẫu nhắc trong dòng hướng dẫn giữ tiếng Việt
+    (đúng tên cột trong file).
+  - Giả định (triển khai 2026-12-10): từ điển thêm 2 dòng không có trong bản nháp: "Trang chủ" -> "Home" (đầu trang) và
+    tiêu đề email E-02 "Costsheet {label} {word}"; cả hai đã ghi vào file từ điển (ô nền xanh lá).
+  - Người dùng nhắc (2026-12-10) theo trang hướng dẫn từ điển đã sửa: "Ngành" -> "factory" (Factory price review, menu
+    nhóm "Factory", Dyeing HCM factory…), "Báo cáo doanh thu" -> "Factory Revenue report", "Trưởng đơn vị" / "Trưởng ngành
+    TCDN" -> "HOD" / "TCDN HOD"; 131 dòng từ điển đổi theo (ô nền xanh lá).
+  - Người dùng yêu cầu (2026-12-10): "Loại tiền" -> "Currency" và "Dệt" -> "Weaving" trên màn hình (từ điển trước ghi
+    "Không dịch"); câu hướng dẫn tải file vẫn ghi đúng tên cột "Loại tiền" của file mẫu.
+  - Giả định (triển khai 2026-12-10): tên mục menu tiếng Anh dùng số nhiều cho danh sách (Customers, Dyeing jobs, Quote
+    requests); tiêu đề lớn đầu trang dùng cùng tên.
 
 ## 11. Implementation map (filled by the AI)
 | Spec item | Code |
@@ -3514,6 +3609,7 @@ Email (2026-12-03, người dùng "ok" toàn bộ đề xuất): nhóm menu "Ph�
 | Mở rộng 2026-11-30 (rút lại): UC-49, UC-50, BR-104, BR-30 / BR-99 sửa, 4.19 "Rút lại", Screen 2, Screen 8; AC-103..AC-106 | `models/enums.py` (HistoryAction.RECALL, CostsheetAction.RECALL), `models/access.py` (UC-49, UC-50), `business/workflow_business.py` (TRANSITIONS Chờ duyệt -> Nháp, RecallStatusRule, RecallOwnerRule, ensure_recall, recall_reason), `business/costsheet_business.py` / `business/dyeing_job_business.py` (allowed_actions RECALL), `services/recall_costsheet_service.py`, `services/recall_dyeing_job_service.py`, controller `recall_costsheet` / `recall_dyeing_job`; `frontend/features/woven_costing/components/costsheet_toolbar.py`, `frontend/features/woven_costing/pages/dyeing_job_page.py`; test `tests/test_recall_20261130.py` |
 | Mở rộng 2026-11-30 (quy trình chuẩn): UC-51, BR-105, 4.16, Screen 2, Screen 8; AC-107..AC-109 | `constants.py` (TCDN_YARN_DYED, YARN_DYED_STANDARD_PROCESS), `business/norm_lookup_business.py` (tcdn_standard_processes), `dto/list_dto.py` (StandardProcessRequest / Response), `services/get_standard_processes_service.py`, controller `get_standard_processes` (@cached_query); `frontend/features/woven_costing/components/costsheet_dyeing.py` (standard_process_line), `frontend/features/woven_costing/pages/costsheet_page.py`, `frontend/features/woven_costing/pages/dyeing_job_page.py`; test `tests/test_standard_process_20261130.py` |
 | Mở rộng 2026-11-30 (Process reference): 4.25, 4.26, F-10, UC-52..UC-55, BR-106..BR-109, Screen 5, Screen 2, Screen 8; AC-110..AC-115 | `models/process_reference.py`, `constants.py` (COL_PR_*, PROCESS_STAGE_NAMES…), `builders/file_readers.py` (ProcessRefFileReaderBuilder), `builders/process_ref_builders.py`, `business/process_ref_business.py`, `repositories/process_ref_repository.py`, migration `migrations/0002_process_reference_tables_quy_trinh_nganh.py`, `dto/process_ref_dto.py`, services `preview_process_ref_service.py`, `save_process_ref_service.py`, `list_process_ref_uploads_service.py`, `get_process_ref_service.py`, `suggest_process_stages_service.py`, controller `preview_process_ref` / `save_process_ref` / `list_process_ref_uploads` / `get_process_reference` / `suggest_process_stages`, `models/access.py` (UC-52, UC-53, UC-55); `frontend/features/woven_costing/components/process_reference.py`, `components/costsheet_dyeing.py`, `pages/costsheet_page.py`, `pages/dyeing_job_page.py`, `pages/norm_parameter_page.py` (thẻ Quy trình ngành); test `tests/test_process_ref_20261130.py` |
+| Mở rộng 2026-12-09 (b) (Tiếng Việt / English): UC-102, 4.40, BR-177..BR-182, Screen 1..17, menu; AC-217..AC-226 | 4.40: `models/user_language.py`, `repositories/user_language_repository.py`, migration `migrations/0009_user_language_table_ngon_ngu.py`; UC-102: `dto/language_dto.py`, services `get_my_language`, `set_my_language`, `get_translations`, controller cùng tên; BR-182: `business/translation_texts.py` (sinh từ file từ điển); BR-177 / BR-178: `business/translation_business.py`; BR-179: `builders/localize_builders.py` + 7 service xuất Excel (`export_costsheets`, `export_dyeing_job`, `export_revenue_report`, `export_department`, `export_chemical_quotes`, `export_sales_quote`, `export_item_quote`); BR-180: `business/email_business.py` (`bilingual`, E-01..E-05), `models/email.py` (MailNotice.english, words, SEPARATOR), `repositories/email_data.py` (lời chào tiếng Anh); màn hình: `frontend/.../components/i18n.py` (st, bảng, ô, số theo ngôn ngữ), `components/i18n_text.py`, `components/woven_page.py` (đầu trang, nút Tiếng Việt / English, câu báo lỗi), mọi trang kế thừa `WovenPage`; BR-181: `title` / `menu_group` ghi "<Việt> · <English>" trong `pages/*.py`, `woven_page.py` (_NamesInMyLanguage) trả phần theo ngôn ngữ người xem cho menu, nút chọn ở thanh bên trái; test `test_language_20261209.py`, đổi theo BR-180 `test_email_20261203.py` (AC-162 tiêu đề) |
 | Screen 1 | `frontend/features/woven_costing/pages/costsheet_list_page.py` |
 | Screen 2 | `pages/costsheet_page.py` + `components/costsheet_*.py` |
 | Screen 3 | `pages/my_tasks_page.py` |

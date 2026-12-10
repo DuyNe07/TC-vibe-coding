@@ -4,10 +4,8 @@ from collections.abc import Iterable
 from decimal import Decimal, InvalidOperation
 from typing import Any
 
-import streamlit as st
-
 from backend.features.woven_costing.dto.common_dto import CostsheetStatus
-from frontend.core.formatting import format_number
+from frontend.features.woven_costing.components.i18n import format_number, st
 
 HUNDRED = Decimal(100)
 STATUS_STYLE: dict[str, tuple[str, str]] = {

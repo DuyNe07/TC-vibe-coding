@@ -82,6 +82,11 @@ from backend.features.woven_costing.dto.fabric_dto import (
     SearchFabricsRequest,
     SearchFabricsResponse,
 )
+from backend.features.woven_costing.dto.language_dto import (
+    LanguageResponse,
+    SetLanguageRequest,
+    TranslationsResponse,
+)
 from backend.features.woven_costing.dto.list_dto import (
     AddCustomerRequest,
     AddCustomerResponse,
@@ -210,10 +215,12 @@ from backend.features.woven_costing.services.get_dyeing_job_import_service impor
 from backend.features.woven_costing.services.get_dyeing_job_service import GetDyeingJobService
 from backend.features.woven_costing.services.get_item_quote_service import GetItemQuoteService
 from backend.features.woven_costing.services.get_my_email_settings_service import GetMyEmailSettingsService
+from backend.features.woven_costing.services.get_my_language_service import GetMyLanguageService
 from backend.features.woven_costing.services.get_oc_upload_service import GetOcUploadService
 from backend.features.woven_costing.services.get_process_ref_service import GetProcessRefService
 from backend.features.woven_costing.services.get_revenue_report_service import GetRevenueReportService
 from backend.features.woven_costing.services.get_standard_processes_service import GetStandardProcessesService
+from backend.features.woven_costing.services.get_translations_service import GetTranslationsService
 from backend.features.woven_costing.services.import_quote_file_service import ImportQuoteFileService
 from backend.features.woven_costing.services.list_chemical_quotes_service import ListChemicalQuotesService
 from backend.features.woven_costing.services.list_costsheets_service import ListCostsheetsService
@@ -286,6 +293,7 @@ from backend.features.woven_costing.services.search_fabrics_service import Searc
 from backend.features.woven_costing.services.search_oc_service import SearchOcService
 from backend.features.woven_costing.services.send_manual_email_service import SendManualEmailService
 from backend.features.woven_costing.services.send_morning_tasks_service import SendMorningTasksService
+from backend.features.woven_costing.services.set_my_language_service import SetMyLanguageService
 from backend.features.woven_costing.services.submit_costsheet_service import SubmitCostsheetService
 from backend.features.woven_costing.services.submit_dyeing_job_service import SubmitDyeingJobService
 from backend.features.woven_costing.services.submit_quotes_service import SubmitQuotesService
@@ -825,3 +833,16 @@ class WovenCostingController(BaseController):
     def resend_email(self, request: ResendEmailRequest) -> MessageResponse:
         """UC-96 Gửi lại email."""
         return ResendEmailService().handle(request)
+
+    def get_my_language(self, request: EmptyRequest) -> LanguageResponse:
+        """UC-102 Ngôn ngữ đang chọn của tôi."""
+        return GetMyLanguageService().handle(request)
+
+    def set_my_language(self, request: SetLanguageRequest) -> LanguageResponse:
+        """UC-102 Chọn ngôn ngữ Tiếng Việt / English."""
+        return SetMyLanguageService().handle(request)
+
+    @cached_query
+    def get_translations(self, request: EmptyRequest) -> TranslationsResponse:
+        """BR-182 Từ điển Việt - Anh."""
+        return GetTranslationsService().handle(request)

@@ -1,14 +1,12 @@
 """UC-18 Thêm khách hàng ngay trên costsheet (similar names shown before creating a new one)."""
 
-import streamlit as st
-
 from backend.core.current_user import get_current_user, set_current_user
 from backend.features.woven_costing import WovenCostingController
 from backend.features.woven_costing.dto.list_dto import AddCustomerRequest, AddCustomerResponse
 from frontend.core.base_page import BasePage
-from frontend.core.components import data_table
 from frontend.features.woven_costing.components.errors import attempt
 from frontend.features.woven_costing.components.flash import set_flash
+from frontend.features.woven_costing.components.i18n import data_table, st
 from frontend.features.woven_costing.components.working import choose_customer
 
 

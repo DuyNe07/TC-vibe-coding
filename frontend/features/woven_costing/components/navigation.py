@@ -1,8 +1,7 @@
 """Open Screen 2 from another page (list, my tasks) on a given costsheet, or in create mode."""
 
-import streamlit as st
-
 from frontend.core.base_page import BasePage
+from frontend.features.woven_costing.components.i18n import st
 from frontend.features.woven_costing.components.working import choose_customer, open_id
 from frontend.features.woven_costing.pages.costsheet_page import CostsheetPage
 from frontend.features.woven_costing.pages.dyeing_job_page import OPEN as JOB_OPEN

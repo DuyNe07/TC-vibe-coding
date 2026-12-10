@@ -1,7 +1,5 @@
 """Screen 7 - Khách hàng: tìm, sửa, tải danh sách ban đầu (UC-12, UC-13, UC-35, UC-36)."""
 
-import streamlit as st
-
 from backend.core.current_user import get_current_user, set_current_user
 from backend.core.gateway import gateway
 from backend.features.woven_costing import WovenCostingController
@@ -12,23 +10,22 @@ from backend.features.woven_costing.dto.master_dto import (
     ListCustomersRequest,
     UpdateCustomerRequest,
 )
-from frontend.core.base_page import BasePage
-from frontend.core.components import data_table, file_upload, stat_row
-from frontend.core.formatting import format_number
 from frontend.features.woven_costing.components.errors import attempt
 from frontend.features.woven_costing.components.flash import set_flash, show_flash
+from frontend.features.woven_costing.components.i18n import data_table, file_upload, format_number, st, stat_row
 from frontend.features.woven_costing.components.labels import enum_values, text
 from frontend.features.woven_costing.components.numbers import local_dt
 from frontend.features.woven_costing.components.roles import has_any
+from frontend.features.woven_costing.components.woven_page import WovenPage
 
 PREVIEW = "cust.preview"
 
 
-class CustomerPage(BasePage):
-    title = "Khách hàng"
+class CustomerPage(WovenPage):
+    title = "Khách hàng · Customers"
     icon = "👥"
     slug = "khach-hang"
-    menu_group = "Phòng SO"
+    menu_group = "Phòng SO · SO department"
     description = "Danh sách khách hàng dùng trong costsheet: tìm, sửa, tải danh sách ban đầu."
 
     def render(self) -> None:

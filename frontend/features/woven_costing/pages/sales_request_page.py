@@ -2,8 +2,6 @@
 
 from datetime import date, timedelta
 
-import streamlit as st
-
 from backend.core.gateway import gateway
 from backend.features.woven_costing import WovenCostingController
 from backend.features.woven_costing.dto.department_dto import (
@@ -17,24 +15,24 @@ from backend.features.woven_costing.dto.department_dto import (
     ReviewExportRequest,
     ReviewListRequest,
 )
-from frontend.core.base_page import BasePage
-from frontend.core.components import data_table, download_button, empty_state, panel
 from frontend.features.woven_costing.components.dialogs import confirm_dialog
 from frontend.features.woven_costing.components.errors import attempt
 from frontend.features.woven_costing.components.flash import set_flash, show_flash, with_mail
+from frontend.features.woven_costing.components.i18n import data_table, download_button, empty_state, panel, st
 from frontend.features.woven_costing.components.labels import req, required_note
 from frontend.features.woven_costing.components.navigation import open_costsheet, open_job
 from frontend.features.woven_costing.components.numbers import local_dt
+from frontend.features.woven_costing.components.woven_page import WovenPage
 
 DEPARTMENT = "dept.department"  # same choice as Screen 9
 ALL = "Tất cả"
 
 
-class SalesRequestPage(BasePage):
-    title = "Yêu cầu Sales"
+class SalesRequestPage(WovenPage):
+    title = "Yêu cầu Sales · Sales requests"
     icon = "📨"
     slug = "yeu-cau-sales"
-    menu_group = "Ngành"
+    menu_group = "Ngành · Factory"
     description = "Các OC ngành đang chờ Sales tính giá hoặc nhập OC."
 
     def render(self) -> None:

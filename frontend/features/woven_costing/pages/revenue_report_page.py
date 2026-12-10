@@ -4,8 +4,6 @@ from datetime import date
 from decimal import Decimal
 from typing import Any
 
-import streamlit as st
-
 from backend.core.base import EmptyRequest
 from backend.core.gateway import gateway
 from backend.features.woven_costing import WovenCostingController
@@ -23,21 +21,22 @@ from backend.features.woven_costing.dto.revenue_dto import (
     RevenueReportRequest,
     RevenueReportResponse,
 )
-from frontend.core.base_page import BasePage
-from frontend.core.components import (
+from frontend.features.woven_costing.components.dialogs import confirm_dialog
+from frontend.features.woven_costing.components.errors import attempt
+from frontend.features.woven_costing.components.flash import set_flash, show_flash, with_mail
+from frontend.features.woven_costing.components.i18n import (
     data_table,
     download_button,
     editable_table,
     empty_state,
     file_upload,
+    format_number,
     panel,
+    st,
     stat_row,
 )
-from frontend.core.formatting import format_number
-from frontend.features.woven_costing.components.dialogs import confirm_dialog
-from frontend.features.woven_costing.components.errors import attempt
-from frontend.features.woven_costing.components.flash import set_flash, show_flash, with_mail
 from frontend.features.woven_costing.components.numbers import local_dt
+from frontend.features.woven_costing.components.woven_page import WovenPage
 
 DEPARTMENT = "rev.department"
 SENT = "rev.sent"  # message of the last "Gửi yêu cầu Sales", shown under that button
@@ -90,11 +89,11 @@ def _row(line: RevenueLineDTO) -> dict[str, Any]:
     return row
 
 
-class RevenueReportPage(BasePage):
-    title = "Báo cáo doanh thu"
+class RevenueReportPage(WovenPage):
+    title = "Báo cáo doanh thu · Factory Revenue report"
     icon = "📊"
     slug = "bao-cao-doanh-thu"
-    menu_group = "Ngành"
+    menu_group = "Ngành · Factory"
     description = "Báo cáo doanh thu ngành theo tháng: sản lượng ngành tải lên × đơn giá trên phiếu Sales đã duyệt."
 
     def render(self) -> None:

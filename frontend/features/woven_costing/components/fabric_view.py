@@ -3,10 +3,8 @@
 from collections.abc import Sequence
 from typing import Any
 
-import streamlit as st
-
 from backend.features.woven_costing.dto.fabric_dto import FabricSpecsDTO, FabricYarnDTO
-from frontend.core.components import data_table
+from frontend.features.woven_costing.components.i18n import data_table, st
 from frontend.features.woven_costing.components.labels import FLAG, num, text
 
 SPEC_FIELDS: tuple[tuple[str, str], ...] = (
