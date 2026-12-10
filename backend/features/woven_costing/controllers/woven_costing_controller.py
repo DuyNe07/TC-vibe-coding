@@ -15,7 +15,12 @@ from backend.features.woven_costing.dto.costsheet_dto import (
     UpdateFabricOverrideRequest,
 )
 from backend.features.woven_costing.dto.costsheet_import_dto import (
+    CostsheetBatchCheckResponse,
+    CostsheetBatchCreateRequest,
+    CostsheetBatchCreateResponse,
+    CostsheetBatchExportRequest,
     CostsheetFileRequest,
+    CostsheetFilesRequest,
     CostsheetImportRequest,
     CostsheetImportResponse,
     CostsheetImportViewResponse,
@@ -179,11 +184,15 @@ from backend.features.woven_costing.services.calculate_dyeing_job_service import
 from backend.features.woven_costing.services.calculate_item_quote_service import CalculateItemQuoteService
 from backend.features.woven_costing.services.cancel_costsheet_service import CancelCostsheetService
 from backend.features.woven_costing.services.cancel_dyeing_job_service import CancelDyeingJobService
+from backend.features.woven_costing.services.check_costsheet_files_service import CheckCostsheetFilesService
 from backend.features.woven_costing.services.close_sales_request_service import CloseSalesRequestService
 from backend.features.woven_costing.services.copy_costsheet_service import CopyCostsheetService
 from backend.features.woven_costing.services.copy_dyeing_job_service import CopyDyeingJobService
 from backend.features.woven_costing.services.create_costsheet_from_excel_service import CreateCostsheetFromExcelService
 from backend.features.woven_costing.services.create_costsheet_service import CreateCostsheetService
+from backend.features.woven_costing.services.create_costsheets_from_files_service import (
+    CreateCostsheetsFromFilesService,
+)
 from backend.features.woven_costing.services.create_dyeing_job_from_excel_service import (
     CreateDyeingJobFromExcelService,
 )
@@ -198,6 +207,7 @@ from backend.features.woven_costing.services.download_norm_template_service impo
 from backend.features.woven_costing.services.download_oc_template_service import DownloadOcTemplateService
 from backend.features.woven_costing.services.download_volume_template_service import DownloadVolumeTemplateService
 from backend.features.woven_costing.services.export_chemical_quotes_service import ExportChemicalQuotesService
+from backend.features.woven_costing.services.export_costsheet_batch_service import ExportCostsheetBatchService
 from backend.features.woven_costing.services.export_costsheets_service import ExportCostsheetsService
 from backend.features.woven_costing.services.export_department_service import ExportDepartmentService
 from backend.features.woven_costing.services.export_dyeing_job_service import ExportDyeingJobService
@@ -665,6 +675,19 @@ class WovenCostingController(BaseController):
     def create_costsheet_from_excel(self, request: CostsheetFileRequest) -> CostsheetImportResponse:
         """UC-70 Tạo costsheet nháp từ file Excel."""
         return CreateCostsheetFromExcelService().handle(request)
+
+    # ---- 2026-12-10 several costsheet files in one upload (Screen 1) ----------------------------------------------
+    def check_costsheet_files(self, request: CostsheetFilesRequest) -> CostsheetBatchCheckResponse:
+        """UC-103 Kiểm tra nhiều file costsheet Excel (chưa lưu)."""
+        return CheckCostsheetFilesService().handle(request)
+
+    def create_costsheets_from_files(self, request: CostsheetBatchCreateRequest) -> CostsheetBatchCreateResponse:
+        """UC-104 Tạo các costsheet nháp từ nhiều file."""
+        return CreateCostsheetsFromFilesService().handle(request)
+
+    def export_costsheet_batch(self, request: CostsheetBatchExportRequest) -> FileDownloadDTO:
+        """F-21 Tải kết quả tải nhiều file (Excel)."""
+        return ExportCostsheetBatchService().handle(request)
 
     # ---- 2026-12-03 phase 2: quotes of the TCDN dyeing plant (Screens 12..15, Screens 2 / 3 / 8) --------------------
     def get_chemical_price_list(self, request: PriceListRequest) -> PriceListResponse:

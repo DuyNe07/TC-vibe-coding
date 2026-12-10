@@ -121,6 +121,8 @@ USE_CASE_ROLES: Final = {
     # 2026-12-08 dyeing job order from the NGC Excel file (BR-165..BR-168): like UC-40
     "UC-97": CREATORS,
     "UC-98": CREATORS,
+    "UC-103": CREATORS,  # 2026-12-10 several costsheet files in one upload
+    "UC-104": CREATORS,
     "UC-101": REPORTERS,  # 2026-12-09 Tính lại báo cáo (BR-173)
 }
 USE_CASE_NAMES: Final = {
@@ -199,5 +201,7 @@ USE_CASE_NAMES: Final = {
     "UC-96": "Gửi lại email",
     "UC-97": "Kiểm tra file phiếu gia công nhuộm",
     "UC-98": "Tạo phiếu gia công nhuộm từ file",
+    "UC-103": "Kiểm tra nhiều file costsheet",
+    "UC-104": "Tạo các costsheet nháp từ nhiều file",
     "UC-101": "Tính lại báo cáo doanh thu",
 }

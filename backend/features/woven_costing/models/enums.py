@@ -139,6 +139,15 @@ class PriceType(StrEnum):
     FCA = "FCA"
 
 
+class BatchFileStatus(StrEnum):
+    """BR-184 (2026-12-10): state of one file of a multi-file costsheet upload (UC-103)."""
+
+    READY = "Sẵn sàng"
+    NEED_CUSTOMER = "Cần chọn khách hàng"
+    NEED_SHEET = "Cần chọn trang tính giá"
+    ERROR = "Lỗi"
+
+
 class ShrinkageException(StrEnum):
     NONE = "Không"
     STABLE_GREIGE = "Mộc khách đã ổn định"

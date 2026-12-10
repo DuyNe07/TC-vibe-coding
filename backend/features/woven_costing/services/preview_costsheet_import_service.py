@@ -35,11 +35,13 @@ class PreviewCostsheetImportService(BaseService[CostsheetFileRequest, CostsheetI
             )
             return SheetChoiceResponseBuilder(grid, request.price_type, choice).build()
         imported, errors = business.read(grid)
+        # BR-185 (2026-12-10): the price type follows the F&I cell of the file until sales choose another one
+        price_type = business.file_price_type(imported) if request.auto_price_type else request.price_type
         data = load_costing_data(FabricBusiness().clean_code(imported.header.tcfno)[0])
         customers = [c.name for c in CustomerRepository().list_all() if c.active]
         outcome = business.prepare(imported, data, customers, reference_rows(),
                                    (access.username(user), access.display_name(user), team),
-                                   request.price_type, self.today, request.customer_name)  # fmt: skip
+                                   price_type, self.today, request.customer_name)  # fmt: skip
         outcome = outcome.model_copy(update={"errors": list(dict.fromkeys(errors + outcome.errors))})
         if outcome.errors:
             outcome = outcome.model_copy(update={"sheet": None, "compare": [], "anomalies": []})
@@ -51,5 +53,5 @@ class PreviewCostsheetImportService(BaseService[CostsheetFileRequest, CostsheetI
             message = 'File đọc được. Chọn khách hàng rồi bấm "Tạo phiếu nháp".'
         else:
             message = f'File đọc được, {len(outcome.anomalies)} điểm bất thường. Bấm "Tạo phiếu nháp" để tạo phiếu.'
-        return CostsheetImportResponseBuilder(request.file.filename, outcome, request.price_type, message,
+        return CostsheetImportResponseBuilder(request.file.filename, outcome, price_type, message,
                                               grid=grid).build()  # fmt: skip

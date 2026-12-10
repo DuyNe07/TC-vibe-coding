@@ -7,7 +7,7 @@
 | Owner (Người phụ trách) | Phòng SO (sửa 2026-11-25: trước đây ghi Sales Woven (team FS)) |
 | Status (Trạng thái) | Implemented |
 | Run mode (Chạy ở đâu) | Server |
-| Last updated | 2026-12-09 |
+| Last updated | 2026-12-10 |
 
 > Phạm vi tài liệu này: **đợt 1** của ứng dụng "Tính giá vải dệt" (dữ liệu gốc + costsheet sales HCM / TCDN + duyệt +
 > danh sách tổng hợp + in nhãn). Đợt 2 (báo giá ngành Nhuộm TCDN), đợt 3 (NGC), đợt 4 (ngành xác nhận chi phí theo OC)
@@ -948,6 +948,7 @@ Giới hạn chung cho mọi file nhập:
 | F-18 | Phiếu báo giá cho Sales (thêm 2026-12-03) | out | .xlsx, sheet `Bao gia` | Như sheet "Báo giá": A. Thông tin đơn hàng (Số đơn hàng, Khách hàng, Mã hàng, Sản lượng + đơn vị mét / yard, Tỷ giá, Đơn giá hóa chất USD/m); B. Quy trình; C. Chi tiết: STT, Mã SO, Công đoạn, Gia công / Tính năng, VND/m, USD/m, VND/yard, USD/yard, Ghi chú; D. Tổng theo công đoạn |
 | F-19 | Báo giá từng mặt hàng (thêm 2026-12-03) | out | .xlsx, 1 sheet tên = mã hàng | Như 1 sheet của "BAO GIA TUNG MAT HANG": đầu (tỷ giá, mật độ, độ co, quy trình), bảng công đoạn (Công đoạn, Stage, Thời gian, Sản lượng, Tiêu hao, Co, 6 khoản, Hóa chất, Tổng VND, USD), dòng Tổng, các bảng hóa chất từng công đoạn |
 | F-20 | File phiếu gia công nhuộm NGC của Sales (thêm 2026-12-08) | in | .xlsm / .xlsx, sheet `Input` | Mẫu `Forrmat NGC Nhuộm TCDN.xlsm` (chỉ mẫu TCDN). App đọc ô đầu phiếu C3..C7 và dòng mã hàng 11–25 của sheet `Input` (BR-166), đọc cột K, L, Q của sheet `Output` (dòng 10–24) để so sánh (BR-168); không đọc công thức, không đọc các sheet khác |
+| F-21 | Kết quả tải nhiều file costsheet (thêm 2026-12-10) | out | .xlsx, 1 sheet `Ket qua` | Một dòng / file của đợt tải (UC-104): STT, Tên file, Mã vải, Khách hàng, Nhà máy, Loại giá, Kết quả (Đã tạo / Không tạo), Số costsheet, Lý do. Tiêu đề theo ngôn ngữ người bấm (BR-179) |
 
 File đính kèm email (thêm 2026-12-03): không có file mới; email dùng đúng file đang có – F-14 (báo cáo doanh thu, E-12),
 F-18 (phiếu báo giá cho Sales, E-14), F-09 (bảng giá gia công nhuộm, E-14), giống hệt khi bấm tải về.
@@ -1606,7 +1607,7 @@ như hiện nay, ở cả hai ngôn ngữ. Nhãn F-07 giữ nguyên.
 
 ### UC-69: Kiểm tra file costsheet Excel (chưa lưu) (thêm 2026-12-02)
 - **Actor:** như UC-15 (Sales, Trưởng team, SO)
-- **Trigger:** Màn hình 1, bấm "Tải costsheet từ Excel", chọn file F-15 và Loại giá, bấm "Kiểm tra file".
+- **Trigger:** Màn hình 1, bấm "Tải costsheet từ Excel", chọn file F-15 và Loại giá, bấm "Kiểm tra file". (sửa 2026-12-10, BR-185: ô Loại giá được điền sẵn theo ô F&I của file, Sales đổi được; trước đây Sales tự chọn)
 - **Main flow:** nhận mẫu file và nhà máy (BR-127); đọc các ô (BR-128); kiểm tra (BR-129); tính thử như UC-15 + UC-16 (chưa
   lưu) và lập bảng so sánh (BR-130).
 - **Output:** thông tin đầu phiếu đọc được (khách hàng, mã vải, số mét, nhà máy…), số dòng sợi / Se / cone / công đoạn nhuộm
@@ -1875,6 +1876,29 @@ như hiện nay, ở cả hai ngôn ngữ. Nhãn F-07 giữ nguyên.
 - **Errors:** -
 - **Rules applied:** BR-177, BR-178, BR-179, BR-181, BR-182
 
+### UC-103: Kiểm tra nhiều file costsheet Excel (chưa lưu) (thêm 2026-12-10)
+- **Actor:** như UC-69 (Sales, Trưởng team, SO; cần team theo BR-51)
+- **Trigger:** Màn hình 1, khung "Tải costsheet từ Excel": chọn từ 2 đến 30 file F-15, bấm "Kiểm tra các file".
+- **Main flow:** đếm số file (BR-183); kiểm từng file riêng như UC-69 (BR-127..BR-131, BR-160, BR-161), file này lỗi không
+  làm dừng file khác; mỗi file 1 dòng trong bảng kết quả với trạng thái (BR-184), Loại giá app nhận từ file (BR-185), cảnh báo
+  file trùng (BR-186). Sales chọn khách hàng / trang tính giá / đổi Loại giá ở từng dòng; đổi trang tính giá hoặc Loại
+  giá thì app kiểm lại riêng file đó.
+- **Output:** ô số (Số file, Sẵn sàng, Cần chọn, Lỗi), bảng kết quả 1 dòng / file; bấm 1 dòng -> xem bảng so sánh Excel –
+  App và điểm bất thường của file đó (như UC-69). Không lưu gì.
+- **Errors:** BR-183 (quá 30 file); lỗi từng file theo BR-127, BR-129 ghi ở dòng của file.
+- **Rules applied:** BR-127..BR-131, BR-160, BR-161, BR-183..BR-186
+
+### UC-104: Tạo các costsheet nháp từ nhiều file (thêm 2026-12-10)
+- **Actor:** như UC-103
+- **Trigger:** sau UC-103, bấm "Tạo các phiếu nháp" (hỏi lại "Tạo <n> costsheet nháp từ <n> file đã tích?").
+- **Main flow:** với từng dòng được tích (BR-187): kiểm lại file như UC-70, tạo phiếu như UC-70 (Nháp v1, số costsheet mới
+  BR-41, tính UC-16, lưu 4.31 với bảng so sánh, lịch sử phiếu như tạo tay); dòng nào không tạo được thì ghi lý do và vẫn
+  tạo các dòng khác.
+- **Output:** "Đã tạo <n> costsheet nháp từ <n> file." (thêm " <k> file không tạo được: xem cột Lý do." khi có), bảng kết
+  quả (Tên file -> Số costsheet bấm để mở, hoặc Lý do), nút "Tải kết quả (Excel)" (F-21). Không gửi email (phiếu Nháp).
+- **Errors:** như UC-70 cho từng file (ghi ở dòng của file).
+- **Rules applied:** BR-41, BR-127..BR-131, BR-160, BR-161, BR-183..BR-187 và các quy tắc của UC-15 / UC-16
+
 ## 7. Business rules (Quy tắc nghiệp vụ)
 | ID | Rule | Error message shown to user (VI) |
 |---|---|---|
@@ -1984,7 +2008,7 @@ như hiện nay, ở cả hai ngôn ngữ. Nhãn F-07 giữ nguyên.
 | BR-122 | **Tính tiền** (thêm 2026-12-02): thành tiền từng khoản = Sản lượng × đ/m; Tổng doanh thu = tổng 8 khoản. Chênh lệch nhận gia công (chỉ hàng GC) = Sản lượng × (giá nhận gia công đ/m − tổng đ/m của ngành): costsheet Gia công nhuộm / Gia công dệt dùng giá bán đ/m; phiếu gia công nhuộm dùng đơn giá nhận GC của dòng. Tổng hợp BCDT_SO: Sản lượng; Doanh thu hàng công ty (không phải GC); Doanh thu hàng nhận gia công; Chênh lệch DT nhận gia công; Tổng doanh thu; tổng từng khoản; GC ngoài; mỗi số kèm USD (BR-123) | - |
 | BR-123 | **Đổi USD** (thêm 2026-12-02, người dùng chọn 4a): chia cho tỷ giá tháng báo cáo (4.4); chưa có tỷ giá tháng đó -> cột USD để trống và báo "Chưa có tỷ giá tháng <MM>/<YYYY>." | Chưa có tỷ giá tháng <MM>/<YYYY>. |
 | BR-124 | **Chốt tháng** (thêm 2026-12-02, người dùng chọn 6a): báo cáo Đã chốt giữ nguyên số (không tính lại khi phiếu đổi), không tải lại file được; chỉ xem và xuất Excel | Báo cáo tháng <MM>/<YYYY> đã chốt, không tính lại được. |
-| BR-127 | **Nhận mẫu file costsheet Excel** (thêm 2026-12-02, người dùng chọn 1a, 4a): file phải có sheet `CostSheet` với tiêu đề "BẢNG TÍNH GIÁ ĐƠN HÀNG VẢI DỆT" (sửa 2026-12-03, người dùng chọn 4a, 5a: trước đây chỉ nhận đúng tên sheet `CostSheet`, mẫu khác chỉ báo chung: app tìm trang có tiêu đề "BẢNG TÍNH GIÁ ĐƠN HÀNG VẢI DỆT" ở dòng đầu, tên trang tùy ý; có 1 trang -> đọc trang đó; có từ 2 trang -> Sales chọn trang trong ô "Trang tính giá" rồi kiểm tra lại; không có trang nào thì đọc sheet `CostSheet` nếu có. File gia công nhuộm (tiêu đề có "GIA CÔNG NHUỘM") và mẫu cũ (ô B3 "CẬP NHẬT: <ngày>" trước năm 2025) báo rõ là chưa nhận; tải file gia công nhuộm để sau). Nhà máy nhuộm nhận theo mẫu: phần nhuộm có nhãn "Nguyên liệu Nhuộm:" và "Ngoài QT tiêu chuẩn" -> TCDN; có nhãn "Công đoạn đặc biệt" và "Chọn loại khổ" -> HCM. Mỗi lần 1 file | File không đúng mẫu tính giá vải dệt (không có sheet CostSheet). / Không nhận ra file là mẫu HCM hay TCDN. / File có <n> trang tính giá: <tên các trang>. Chọn trang cần tải rồi bấm Kiểm tra file. / File là mẫu tính giá gia công nhuộm, chưa nhận ở đây. Chức năng này chỉ nhận mẫu tính giá vải dệt HCM / TCDN năm 2025–2026; phiếu gia công nhuộm nhập ở trang Gia công nhuộm. / File dùng mẫu tính giá cũ (cập nhật <ngày>), chưa nhận. App chỉ nhận mẫu tính giá năm 2025–2026: hãy chép số sang mẫu mới rồi tải lại. |
+| BR-127 | **Nhận mẫu file costsheet Excel** (thêm 2026-12-02, người dùng chọn 1a, 4a): file phải có sheet `CostSheet` với tiêu đề "BẢNG TÍNH GIÁ ĐƠN HÀNG VẢI DỆT" (sửa 2026-12-03, người dùng chọn 4a, 5a: trước đây chỉ nhận đúng tên sheet `CostSheet`, mẫu khác chỉ báo chung: app tìm trang có tiêu đề "BẢNG TÍNH GIÁ ĐƠN HÀNG VẢI DỆT" ở dòng đầu, tên trang tùy ý; có 1 trang -> đọc trang đó; có từ 2 trang -> Sales chọn trang trong ô "Trang tính giá" rồi kiểm tra lại; không có trang nào thì đọc sheet `CostSheet` nếu có. File gia công nhuộm (tiêu đề có "GIA CÔNG NHUỘM") và mẫu cũ (ô B3 "CẬP NHẬT: <ngày>" trước năm 2025) báo rõ là chưa nhận; tải file gia công nhuộm để sau). Nhà máy nhuộm nhận theo mẫu: phần nhuộm có nhãn "Nguyên liệu Nhuộm:" và "Ngoài QT tiêu chuẩn" -> TCDN; có nhãn "Công đoạn đặc biệt" và "Chọn loại khổ" -> HCM. Mỗi lần 1 file (sửa 2026-12-10: nay 1–30 file mỗi lần, mỗi file kiểm riêng theo quy tắc này, BR-183) | File không đúng mẫu tính giá vải dệt (không có sheet CostSheet). / Không nhận ra file là mẫu HCM hay TCDN. / File có <n> trang tính giá: <tên các trang>. Chọn trang cần tải rồi bấm Kiểm tra file. / File là mẫu tính giá gia công nhuộm, chưa nhận ở đây. Chức năng này chỉ nhận mẫu tính giá vải dệt HCM / TCDN năm 2025–2026; phiếu gia công nhuộm nhập ở trang Gia công nhuộm. / File dùng mẫu tính giá cũ (cập nhật <ngày>), chưa nhận. App chỉ nhận mẫu tính giá năm 2025–2026: hãy chép số sang mẫu mới rồi tải lại. |
 | BR-128 | **Các ô đọc từ file** (thêm 2026-12-02, người dùng chọn 2a, 5a; vòng 2 "ok"): chỉ đọc ô Sales điền, app tính lại mọi giá theo định mức / tham số / tỷ giá của app (BR-61, BR-62). (a) Đầu phiếu: Khách hàng, Thị trường, Loại đơn hàng, Số PO# (ghi vào Ghi chú "PO: <số>"), Style, Hình thức bán, Ngày giao hàng, Giá vải mộc (đ/m), Ngày tính giá (trống = hôm nay), Mặt hàng (mã vải), Số lượng (m); Loại giá do Sales chọn trên màn hình tải; người lập = người tải (ô "Nhân viên Sales" không dùng). (b) Dòng sợi: app lấy dòng sợi theo mã vải như UC-15; với từng dòng app, dòng file cùng hướng (WARP / WEFT) và cùng tên sợi (bỏ khoảng trắng, không phân biệt hoa thường) cho: giá (đ/kg, đơn vị VND, ngày nhập giá = ngày tính giá), tỷ lệ sợi cặn (cột Sợi cặn), thuế (%) (cột N "Thuế (%)", thêm 2026-12-08 theo mẫu 2026 12 08 của cả TCDN và HCM; ô trống hoặc file mẫu cũ không có cột này -> 0%; số ngoài 0 ≤ x < 100% -> lỗi BR-129 "Ô N<dòng>: thuế (%) của sợi <tên> phải từ 0 đến dưới 100."). (c) (sửa 2026-12-02 vòng 3, người dùng "ok": trước đây lấy đúng như file) Tick Se, tick Hồ, bảng Se và bảng cone: app tự xác định như phiếu tạo tay (BR-06..BR-09, BR-86, BR-100), phiếu dùng số của app; số trong file chỉ để so (BR-131). Nguyên liệu hồ, mắc phân băng, gia công Se / Hồ / Dệt / khác: lấy theo file. (d) Tham số trong file khác bộ tham số của app (tiêu hao nhuộm, độ co, % mộc B/C, % TP B/C, giá thanh lý sợi cặn / TP B/C, hệ số lượng, S&A, VAT) -> giữ số của file, ghi như Sales sửa tham số (4.18), và ghi vào điểm bất thường (BR-131). (e) Nhuộm TCDN: nguyên liệu, cấp màu (+ tỷ trọng khi Blended), phẩm nhuộm đặc biệt + giá, hóa chất WR, công đoạn ngoài quy trình + giá hóa chất, tính năng đặc biệt + giá, chi phí phát sinh, gia công ngoài (tên, đ/m, tiêu hao). Nhuộm HCM: nguyên liệu, cấp màu (+ tỷ trọng), khổ, tiêu hao quy trình, công đoạn đặc biệt, tính năng đặc biệt, chi phí đặc biệt, chi phí phát sinh, gia công. (f) Giá bán: ô USD có số -> USD, không thì ô VND; chi phí phát sinh vào giá vốn (tên, đ/m, ghi chú); Commission, vận chuyển & bảo hiểm, lãi vay (ô USD đổi ra đ/m theo tỷ giá của app). Ô trống = để trống như phiếu tạo tay | - |
 | BR-129 | **Lỗi không tạo phiếu** (thêm 2026-12-02, người dùng chọn 6b; vòng 2 "ok"): có bất kỳ lỗi nào thì không tạo phiếu, hiện hết lỗi, mỗi lỗi ghi ô / dòng trong file. Lỗi (sửa 2026-12-08, BR-161: trước đây thiếu Khách hàng, khách hàng không có trong danh mục hoặc khớp nhiều tên cũng là lỗi; nay Sales chọn khách hàng trên khung tải): thiếu Thị trường / Loại đơn hàng / Hình thức bán / Mặt hàng / Số lượng; khách hàng không có trong danh mục (4.9) (sửa 2026-12-03, người dùng chọn 3a: tên trong file không trùng tên danh mục nhưng nằm trong đúng 1 tên của danh mục, không phân biệt hoa thường, dấu, thì app lấy tên danh mục và ghi điểm bất thường nhóm "Khách hàng"; nằm trong nhiều tên thì báo lỗi; trước đây phải trùng tên); giá trị không có trong danh sách (thị trường, loại đơn, hình thức bán, nguyên liệu, cấp màu, công đoạn, tính năng, hóa chất WR…); mã vải không có (BR-03); dòng sợi trong file khác dòng sợi của mã vải (thiếu, dư hoặc khác tên); dòng sợi có tỷ lệ > 0 mà không có giá; ô số không phải số (sửa 2026-12-02 vòng 3: bỏ lỗi chi số / độ săn của bảng Se, cone vì app tự xác định, chỗ khác thành điểm bất thường BR-131); chưa có tỷ giá / bộ định mức (BR-61, BR-62) | Ô <ô> (<nhãn>): vui lòng nhập <tên>. / Ô <ô>: khách hàng "<tên>" chưa có trong danh mục khách hàng. / Ô E4: khách hàng "<tên>" khớp nhiều tên trong danh mục (<các tên>). Hãy ghi đúng tên khách hàng. / Ô <ô>: "<giá trị>" không có trong danh sách <tên danh sách>. / Dòng sợi <WARP/WEFT>: file có "<tên>" nhưng mã vải <mã> không có sợi này. / Dòng sợi <WARP/WEFT>: mã vải <mã> có sợi "<tên>" nhưng file không có. / Ô <ô>: sợi "<tên>" chưa có giá. / Ô <ô>: "<giá trị>" không phải số. |
 | BR-130 | **So sánh Excel – App** (thêm 2026-12-02, người dùng chọn 3a; vòng 2 "ok"): các phần: Sợi + tiêu hao (Excel ô "CP Sợi + Tiêu Hao" dòng VND = tiền sợi ÷ (mét mộc × (1 − % mộc B, C)), sửa 2026-12-02 sau khi thử file thật: trước đây chia số mét đặt), Se ("Chi phí Se Ngành Dệt" VND), Dệt ("CM Dệt" VND), Nhuộm (đơn giá nhuộm đ/m), Giá vốn (VND), Giá bán (VND), GP % — so với kết quả app vừa tính. Chênh lệch = App − Excel; % = chênh lệch ÷ Excel. Dòng lệch quá 1% tô màu để Sales chú ý; không chặn việc tạo phiếu. Bảng lưu cùng 4.31, không tính lại khi phiếu sửa sau đó | - |
@@ -2040,6 +2064,11 @@ như hiện nay, ở cả hai ngôn ngữ. Nhãn F-07 giữ nguyên.
 | BR-180 | **Email duyệt hai thứ tiếng** (thêm 2026-12-09, người dùng chọn 4 = gửi 2 thứ tiếng, 4b-a): email E-01, E-02, E-03, E-04, E-05 (gửi duyệt, đã duyệt, trả lại / không duyệt, ngành từ chối — costsheet và phiếu gia công nhuộm; gửi trong UC-92 khi chạy UC-20, UC-21, UC-22, UC-43, UC-47, UC-48, UC-58, UC-63): tiêu đề "<tiêu đề tiếng Anh> / <tiêu đề tiếng Việt>"; thân email phần tiếng Anh trước, một đường kẻ, rồi phần tiếng Việt như hiện nay; cùng người nhận, cùng một email (không gửi 2 lần). Lý do, ghi chú, tên khách do người dùng gõ hiện nguyên văn ở cả hai phần. Các email khác (E-06..E-14) giữ tiếng Việt như cũ | - |
 | BR-181 | **Menu theo ngôn ngữ đang chọn** (thêm 2026-12-09, người dùng chọn 6b; **sửa 2026-12-10** theo yêu cầu người dùng vì ghi hai thứ tiếng quá dài): tên các mục và tên nhóm (Sales, Phòng SO, Ngành, Báo giá TCDN) của app vải ở menu bên trái chỉ ghi theo ngôn ngữ người xem đã chọn (ví dụ "Việc chờ tôi" / "My tasks"), đổi ngay khi bấm nút. Tiêu đề lớn ở đầu mỗi trang cũng vậy | - |
 | BR-182 | **Từ điển Việt – Anh** (thêm 2026-12-09, người dùng chọn 7a): mọi chữ tiếng Anh lấy từ file từ điển "Từ điển Việt – Anh app Tính giá vải dệt" đã được người dùng duyệt (cột "English (dùng)"), không dịch tự động qua mạng. Chữ nào chưa có bản tiếng Anh thì hiện tiếng Việt (không để trống, không báo lỗi). Đổi một chữ tiếng Anh sau này = sửa từ điển qua bước sửa lỗi / mở rộng | - |
+| BR-183 | **Số file mỗi lần tải** (thêm 2026-12-10, người dùng chọn Cách 1, 30 file): khung "Tải costsheet từ Excel" nhận 1–30 file F-15 một lần. 1 file -> chạy như UC-69 / UC-70 (tạo xong mở Màn hình 2 của phiếu). 2–30 file -> UC-103 / UC-104. Trên 30 file -> không kiểm file nào | Chọn tối đa 30 file mỗi lần (đang chọn <n> file). Bỏ bớt file rồi kiểm tra lại. |
+| BR-184 | **Trạng thái từng file** (thêm 2026-12-10, người dùng "ok" 3a, 4a): ✅ "Sẵn sàng" (không lỗi, đã có khách hàng); ⚠️ "Cần chọn khách hàng" (BR-161); ⚠️ "Cần chọn trang tính giá" (file có từ 2 trang, BR-127); ⛔ "Lỗi" + lý do (các lỗi BR-127 / BR-129; nhiều lỗi thì ghi lỗi đầu + "và <k> lỗi khác", bấm dòng để xem hết). Cột của bảng: Tạo (ô tích), Tên file, Trạng thái, Mã vải, Khách hàng, Số lượng (m), Nhà máy, Loại giá, Giá bán App (VND/m), Giá bán Excel (VND/m), Chênh lệch %, GP % App, GP % Excel, Điểm bất thường (số), Ghi chú. Dòng ⛔ hoặc còn ⚠️ chưa chọn thì không tích được | - |
+| BR-185 | **Loại giá lấy từ file** (thêm 2026-12-10, người dùng sửa câu 1: "loại giá bạn tự check đi, nếu trống F&I thì là FOB thôi, cái này bạn cứ hiển thị ra, xong rồi cho sales chọn lại nếu sai"): app đọc ô F của dòng "Chi phí vận chuyển và bảo hiểm" (TCDN F125, HCM F123): trống hoặc 0 -> FOB; lớn hơn 0 -> CIF. Loại giá này hiện ở cột Loại giá của dòng (tải nhiều file) hoặc điền sẵn ô Loại giá (tải 1 file, sửa UC-69: trước đây Sales tự chọn); Sales đổi được sang loại khác trước khi tạo phiếu (đổi xong app kiểm lại riêng file đó). Phiếu tạo ra dùng Loại giá đang chọn và vẫn theo BR-29 (ví dụ đổi sang CIF khi file có F&I = 0 thì phiếu nhắc nhập F&I lúc gửi duyệt) | - |
+| BR-186 | **File trùng** (thêm 2026-12-10, người dùng "ok" 5a): file có cùng tên với một file đã tạo phiếu (4.31 của phiếu chưa Hủy) hoặc trùng tên với dòng khác trong cùng đợt -> vẫn kiểm bình thường, thêm cảnh báo ở cột Ghi chú, ô Tạo mặc định không tích; Sales tích thì vẫn tạo phiếu mới | File này đã tạo costsheet <số> ngày <dd/mm/yyyy>. / Trùng tên file với dòng <n>. |
+| BR-187 | **Tạo nhiều phiếu** (thêm 2026-12-10, người dùng "ok" 2a, 3a, 6a): chỉ dòng được tích và đang ✅ được tạo; mỗi file tạo riêng (file sau vẫn tạo khi file trước không tạo được); không dòng nào được tích -> nút "Tạo các phiếu nháp" mờ. Sau khi tạo: bảng kết quả + F-21; bảng kiểm tra của đợt đã tạo được xóa để không tạo trùng khi bấm lại | Đã tạo <n> costsheet nháp từ <n> file. / <k> file không tạo được: xem cột Lý do. |
 
 ## 8. Screens (Màn hình)
 
@@ -2101,6 +2130,15 @@ Màn hình 1 – Danh sách costsheet (trang đầu, nhóm Sales), từ trên xu
 4. Thanh nút: "Tạo costsheet", "Mở phiếu đã chọn", "Xuất Excel".
 
 (mở rộng 2026-12-02, tải từ Excel, người dùng "ok") Màn hình 1 có thêm khung bấm để mở "Tải costsheet từ Excel" ngay trên bảng, cạnh nút "Tạo costsheet": chọn file + Loại giá + "Kiểm tra file"; kết quả: ô số (nhà máy, khách hàng, mã vải, số mét), bảng so sánh, bảng điểm bất thường, các phần bấm để mở xem sợi / Se / cone / công đoạn đọc được; hoặc bảng lỗi. Nút "Tạo phiếu nháp" không hỏi lại. (sửa 2026-12-03, người dùng chọn 4a) File có từ 2 trang tính giá: sau lần "Kiểm tra file" đầu hiện thêm ô chọn "Trang tính giá" ngay dưới ô chọn file; chọn trang rồi bấm "Kiểm tra file" lại.
+
+(mở rộng 2026-12-10, tải nhiều file, người dùng "ok" 1a..7a) Khung "Tải costsheet từ Excel" nhận 1–30 file (BR-183): ô
+chọn file cho chọn nhiều file, dòng nhắc "Chọn 1–30 file tính giá (.xlsm / .xlsx)."; không còn ô Loại giá chọn trước
+(app lấy từ file theo BR-185, 1 file: ô Loại giá điền sẵn sau khi kiểm tra); nút
+"Kiểm tra các file" (1 file: vẫn là "Kiểm tra file" như cũ). Từ 2 file: ô số (Số file, Sẵn sàng, Cần chọn, Lỗi); bảng
+kết quả 1 dòng / file theo BR-184, sửa trong ô được các cột Tạo, Khách hàng (sổ xuống từ danh mục), Trang tính giá (chỉ
+dòng có từ 2 trang), Loại giá; bấm 1 dòng -> bên dưới hiện bảng so sánh và điểm bất thường của file đó; nút "Tạo các phiếu
+nháp" (hỏi lại) -> bảng kết quả (Tên file, Kết quả, Số costsheet có nút mở, Lý do) + nút "Tải kết quả (Excel)" (F-21).
+Khách mới chưa có trong danh mục: dùng nút "Thêm khách hàng" như tải 1 file rồi chọn ở dòng.
 
 Màn hình 2 – Costsheet (nhóm Sales), từ trên xuống:
 1. Tiêu đề: số costsheet, phiên bản, nhãn trạng thái, người lập, người duyệt; ô chọn phiếu đang mở (số costsheet +
@@ -3227,6 +3265,27 @@ Email (2026-12-03, người dùng "ok" toàn bộ đề xuất): nhóm menu "Ph�
 - [ ] AC-226 (hồi quy): các bài kiểm tra đã có vẫn đạt; Tiếng Việt: tạo -> lưu nháp -> gửi duyệt -> duyệt -> Lưu OC một
   costsheet chạy và hiện như trước; giá trị lưu trong dữ liệu (trạng thái, hình thức bán…) không đổi khi người dùng English
   lưu phiếu.
+- [x] AC-227 (UC-103, UC-104, BR-183, BR-184, BR-187): Sales FS chọn 3 file `EF2551 TEST ROLL- TCDN (Official) 2026 07
+  01.xlsm`, `HCM - costing EM2204.00.17 -20,000m -22.05 - OC KDV10-SX-EX-0526-5151.xlsm`, `TS18500014.xlsm`, Loại giá
+  bấm "Kiểm tra các file" -> bảng 3 dòng (Loại giá FOB): EF2551 ⚠️ "Cần chọn khách hàng", EM2204 ✅, TS18500014 ⛔ "File dùng mẫu
+  tính giá cũ…"; chọn khách hàng cho EF2551, bấm "Tạo các phiếu nháp" -> "Đã tạo 2 costsheet nháp từ 2 file.", 2 phiếu
+  Nháp v1 mới ở Màn hình 1, mỗi phiếu có phần "So sánh với file Excel"; TS18500014 không tạo.
+- [x] AC-228 (BR-183): chọn 31 file -> "Chọn tối đa 30 file mỗi lần (đang chọn 31 file). Bỏ bớt file rồi kiểm tra lại.",
+  không có bảng kết quả.
+- [x] AC-229 (BR-184): dòng ⚠️ "Cần chọn khách hàng" chưa chọn khách -> ô Tạo không tích được; dòng ⛔ -> ô Tạo không tích
+  được; không còn dòng nào tích -> nút "Tạo các phiếu nháp" mờ.
+- [x] AC-230 (BR-185): file có ô "Chi phí vận chuyển và bảo hiểm" trống / 0 (3 file thật của AC-227) -> cột Loại giá
+  hiện FOB; file có ô này > 0 -> CIF; Sales đổi dòng 2 thành loại khác -> phiếu dòng 2 lưu loại đó, các phiếu khác theo
+  cột; tải 1 file -> ô Loại giá điền sẵn theo cùng quy tắc, đổi được.
+- [x] AC-231 (BR-186): tải lại file EM2204 đã tạo phiếu ở AC-227 -> Ghi chú "File này đã tạo costsheet <số> ngày …", ô Tạo
+  không tích sẵn; tích và tạo -> có thêm 1 phiếu mới; cùng 1 tên file 2 lần trong đợt -> dòng sau ghi "Trùng tên file với
+  dòng 1.".
+- [x] AC-232 (F-21): sau AC-227 bấm "Tải kết quả (Excel)" -> file có 3 dòng với các cột F-21, TS18500014 "Không tạo" kèm lý
+  do.
+- [x] AC-233 (hồi quy, UC-69, UC-70, AC-134): chọn đúng 1 file -> khung chạy như trước ("Kiểm tra file", "Tạo phiếu nháp"
+  mở Màn hình 2 của phiếu mới); các bài kiểm tra đã có vẫn đạt.
+- [x] AC-234 (BR-184, BR-127): trong đợt có file có từ 2 trang tính giá -> dòng ⚠️ "Cần chọn trang tính giá"; chọn trang ở
+  dòng -> app kiểm lại riêng file đó, dòng chuyển ✅ hoặc ⛔.
 
 ## 10. Open questions (Câu hỏi mở)
 - Giả định: Tham số chung: sales sửa được trên từng phiếu mọi tham số trừ độ co tối thiểu, ngưỡng GP / OP và số ngày
@@ -3558,6 +3617,25 @@ Email (2026-12-03, người dùng "ok" toàn bộ đề xuất): nhóm menu "Ph�
   - Giả định (triển khai 2026-12-10): tên mục menu tiếng Anh dùng số nhiều cho danh sách (Customers, Dyeing jobs, Quote
     requests); tiêu đề lớn đầu trang dùng cùng tên.
 
+- Mở rộng 2026-12-10 (**tải nhiều file costsheet Excel một lần, tối đa 30 file**; người dùng chọn Cách 1, 30 file, vòng 1
+  "làm theo bước 05" = toàn bộ đề xuất 2a..7a; câu 1 người dùng sửa: app tự nhận Loại giá từ ô F&I của file): UC-103, UC-104, BR-183..BR-187 mới, BR-127 sửa, F-21 mới, AC-227..AC-234;
+  Màn hình 1 sửa. Kế hoạch: `docs/plans/woven_costing-extension-20261210-nhieufile.md`.
+  - Giả định: "file đã tạo phiếu" so theo tên file (4.31 lưu tên file, không lưu nội dung file); file đổi tên coi là file
+    mới.
+  - Giả định: đợt tải không lưu thành bản ghi riêng; mỗi phiếu tạo ra có bản ghi 4.31 như tải 1 file, nên tra lại được
+    phiếu nào tạo từ file nào.
+  - Giả định: phiếu gia công nhuộm (F-20) vẫn tải từng file.
+  - Giả định: ô F&I lớn hơn 0 thì nhận là CIF (loại có F&I phổ biến nhất); CIP / CPT Sales chọn lại ở dòng.
+  - Giả định: chữ mới trên màn hình được thêm vào từ điển Việt – Anh (BR-182) cùng đợt này (39 dòng, ô nền xanh lá
+    ở trang "01 Danh sách costsheet" của file từ điển).
+  - Giả định (triển khai 2026-12-10): bảng sửa trong ô không khóa được ô tích theo từng dòng, nên dòng ⛔ hoặc ⚠️ chưa
+    chọn vẫn tích được nhưng không được tạo (dòng nhắc ngay trên bảng; nút "Tạo các phiếu nháp" chỉ đếm dòng hợp lệ).
+  - Giả định (triển khai 2026-12-10): xem chi tiết 1 file bằng ô chọn "Xem chi tiết file" ngay dưới bảng (bảng sửa trong
+    ô không chọn dòng được); file nhiều trang tính giá chọn trang ở đó rồi bấm "Kiểm tra lại file này".
+  - Giả định (triển khai 2026-12-10): đổi Loại giá ở một dòng không cần kiểm lại file (giá bán và GP % không đổi theo
+    loại giá); phiếu tạo ra dùng loại giá đã đổi. Cột Khách hàng, Loại giá đứng ngay sau Trạng thái cho dễ sửa (khung
+    hẹp); nút "Thêm khách hàng" dưới bảng; sau khi tạo, ô chọn file được làm trống, nút "Đóng kết quả" ẩn bảng kết quả.
+
 ## 11. Implementation map (filled by the AI)
 | Spec item | Code |
 |---|---|
@@ -3610,6 +3688,7 @@ Email (2026-12-03, người dùng "ok" toàn bộ đề xuất): nhóm menu "Ph�
 | Mở rộng 2026-11-30 (quy trình chuẩn): UC-51, BR-105, 4.16, Screen 2, Screen 8; AC-107..AC-109 | `constants.py` (TCDN_YARN_DYED, YARN_DYED_STANDARD_PROCESS), `business/norm_lookup_business.py` (tcdn_standard_processes), `dto/list_dto.py` (StandardProcessRequest / Response), `services/get_standard_processes_service.py`, controller `get_standard_processes` (@cached_query); `frontend/features/woven_costing/components/costsheet_dyeing.py` (standard_process_line), `frontend/features/woven_costing/pages/costsheet_page.py`, `frontend/features/woven_costing/pages/dyeing_job_page.py`; test `tests/test_standard_process_20261130.py` |
 | Mở rộng 2026-11-30 (Process reference): 4.25, 4.26, F-10, UC-52..UC-55, BR-106..BR-109, Screen 5, Screen 2, Screen 8; AC-110..AC-115 | `models/process_reference.py`, `constants.py` (COL_PR_*, PROCESS_STAGE_NAMES…), `builders/file_readers.py` (ProcessRefFileReaderBuilder), `builders/process_ref_builders.py`, `business/process_ref_business.py`, `repositories/process_ref_repository.py`, migration `migrations/0002_process_reference_tables_quy_trinh_nganh.py`, `dto/process_ref_dto.py`, services `preview_process_ref_service.py`, `save_process_ref_service.py`, `list_process_ref_uploads_service.py`, `get_process_ref_service.py`, `suggest_process_stages_service.py`, controller `preview_process_ref` / `save_process_ref` / `list_process_ref_uploads` / `get_process_reference` / `suggest_process_stages`, `models/access.py` (UC-52, UC-53, UC-55); `frontend/features/woven_costing/components/process_reference.py`, `components/costsheet_dyeing.py`, `pages/costsheet_page.py`, `pages/dyeing_job_page.py`, `pages/norm_parameter_page.py` (thẻ Quy trình ngành); test `tests/test_process_ref_20261130.py` |
 | Mở rộng 2026-12-09 (b) (Tiếng Việt / English): UC-102, 4.40, BR-177..BR-182, Screen 1..17, menu; AC-217..AC-226 | 4.40: `models/user_language.py`, `repositories/user_language_repository.py`, migration `migrations/0009_user_language_table_ngon_ngu.py`; UC-102: `dto/language_dto.py`, services `get_my_language`, `set_my_language`, `get_translations`, controller cùng tên; BR-182: `business/translation_texts.py` (sinh từ file từ điển); BR-177 / BR-178: `business/translation_business.py`; BR-179: `builders/localize_builders.py` + 7 service xuất Excel (`export_costsheets`, `export_dyeing_job`, `export_revenue_report`, `export_department`, `export_chemical_quotes`, `export_sales_quote`, `export_item_quote`); BR-180: `business/email_business.py` (`bilingual`, E-01..E-05), `models/email.py` (MailNotice.english, words, SEPARATOR), `repositories/email_data.py` (lời chào tiếng Anh); màn hình: `frontend/.../components/i18n.py` (st, bảng, ô, số theo ngôn ngữ), `components/i18n_text.py`, `components/woven_page.py` (đầu trang, nút Tiếng Việt / English, câu báo lỗi), mọi trang kế thừa `WovenPage`; BR-181: `title` / `menu_group` ghi "<Việt> · <English>" trong `pages/*.py`, `woven_page.py` (_NamesInMyLanguage) trả phần theo ngôn ngữ người xem cho menu, nút chọn ở thanh bên trái; test `test_language_20261209.py`, đổi theo BR-180 `test_email_20261203.py` (AC-162 tiêu đề) |
+| Mở rộng 2026-12-10 (tải nhiều file costsheet, tối đa 30): UC-103, UC-104, BR-183..BR-187, BR-127 / UC-69 sửa, F-21, Screen 1; AC-227..AC-234 | `business/costsheet_batch_business.py` (BR-183 FileCountRule, BR-184 status, BR-186 notes, BR-187 created_message), `business/costsheet_import_business.py::file_price_type` (BR-185), `models/enums.py` (BatchFileStatus), `models/access.py` (UC-103, UC-104), `dto/costsheet_import_dto.py` (CostsheetFilesRequest, CostsheetBatch*), `builders/costsheet_batch_builders.py` (F-21), `services/check_costsheet_files_service.py` (UC-103), `services/create_costsheets_from_files_service.py` (UC-104), `services/export_costsheet_batch_service.py` (F-21), `services/preview_costsheet_import_service.py` (auto_price_type), `frontend/.../components/costsheet_batch_import.py`, `pages/costsheet_list_page.py`, `business/translation_texts.py` (+39 dòng); test `tests/test_batch_import_20261210.py` |
 | Screen 1 | `frontend/features/woven_costing/pages/costsheet_list_page.py` |
 | Screen 2 | `pages/costsheet_page.py` + `components/costsheet_*.py` |
 | Screen 3 | `pages/my_tasks_page.py` |
