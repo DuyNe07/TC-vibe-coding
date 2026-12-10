@@ -1,10 +1,12 @@
 """Screen 1 - Danh sách costsheet (landing page): lọc, xem, tạo mới, xuất Excel (UC-27, UC-28); 2026-12-02 tải
-costsheet từ file Excel (UC-69, UC-70)."""
+costsheet từ file Excel (UC-69, UC-70); 2026-12-10 tải 1-30 file một lần (UC-103, UC-104)."""
 
 from datetime import date, timedelta
 from typing import Any
 
-from backend.core.base import EmptyRequest
+import streamlit as raw_st
+
+from backend.core.base import EmptyRequest, UploadedFileDTO
 from backend.core.gateway import gateway
 from backend.features.woven_costing import WovenCostingController
 from backend.features.woven_costing.dto.common_dto import (
@@ -16,6 +18,12 @@ from backend.features.woven_costing.dto.common_dto import (
 )
 from backend.features.woven_costing.dto.costsheet_import_dto import CostsheetFileRequest, CostsheetImportResponse
 from backend.features.woven_costing.dto.list_dto import ListCostsheetsRequest
+from frontend.features.woven_costing.components.costsheet_batch_import import (
+    BATCH,
+    BATCH_RESULT,
+    UPLOAD_REV,
+    batch_import,
+)
 from frontend.features.woven_costing.components.costsheet_order import customer_box
 from frontend.features.woven_costing.components.errors import attempt
 from frontend.features.woven_costing.components.excel_import import anomaly_table, compare_table
@@ -23,7 +31,6 @@ from frontend.features.woven_costing.components.flash import set_flash, show_fla
 from frontend.features.woven_costing.components.i18n import (
     data_table,
     download_button,
-    file_upload,
     format_number,
     panel,
     st,
@@ -38,6 +45,8 @@ from frontend.features.woven_costing.components.woven_page import WovenPage
 RECENT_DAYS = 90
 IMPORT_PREVIEW = "cs_list.import_preview"
 IMPORT_SHEETS = "cs_list.import_sheets"  # (file, costing sheets of the file) - fix 2026-12-03 (4a)
+PRICE_FROM_FILE = "cs_list.price_from_file"  # BR-185 (2026-12-10): price type read from the file, put in the box
+PRICE_READ_FOR = "cs_list.price_read_for"  # the file whose price type was already read (sales may change it after)
 COLUMNS = {
     "Số costsheet": st.column_config.TextColumn("Số costsheet", pinned=True),
     "Phiên bản": st.column_config.NumberColumn("Phiên bản", format="v%d", width="small"),
@@ -124,16 +133,33 @@ class CostsheetListPage(WovenPage):
     # ---- UC-69 / UC-70 (2026-12-02) -------------------------------------------------------------------------------
     def _excel_import(self, feature: WovenCostingController, options: Any) -> None:
         preview = self.state.get(IMPORT_PREVIEW)
-        with st.expander("📥 Tải costsheet từ Excel", expanded=preview is not None):
+        busy = self.state.get(BATCH) is not None or self.state.get(BATCH_RESULT) is not None
+        with st.expander("📥 Tải costsheet từ Excel", expanded=preview is not None or busy):
             st.caption(
-                "Chọn file tính giá Sales đã điền (mẫu HCM hoặc TCDN năm 2025–2026). App tự đọc, tự xác định Se / Hồ / "
-                "cone, tính lại giá theo app và so với file. Phiếu tạo ra ở trạng thái Nháp."
+                "Chọn 1–30 file tính giá Sales đã điền (mẫu HCM hoặc TCDN năm 2025–2026). App tự đọc, tự xác định Se / "
+                "Hồ / cone, tính lại giá theo app và so với file. Phiếu tạo ra ở trạng thái Nháp."
             )
-            c1, c2 = st.columns([3, 1], vertical_alignment="bottom")
-            with c1:
-                file = file_upload("File tính giá (.xlsm / .xlsx)", types=[".xlsm", ".xlsx"], key=self.key("xl_file"))
-            price_type = c2.selectbox("Loại giá", enum_values(PriceType), key=self.key("xl_price_type"))
+            uploaded = st.file_uploader(
+                "File tính giá (.xlsm / .xlsx)", type=["xlsm", "xlsx"], accept_multiple_files=True,
+                key=self.key(f"xl_files.{self.state.get(UPLOAD_REV, 0)}"),
+                help="Chọn 1–30 file tính giá (.xlsm / .xlsx).",
+            )  # fmt: skip
+            files = [UploadedFileDTO(filename=u.name, content=u.getvalue(), mime_type=u.type) for u in uploaded or []]
+            if len(files) > 1 or (not files and self.state.get(BATCH_RESULT) is not None):  # BR-183: UC-103 / UC-104
+                self.state.pop(IMPORT_PREVIEW)
+                batch_import(self, feature, options, files)
+                return
+            self.state.pop(BATCH)
+            file = files[0] if files else None
             key = (file.filename, len(file.content)) if file else None
+            price_key = self.key("xl_price_type")
+            pending = self.state.get(PRICE_FROM_FILE)
+            if pending is not None:  # BR-185: the box shows the price type of the file, sales may change it
+                raw_st.session_state[price_key] = pending
+                self.state.pop(PRICE_FROM_FILE)
+            price_type = st.selectbox("Loại giá", enum_values(PriceType), key=price_key,
+                                      help="App điền theo ô F&I của file khi kiểm tra: trống / 0 là FOB, lớn hơn 0 là "
+                                           "CIF. Đổi được nếu sai.")  # fmt: skip
             sheets = self.state.get(IMPORT_SHEETS)
             # fix 2026-12-08: own name - "options" (the lists of the app) is still needed by the customer box below
             sheet_choices = sheets[1] if sheets is not None and sheets[0] == key else []
@@ -165,14 +191,19 @@ class CostsheetListPage(WovenPage):
                                    disabled=not ready, key=self.key("xl_create"))  # fmt: skip
             if file is None:
                 return
+            from_file = self.state.get(PRICE_READ_FOR) != (key, sheet)  # BR-185: first check of this file / sheet
             request = CostsheetFileRequest(file=file, price_type=PriceType(price_type), sheet_name=sheet or "",
-                                           customer_name=customer)  # fmt: skip
+                                           customer_name=customer, auto_price_type=from_file)  # fmt: skip
             if check:
                 checked = attempt(lambda: feature.preview_costsheet_import(request))
                 if checked is not None:
                     self.state.set(IMPORT_SHEETS, (key, checked.sheet_options))
                     # sales must choose a sheet: the choice box shows the first one next, keep the message for it
                     shown = sheet or (checked.sheet_options[0] if len(checked.sheet_options) > 1 else "")
+                    if from_file and checked.template is not None and checked.price_type is not None:
+                        price_type = checked.price_type.value
+                        self.state.set(PRICE_FROM_FILE, price_type)
+                        self.state.set(PRICE_READ_FOR, (key, sheet))
                     self.state.set(IMPORT_PREVIEW, ((key, price_type, shown), checked))
                     st.rerun()
             if create and ready:

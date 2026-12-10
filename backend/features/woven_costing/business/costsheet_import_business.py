@@ -247,6 +247,11 @@ class CostsheetImportBusiness(BaseBusiness[Costsheet]):
             raise WovenFileError(UNKNOWN_PLANT)
         return DyePlant.TCDN if tcdn else DyePlant.HCM
 
+    @staticmethod
+    def file_price_type(imported: ImportedSheet) -> PriceType:
+        """BR-185 (2026-12-10): the cell "Chi phí vận chuyển và bảo hiểm" empty or 0 -> FOB, more than 0 -> CIF."""
+        return PriceType.CIF if imported.price.freight_insurance > 0 else PriceType.FOB
+
     def sheet_choice(self, grid: ExcelGrid) -> str:
         """BR-127 (fix 2026-12-03, 4a): the message asking sales to choose the costing sheet ("" = nothing to choose)."""
         if grid.sheet_name or len(grid.sheet_options) < 2:
