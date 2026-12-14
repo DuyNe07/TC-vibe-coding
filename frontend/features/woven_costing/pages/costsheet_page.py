@@ -46,7 +46,7 @@ from frontend.features.woven_costing.components.errors import attempt, show_erro
 from frontend.features.woven_costing.components.excel_import import anomaly_table, compare_table
 from frontend.features.woven_costing.components.flash import show_flash
 from frontend.features.woven_costing.components.i18n import format_datetime, format_number, st
-from frontend.features.woven_costing.components.labels import pct_text, status_badge, text
+from frontend.features.woven_costing.components.labels import pct_text, status_badge, team_text, text
 from frontend.features.woven_costing.components.marks import guide, tab_label
 from frontend.features.woven_costing.components.process_reference import FORCE_CALC, ProcessRefView, process_ref_view
 from frontend.features.woven_costing.components.quote_picker import QuoteContext
@@ -206,7 +206,7 @@ class CostsheetPage(WovenPage):
             if w.auto_approved:
                 st.badge("Duyệt tự động", color="green", icon=":material/bolt:")
         parts = [
-            f"Người lập: {w.sales_name or '-'} ({w.team or '-'})",
+            f"Người lập: {w.sales_name or '-'} ({team_text(w.team) or '-'})",
             f"Người duyệt: {w.approved_by_name or '-'} {format_datetime(w.approved_at) if w.approved_at else ''}".strip(),
             f"Tỷ giá {format_number(w.exchange_rate)}",
             f"Bộ định mức {w.norm_set_code or '-'}",

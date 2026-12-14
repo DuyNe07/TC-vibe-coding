@@ -186,6 +186,14 @@ class EmailBusiness(BaseBusiness):
             found += [u.username for u in book.users if RoleCode.TRUONG_TEAM.value in u.roles and team in u.roles]
         return found
 
+    @staticmethod
+    def waiting_recipients(approvers: list[str], book: AddressBook, submitter: str) -> list[str]:
+        """E-01 / E-03 (BR-148, BR-191): the approvers, never the submitter himself, unless he switched on "Nhận bản
+        sao khi tôi gửi duyệt" (then once, as one of the recipients; pass ``keep_actor=True`` to ``resolve``)."""
+        me = submitter.strip().lower()
+        found = [u for u in approvers if u.strip().lower() != me]
+        return [*found, submitter] if me in book.copy_on_submit else found
+
     def resolve(
         self,
         notice: MailNotice,
@@ -196,9 +204,10 @@ class EmailBusiness(BaseBusiness):
         *,
         attachment_kind: str = "",
         attachment_ref: dict[str, str] | None = None,
+        keep_actor: bool = False,
     ) -> Outgoing:
-        """BR-149: never the actor, skip the people without address or with the type switched off; one e-mail per
-        address."""
+        """BR-149: never the actor (BR-191: E-01 / E-03 keep the submitter, ``keep_actor``), skip the people without
+        address or with the type switched off; one e-mail per address."""
         to: list[str] = []
         names: list[str] = []
         skipped: list[str] = []
@@ -210,7 +219,7 @@ class EmailBusiness(BaseBusiness):
                 continue
             seen.add(key)
             name = book.names.get(key, username)
-            if key == actor.lower():
+            if key == actor.lower() and not keep_actor:
                 continue
             users.append(key)
             address = book.emails.get(key, "")

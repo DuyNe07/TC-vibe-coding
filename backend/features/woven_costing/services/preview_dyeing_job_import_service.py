@@ -20,7 +20,7 @@ class PreviewDyeingJobImportService(BaseService[DyeingJobFileRequest, DyeingJobI
         access = AccessBusiness()
         user = self.current_user
         access.ensure_use_case(user, "UC-97")
-        team = access.ensure_team(user)
+        team = access.ensure_job_team(user)  # BR-190: not the team Dệt
         grid = DyeingJobExcelReaderBuilder(request.file).build()
         customers = [c.name for c in CustomerRepository().list_all() if c.active]
         outcome = DyeingJobImportBusiness().prepare(

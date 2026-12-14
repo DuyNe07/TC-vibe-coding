@@ -149,3 +149,12 @@ def missing_hint(state: Any, name: str) -> None:
 
 def missing_banner(names: list[str]) -> None:
     st.error(f"Chưa nhập đủ: {', '.join(names)}.", icon=":material/error:")
+
+
+TEAM_NAMES = {"DET": "Dệt"}  # BR-188 (2026-12-14): the team Dệt is stored "DET"
+
+
+def team_text(value: Any) -> str:
+    """Team of a document as shown on screen ("DET" -> "Dệt"; FS1 / FS2 / SO unchanged)."""
+    raw = text(value)
+    return TEAM_NAMES.get(raw, raw)

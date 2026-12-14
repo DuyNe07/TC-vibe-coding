@@ -54,9 +54,15 @@ class SubmitDyeingJobService(BaseService[DyeingJobActionRequest, DyeingJobRespon
         message = f"Đã gửi duyệt phiếu gia công {job.job_no}. Người duyệt: {approver} hoặc trưởng đơn vị."
         emails = EmailBusiness()  # BR-148 E-03
         team = job.team
-        outcome = notify(self._mailer or self.mailer, emails.resolve, emails.job_waiting(job),
-                         lambda book: emails.approvers(book, team), access.username(user),
-                         access.display_name(user))  # fmt: skip
+        outcome = notify(
+            self._mailer or self.mailer,
+            emails.resolve,
+            emails.job_waiting(job),
+            lambda book: emails.waiting_recipients(emails.approvers(book, team), book, access.username(user)),
+            access.username(user),
+            access.display_name(user),
+            keep_actor=True,
+        )  # BR-191: the submitter only when he asked for a copy
         note, warning = outcome_texts([outcome])
         response = DyeingJobResponseBuilder(job, business.allowed_actions(job, user), business.is_editable(job, user),
                                             message).build()  # fmt: skip

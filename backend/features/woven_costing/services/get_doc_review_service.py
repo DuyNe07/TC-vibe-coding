@@ -12,6 +12,8 @@ from backend.features.woven_costing.repositories.costsheet_repository import (
 from backend.features.woven_costing.repositories.department_repository import DepartmentReviewRepository
 from backend.features.woven_costing.repositories.dyeing_job_repository import DyeingJobRepository
 
+WEAVING_NOT_NEEDED = "Dệt HCM – Không cần (team Dệt)"  # BR-189
+
 
 class GetDocReviewService(BaseService[DocReviewRequest, DocReviewResponse]):
     def execute(self, request: DocReviewRequest) -> DocReviewResponse:
@@ -28,6 +30,9 @@ class GetDocReviewService(BaseService[DocReviewRequest, DocReviewResponse]):
             ]
             submitted = {f"{sheet.costsheet_no}#{sheet.version}": max(sent)} if sent else {}
             items = business.doc_items(sheet, ReviewSources(reviews=reviews, submitted=submitted))
+            if business.weaving_not_needed(sheet):  # BR-189: the team Dệt sheet skips the weaving check
+                lines = [business.doc_summary(items)] if items else []
+                return DocReviewResponse(lines=[*filter(None, lines), WEAVING_NOT_NEEDED])
         else:
             job = DyeingJobRepository().get(request.doc_id)
             if job is None:

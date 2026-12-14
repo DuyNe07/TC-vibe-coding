@@ -23,7 +23,7 @@ class CopyDyeingJobService(BaseService[DyeingJobActionRequest, DyeingJobResponse
         access = AccessBusiness()
         user = self.current_user
         access.ensure_use_case(user, "UC-45")
-        team = access.ensure_team(user)
+        team = access.ensure_job_team(user)  # BR-190: not the team Dệt
         source = self.repository.get(request.job_id)
         if source is None:
             raise CostsheetNotFoundError("Không tìm thấy phiếu gia công.")

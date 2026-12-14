@@ -29,7 +29,7 @@ class CreateDyeingJobFromExcelService(BaseService[DyeingJobFileRequest, DyeingJo
         access = AccessBusiness()
         user = self.current_user
         access.ensure_use_case(user, "UC-98")
-        team = access.ensure_team(user)
+        team = access.ensure_job_team(user)  # BR-190: not the team Dệt
         grid = DyeingJobExcelReaderBuilder(request.file).build()
         customers = CustomerRepository().list_all()
         username, name = access.username(user), access.display_name(user)
