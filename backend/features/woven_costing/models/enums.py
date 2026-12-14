@@ -11,6 +11,7 @@ class RoleCode(StrEnum):
     PD = "PD"
     FS1 = "FS1"
     FS2 = "FS2"
+    DET = "DET"  # 2026-12-14 team Dệt (BR-188)
     NGANH_NHUOM_HCM = "NGANH_NHUOM_HCM"  # 2026-12-02 department review (BR-110)
     NGANH_NHUOM_TCDN = "NGANH_NHUOM_TCDN"
     NGANH_DET_HCM = "NGANH_DET_HCM"  # 2026-12-02 revenue report of the HCM weaving department (BR-119)
@@ -23,6 +24,7 @@ class RoleCode(StrEnum):
 class Team(StrEnum):
     FS1 = "FS1"
     FS2 = "FS2"
+    DET = "DET"  # 2026-12-14 team Dệt (BR-188), shown "Dệt"
     SO = "SO"  # costsheets made by a user with only the SO role (BR-51)
 
 

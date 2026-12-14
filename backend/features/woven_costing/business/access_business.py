@@ -44,7 +44,17 @@ class TeamRule(BaseBusinessRule[Check]):
     """BR-51: a user with SALES or TRUONG_TEAM needs exactly one team to create a costsheet."""
 
     code = "BR-51"
-    message = "Tài khoản của bạn chưa được gán team FS1 / FS2. Liên hệ quản trị viên."
+    message = "Tài khoản của bạn chưa được gán team FS1 / FS2 / Dệt. Liên hệ quản trị viên."  # 2026-12-14: + Dệt
+
+    def is_satisfied_by(self, target: Check) -> bool:
+        return target.ok
+
+
+class WeavingTeamJobRule(BaseBusinessRule[Check]):
+    """BR-190 (2026-12-14): the team Dệt does not make dyeing job orders."""
+
+    code = "BR-190"
+    message = "Team Dệt không lập phiếu gia công nhuộm."
 
     def is_satisfied_by(self, target: Check) -> bool:
         return target.ok
@@ -121,6 +131,12 @@ class AccessBusiness(BaseBusiness[Check]):
         team = self.team(user)
         TeamRule().check(Check(ok=team is not None))
         return team or ""
+
+    def ensure_job_team(self, user: CurrentUser | None) -> str:
+        """BR-190: like ``ensure_team`` for a dyeing job order, refused to the team Dệt."""
+        team = self.ensure_team(user)
+        WeavingTeamJobRule().check(Check(ok=team != RoleCode.DET.value))
+        return team
 
     def can_view(self, user: CurrentUser | None, sheet: Costsheet | DyeingJob) -> bool:
         """BR-52: SALES / TRUONG_TEAM see their team (never team "SO"); TRUONG_DON_VI and SO see everything (team

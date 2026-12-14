@@ -12,6 +12,7 @@ ROLE_LABELS: Final = {
     RoleCode.PD: "PD",
     RoleCode.FS1: "Team FS1",
     RoleCode.FS2: "Team FS2",
+    RoleCode.DET: "Team Dệt",  # 2026-12-14 (BR-188)
     RoleCode.NGANH_NHUOM_HCM: "Ngành Nhuộm HCM",
     RoleCode.NGANH_NHUOM_TCDN: "Ngành Nhuộm TCDN",
     RoleCode.NGANH_DET_HCM: "Ngành Dệt HCM",
@@ -19,7 +20,7 @@ ROLE_LABELS: Final = {
     RoleCode.TCDN_BAO_GIA_QT: "TCDN - người báo giá quy trình",
     RoleCode.TRUONG_NGANH_TCDN: "Trưởng ngành TCDN",
 }
-TEAM_ROLES: Final = (RoleCode.FS1.value, RoleCode.FS2.value)
+TEAM_ROLES: Final = (RoleCode.FS1.value, RoleCode.FS2.value, RoleCode.DET.value)  # BR-51, BR-188
 _S, _T, _D, _SO, _PD = (
     RoleCode.SALES.value, RoleCode.TRUONG_TEAM.value, RoleCode.TRUONG_DON_VI.value, RoleCode.SO.value, RoleCode.PD.value,
 )  # fmt: skip

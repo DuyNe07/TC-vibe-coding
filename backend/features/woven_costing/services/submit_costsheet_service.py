@@ -106,7 +106,8 @@ class SubmitCostsheetService(BaseService[CostsheetActionRequest, CostsheetRespon
             sheet = self.repository.update(sheet.model_copy(update={"status": CostsheetStatus.CHO_DUYET}))
             history.add(CostsheetHistory(costsheet_no=sheet.costsheet_no, version=sheet.version,
                                          action=HistoryAction.SUBMIT, by=who, by_name=name))  # fmt: skip
-            approver = "Phòng SO" if sheet.team == SO_TEAM else f"trưởng team {sheet.team}"  # BR-53
+            team_name = "Dệt" if sheet.team == "DET" else sheet.team  # BR-188
+            approver = "Phòng SO" if sheet.team == SO_TEAM else f"trưởng team {team_name}"  # BR-53
             message = (
                 f"Đã gửi duyệt costsheet {sheet.costsheet_no} v{sheet.version}. "
                 f"Người duyệt: {approver} hoặc trưởng đơn vị."
@@ -116,8 +117,15 @@ class SubmitCostsheetService(BaseService[CostsheetActionRequest, CostsheetRespon
         if not auto:  # BR-148 E-01 (no e-mail when approved automatically)
             emails = EmailBusiness()
             team = sheet.team
-            outcome = notify(self._mailer or self.mailer, emails.resolve, emails.costsheet_waiting(sheet),
-                             lambda book: emails.approvers(book, team), who, name)  # fmt: skip
+            outcome = notify(
+                self._mailer or self.mailer,
+                emails.resolve,
+                emails.costsheet_waiting(sheet),
+                lambda book: emails.waiting_recipients(emails.approvers(book, team), book, who),
+                who,
+                name,
+                keep_actor=True,
+            )  # BR-191: the submitter only when he asked for a copy
             note, warning = outcome_texts([outcome])
         view = load_costsheet_view(sheet)
         response = CostsheetResponseBuilder(

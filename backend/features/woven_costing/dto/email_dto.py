@@ -43,11 +43,13 @@ class MyEmailSettingsResponse(BaseResponseDTO):
     display_name: str = ""
     email: str = ""
     types: list[EmailTypeSettingDTO] = Field(default_factory=list)
+    copy_on_submit: bool = False  # BR-191 "Nhận bản sao khi tôi gửi duyệt"
 
 
 class SaveMyEmailSettingsRequest(BaseRequestDTO):
     email: str = Field(default="", max_length=300)
     disabled: list[str] = Field(default_factory=list)  # codes "E-01".. switched off
+    copy_on_submit: bool = False  # BR-191
 
 
 class RecipientOptionDTO(BaseDTO):

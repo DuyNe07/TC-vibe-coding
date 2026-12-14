@@ -23,7 +23,7 @@ from frontend.features.woven_costing.components.dialogs import confirm_dialog
 from frontend.features.woven_costing.components.email_settings import my_email_box
 from frontend.features.woven_costing.components.flash import show_flash, with_mail
 from frontend.features.woven_costing.components.i18n import data_table, empty_state, format_number, panel, st, stat_row
-from frontend.features.woven_costing.components.labels import RED_FLAG, to_pct
+from frontend.features.woven_costing.components.labels import RED_FLAG, team_text, to_pct
 from frontend.features.woven_costing.components.navigation import open_costsheet, open_job, prefill_costsheet
 from frontend.features.woven_costing.components.numbers import local_dt
 from frontend.features.woven_costing.components.woven_page import WovenPage
@@ -365,7 +365,7 @@ def _approval_row(r: TaskRowDTO) -> dict[str, Any]:
         "costsheet_id": r.costsheet_id,
         "Số costsheet": r.costsheet_no,
         "Phiên bản": r.version,
-        "Team": r.team,
+        "Team": team_text(r.team),
         "Sales": r.sales_name,
         "Khách hàng": r.customer_name,
         "Mã vải": r.tcfno,

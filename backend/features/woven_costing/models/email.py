@@ -34,6 +34,7 @@ class EmailType(StrEnum):
     MANUAL = "E-14"
 
 
+COPY_TYPE: Final = EmailType.COSTSHEET_WAITING  # BR-191: the preference row "copy when I submit"
 EMAIL_TYPE_LABELS: Final = {
     EmailType.COSTSHEET_WAITING: "Costsheet chờ duyệt",
     EmailType.COSTSHEET_DECIDED: "Costsheet đã duyệt / bị trả lại",
@@ -78,7 +79,8 @@ class RecipientEmail(BaseEntity):
 
 
 class EmailPreference(BaseEntity):
-    """4.37 one e-mail type a user switched off (no row = the type is received)."""
+    """4.37 one e-mail type a user switched off (no row = the type is received). BR-191 (2026-12-14): a row of type
+    E-01 with ``enabled`` = "send me a copy of E-01 / E-03 when I submit" (no row = no copy)."""
 
     username: str
     email_type: EmailType
@@ -100,6 +102,7 @@ class AddressBook(BaseValueObject):
     emails: dict[str, str] = Field(default_factory=dict)  # lower-case username -> address
     names: dict[str, str] = Field(default_factory=dict)  # lower-case username -> name (users + saved addresses)
     disabled: frozenset[tuple[str, str]] = frozenset()  # (lower-case username, email type value)
+    copy_on_submit: frozenset[str] = frozenset()  # BR-191: lower-case usernames who want a copy when they submit
 
 
 class NoticeFact(BaseValueObject):

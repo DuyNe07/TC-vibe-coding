@@ -23,7 +23,7 @@ class CreateDyeingJobService(BaseService[CreateDyeingJobRequest, DyeingJobRespon
         access = AccessBusiness()
         user = self.current_user
         access.ensure_use_case(user, "UC-40")
-        team = access.ensure_team(user)
+        team = access.ensure_job_team(user)  # BR-190: not the team Dệt
         customer = next((c for c in CustomerRepository().list_all() if c.name == request.customer_name.strip()), None)
         if customer is None:
             raise WovenCostingError("Vui lòng chọn khách hàng có trong danh sách (hoặc bấm Thêm khách hàng).")

@@ -24,9 +24,11 @@ def my_email_box(page: BasePage, feature: WovenCostingController) -> None:
         columns = st.columns(2)
         keep = {t.code: columns[n % 2].checkbox(t.label, value=t.enabled, key=page.key(f"my_email.{t.code}"))
                 for n, t in enumerate(mine.types)}  # fmt: skip
+        copy = st.checkbox("Nhận bản sao khi tôi gửi duyệt", value=mine.copy_on_submit, key=page.key("my_email.copy"),
+                           help="Khi bạn bấm gửi duyệt costsheet / phiếu gia công, bạn cũng nhận email chờ duyệt.")  # fmt: skip
         if st.button("Lưu", type="primary", icon=":material/save:", key=page.key("my_email.save")):
             done = attempt(lambda: feature.save_my_email_settings(SaveMyEmailSettingsRequest(
-                email=email or "", disabled=[code for code, on in keep.items() if not on])))  # fmt: skip
+                email=email or "", disabled=[code for code, on in keep.items() if not on], copy_on_submit=copy)))  # fmt: skip
             if done is not None:
                 set_flash(page.state, done.message)
                 st.rerun()

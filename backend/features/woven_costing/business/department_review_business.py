@@ -37,6 +37,7 @@ from backend.features.woven_costing.models.enums import (
     ReviewStatus,
     RoleCode,
     SaleForm,
+    Team,
 )
 from backend.features.woven_costing.models.norm_set import NormSet
 from backend.features.woven_costing.models.process_reference import StageKind
@@ -179,8 +180,18 @@ class DepartmentReviewBusiness(BaseBusiness[ReviewItem]):
         if sheet.status not in REVIEW_STATUSES:
             return False
         if department == Department.WEAVING_HCM:  # BR-125: the weaving part, every dyeing plant
-            return sheet.sale_form in WEAVING_FORMS
+            return sheet.sale_form in WEAVING_FORMS and not self.weaving_team(sheet)
         return sheet.dye_plant == PLANT_OF[department] and sheet.sale_form in DYED_FORMS
+
+    @staticmethod
+    def weaving_team(sheet: Costsheet) -> bool:
+        """BR-189 (2026-12-14): a costsheet of the team Dệt is approved by its team leader, the weaving department does
+        not check it again (its dyeing part still goes to the dyeing department)."""
+        return sheet.team == Team.DET.value
+
+    def weaving_not_needed(self, sheet: Costsheet) -> bool:
+        """BR-189: Screen 2 shows "Dệt HCM – Không cần (team Dệt)" where the weaving check would otherwise be."""
+        return self.weaving_team(sheet) and sheet.status in REVIEW_STATUSES and sheet.sale_form in WEAVING_FORMS
 
     def job_in_scope(self, job: DyeingJob, department: Department) -> bool:
         if department == Department.WEAVING_HCM:

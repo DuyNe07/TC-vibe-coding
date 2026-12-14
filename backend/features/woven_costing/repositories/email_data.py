@@ -15,6 +15,7 @@ from backend.core.mail import MailAccountManager, MailMessage, app_link
 from backend.features.woven_costing.constants import FEATURE_KEY
 from backend.features.woven_costing.models.email import (
     APP_MAILBOX,
+    COPY_TYPE,
     AddressBook,
     AppUser,
     EmailLog,
@@ -60,9 +61,11 @@ def address_book() -> AddressBook:
     saved = RecipientEmailRepository().list_all()
     names = {r.username.lower(): r.display_name or r.username for r in saved}
     names.update({u.username.lower(): u.display_name for u in users})
-    off = {(p.username.lower(), p.email_type.value) for p in EmailPreferenceRepository().list_all() if not p.enabled}
+    preferences = EmailPreferenceRepository().list_all()
+    off = {(p.username.lower(), p.email_type.value) for p in preferences if not p.enabled}
+    copy = {p.username.lower() for p in preferences if p.enabled and p.email_type == COPY_TYPE}  # BR-191
     return AddressBook(users=tuple(users), emails={r.username.lower(): r.email for r in saved}, names=names,
-                       disabled=frozenset(off))  # fmt: skip
+                       disabled=frozenset(off), copy_on_submit=frozenset(copy))  # fmt: skip
 
 
 def page_link(notice: MailNotice) -> str:

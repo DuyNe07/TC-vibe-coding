@@ -7,7 +7,7 @@
 | Owner (Người phụ trách) | Phòng SO (sửa 2026-11-25: trước đây ghi Sales Woven (team FS)) |
 | Status (Trạng thái) | Implemented |
 | Run mode (Chạy ở đâu) | Server |
-| Last updated | 2026-12-10 |
+| Last updated | 2026-12-14 |
 
 > Phạm vi tài liệu này: **đợt 1** của ứng dụng "Tính giá vải dệt" (dữ liệu gốc + costsheet sales HCM / TCDN + duyệt +
 > danh sách tổng hợp + in nhãn). Đợt 2 (báo giá ngành Nhuộm TCDN), đợt 3 (NGC), đợt 4 (ngành xác nhận chi phí theo OC)
@@ -45,6 +45,7 @@ xem được trong một danh sách chung.
 | Trưởng đơn vị | Duyệt / trả lại costsheet của cả 2 team; xem tất cả |
 | SO (phòng SO) | Tải dữ liệu vải Peace / WFX; nhập nhanh, sửa mã vải; cập nhật tỷ giá, bộ định mức, tham số chung, hệ số theo mã hàng, ngày lễ; quản lý khách hàng. Toàn quyền trên mọi costsheet: lập (thường để thử tính năng), sửa, duyệt, mọi thao tác (sửa 2026-11-23: trước đây chỉ xem, không sửa) |
 | PD | Nhập nhanh / sửa mã vải gấp (vải mới, vải thí nghiệm) |
+| Team Dệt (thêm 2026-12-14) | Người của ngành Dệt lập costsheet như Sales, thuộc team "Dệt" (vai trò `DET`, BR-188): Sales + Team Dệt lập phiếu; Trưởng team + Team Dệt duyệt phiếu team Dệt. Phiếu team Dệt không qua ngành Dệt kiểm (BR-189); không lập phiếu gia công nhuộm (BR-190) |
 | Quản trị viên | Tạo tài khoản đăng nhập (tên hiển thị = họ tên), cấp quyền màn hình và **vai trò** của ứng dụng trên trang `/admin`, giống ứng dụng Tính giá sợi. Vai trò: `SALES`, `TRUONG_TEAM`, `TRUONG_DON_VI`, `SO`, `PD`, `NGANH_NHUOM_HCM`, `NGANH_NHUOM_TCDN` (thêm 2026-12-02, BR-110), `NGANH_DET_HCM` (thêm 2026-12-02, BR-119), và team `FS1`, `FS2` (BR-51) |
 | Ngành Nhuộm HCM / Ngành Nhuộm TCDN (thêm 2026-12-02) | Kiểm giá Sales đã tính cho phần nhuộm của ngành mình: xem phiếu, so với quy trình thật của OC, Duyệt / Từ chối, yêu cầu Sales tính giá hoặc nhập OC, tải file OC (UC-56..UC-64). Ngành Dệt: đợt sau |
 | Ngành Dệt HCM (thêm 2026-12-02) | Lập báo cáo doanh thu ngành Dệt HCM hằng tháng (UC-65..UC-68). Duyệt giá ngành Dệt: đợt sau |
@@ -437,7 +438,7 @@ Dữ liệu ban đầu: ES17020213 và ES17020413, mỗi mã 3 dòng:
 ### 4.10 Người dùng và vai trò
 Không lưu riêng trong ứng dụng. Lấy từ tài khoản đăng nhập:
 - tên đăng nhập, tên hiển thị (họ tên);
-- các vai trò quản trị viên cấp cho ứng dụng này (BR-51).
+- các vai trò quản trị viên cấp cho ứng dụng này (BR-51); team: FS1, FS2, Dệt (vai trò `DET`, thêm 2026-12-14, BR-188).
 
 Mỗi costsheet lưu lại tên đăng nhập, họ tên và team của người lập tại thời điểm tạo.
 
@@ -462,7 +463,7 @@ Mỗi phiên bản là một bản ghi; các phiên bản chung `costsheet_no`.
 | greige_buy_input | decimal | Có khi Vải Nhuộm | > 0 | Giá mộc mua ngoài Sales nhập (VND/m hoặc USD/m) (thêm 2026-12-09, BR-175); phiếu đã lưu trước đây = greige_buy_price | 0.8 |
 | delivery_date | date | No | | Ngày giao hàng | 2026-09-15 |
 | sales_username, sales_name | text | Yes | người đăng nhập có vai trò SALES, TRUONG_TEAM hoặc SO (sửa 2026-11-23: thêm SO) | Người lập | khue.dt, Doãn Thị Khuê |
-| team | list: FS1 / FS2 / SO | Yes | lấy từ vai trò team của người lập lúc tạo (BR-51); người lập chỉ có vai trò SO (không có FS1 / FS2) -> "SO" (sửa 2026-11-23: thêm giá trị SO) | Team | FS1 |
+| team | list: FS1 / FS2 / DET / SO | Yes | lấy từ vai trò team của người lập lúc tạo (BR-51); người lập chỉ có vai trò SO (không có FS1 / FS2) -> "SO" (sửa 2026-11-23: thêm giá trị SO; sửa 2026-12-14: thêm DET = team Dệt, hiện trên màn hình là "Dệt", BR-188; phiếu đã lưu giữ team cũ) | Team | FS1 |
 | costing_date | date | Yes | mặc định hôm nay | Ngày tính giá | 2026-08-07 |
 | tcfno | text | Yes | có trong 4.1 (BR-03) | Mã vải | EF35320026 |
 | order_meters | decimal | Yes | > 0 | Số lượng đặt (m TP) | 10000 |
@@ -733,7 +734,7 @@ Một báo cáo = 1 ngành × 1 tháng; tải file sản lượng mới thì tí
 | file_name, uploaded_by, uploaded_at | | Có | File sản lượng F-13 đã tải | SL-T10.xlsx |
 | exchange_rate | decimal | Có | Tỷ giá tháng đó (4.4) để đổi USD (BR-123) | 26080 |
 | status | list: Nháp / Đã chốt | Có | BR-124 | Nháp |
-| BR-125 | **Duyệt giá ngành Dệt HCM** (thêm 2026-12-02, mở rộng BR-110..BR-118): vai trò `NGANH_DET_HCM` (SO làm thay được) kiểm costsheet có phần dệt (hình thức bán Mộc / Vải Thành Phẩm / Gia công dệt), mọi nhà máy nhuộm, trạng thái Chờ duyệt / Đã duyệt / Đã chốt đơn; phiếu gia công nhuộm không thuộc Dệt. Một phiếu Vải Thành Phẩm được ngành Dệt và ngành Nhuộm kiểm riêng, trên phiếu hiện trạng thái từng ngành. Mọi việc khác như ngành Nhuộm: Duyệt / Từ chối (phiếu Chờ duyệt -> Trả lại, BR-113), tìm OC, yêu cầu Sales (số `YC-DET-YYYY-NNNNN`), file OC, duyệt hàng loạt, xuất Excel; ngành Dệt xem (chỉ xem) costsheet có phần dệt | Bạn không có quyền kiểm phiếu của ngành Dệt HCM. |
+| BR-125 | **Duyệt giá ngành Dệt HCM** (thêm 2026-12-02, mở rộng BR-110..BR-118): vai trò `NGANH_DET_HCM` (SO làm thay được) kiểm costsheet có phần dệt (hình thức bán Mộc / Vải Thành Phẩm / Gia công dệt), mọi nhà máy nhuộm, trạng thái Chờ duyệt / Đã duyệt / Đã chốt đơn; phiếu gia công nhuộm không thuộc Dệt. Một phiếu Vải Thành Phẩm được ngành Dệt và ngành Nhuộm kiểm riêng, trên phiếu hiện trạng thái từng ngành. Mọi việc khác như ngành Nhuộm: Duyệt / Từ chối (phiếu Chờ duyệt -> Trả lại, BR-113), tìm OC, yêu cầu Sales (số `YC-DET-YYYY-NNNNN`), file OC, duyệt hàng loạt, xuất Excel; ngành Dệt xem (chỉ xem) costsheet có phần dệt (sửa 2026-12-14, BR-189: costsheet team Dệt không vào danh sách ngành Dệt kiểm; ngành Dệt vẫn xem được phiếu đó) | Bạn không có quyền kiểm phiếu của ngành Dệt HCM. |
 | BR-126 | **Thông tin và chỗ lệch của ngành Dệt** (thêm 2026-12-02): hiện mã vải (khổ mộc, mật độ dọc / ngang mộc, g/m mộc, độ co mắc, "Sales đã sửa thông số vải" nếu có), sợi dọc / ngang (tên, tỷ lệ, Se, Hồ), dòng Se (hướng, hệ sợi, chi số, độ săn, kg), hồ, mắc phân băng, bảng cone, gia công Se / Hồ / Dệt / khác, số lượng đặt, hệ số số lượng, chi phí dệt đ/m (Se + Dệt). Chỗ lệch: (a) cột Quy trình của file OC ngành Dệt (ví dụ "Se - Mắc - Cone - Dệt - Kiểm") so có / không các bước Se (phiếu có dòng Se), Hồ (có sợi tick Hồ hoặc chọn nguyên liệu hồ), Cone (có dòng cone), Gia công (có giá gia công) -> "Thiếu: <bước>" / "Dư: <bước>"; (b) luôn so thông số vải trên phiếu với dữ liệu mã vải hiện tại (khổ mộc, mật độ dọc / ngang mộc, g/m mộc) -> "Thông số vải khác dữ liệu mã vải: <tên> phiếu <x>, mã vải <y>" | - |
 | locked_by, locked_at | người, ngày giờ | Khi chốt | | tcdn01 |
 | lines | các dòng 4.30a | Có | | |
@@ -872,7 +873,7 @@ Một dòng = 1 người × 1 loại email (BR-148) mà người đó đã **t�
 |---|---|---|---|---|
 | username | text | Có | | sales01 |
 | email_type | list: E-01..E-13 (BR-148) | Có | | E-13 |
-| enabled | yes/no | Có | Không = không nhận loại này | Không |
+| enabled | yes/no | Có | Không = không nhận loại này. Thêm 2026-12-14 (BR-191): dòng loại E-01 với Có = người đó tick "Nhận bản sao khi tôi gửi duyệt" (bản sao E-01 / E-03 khi chính họ gửi duyệt); không có dòng này = không nhận bản sao | Không |
 
 ### 4.38 Lịch sử email (Email log) (thêm 2026-12-03)
 Một dòng = 1 email app gửi (hoặc thử gửi). Lưu mãi; nút "Gửi lại" tạo dòng mới (BR-157).
@@ -1777,9 +1778,10 @@ như hiện nay, ở cả hai ngôn ngữ. Nhãn F-07 giữ nguyên.
 - **Actor:** mọi người dùng có vai trò của ứng dụng
 - **Main flow:** Màn hình 3 (Việc chờ tôi), khung "📧 Email nhận thông báo của tôi": xem / sửa email của mình (4.36); danh
   sách các loại email (BR-148) liên quan tới vai trò của mình, mỗi loại 1 công tắc bật / tắt (4.37); "Lưu".
+  Thêm 2026-12-14 (BR-191): ô tick "Nhận bản sao khi tôi gửi duyệt" (mặc định không tick).
 - **Output:** "Đã lưu cài đặt email của bạn."
 - **Errors:** BR-153.
-- **Rules applied:** BR-148, BR-153
+- **Rules applied:** BR-148, BR-153, BR-191
 
 ### UC-92: Gửi email khi có việc (thêm 2026-12-03)
 - **Actor:** ứng dụng, ngay sau khi việc chính đã lưu xong: UC-20, UC-21, UC-22, UC-47 (costsheet); UC-43, UC-48 (phiếu gia
@@ -1962,9 +1964,9 @@ như hiện nay, ở cả hai ngôn ngữ. Nhãn F-07 giữ nguyên.
 | BR-98 | **Đủ dữ liệu khi gửi duyệt** (thêm 2026-11-25): khách hàng, ngày tính giá, ≥ 1 dòng; mỗi dòng có mã hàng, g/m > 0, g/m2 > 0, số lượng > 0, đơn giá nhận GC > 0, và (nguyên liệu + cấp màu, hoặc ít nhất 1 công đoạn / tính năng, hoặc báo giá riêng) | Chưa đủ dữ liệu để gửi duyệt: <danh sách mục thiếu>. |
 | BR-99 | **Quyền và trạng thái** (thêm 2026-11-25): phiếu gia công nhuộm dùng cùng trạng thái (Nháp, Chờ duyệt, Đã duyệt, Trả lại, Hủy) và cùng quyền xem / sửa / duyệt như costsheet (BR-30 phần Nháp -> Chờ duyệt -> Đã duyệt / Trả lại, Hủy; BR-31..BR-34, BR-52, BR-53, BR-85); không có phiên bản, OC, chốt đơn. Phiếu đã duyệt chỉ xem, xuất Excel và sao chép. Chờ duyệt -> Nháp khi chủ phiếu / SO rút lại (UC-50, BR-104) (sửa 2026-11-30) | Phiếu gia công đang ở trạng thái <trạng thái>, không sửa được. |
 | BR-50 | **Khách hàng:** tên chuẩn hóa (bỏ dấu, in hoa, bỏ ký tự không phải chữ / số, gộp khoảng trắng) không được trùng; mã KH 2-8 ký tự chữ in hoa / số, không trùng. Mã KH tự tạo = 4 chữ cái đầu của tên chuẩn hóa (bỏ khoảng trắng), trùng thì thêm số 2, 3, … (ví dụ ICHI, ICHI2). Gợi ý tên tương tự: các tên có độ giống ≥ 60% hoặc chứa nhau sau chuẩn hóa, tối đa 10 | Khách hàng <tên> đã có. / Mã khách hàng <mã> đã dùng cho <tên>. |
-| BR-51 | **Vai trò** (quản trị viên cấp trên `/admin`): SALES, TRUONG_TEAM, TRUONG_DON_VI, SO, PD; team FS1, FS2. Người có SALES hoặc TRUONG_TEAM (và không có SO) phải có đúng 1 team mới tạo được costsheet. Người có SO tạo được costsheet không cần team; có cả SO và 1 team FS1 / FS2 thì phiếu thuộc team đó, chỉ có SO thì phiếu thuộc team "SO" (sửa 2026-11-23: thêm SO) | Tài khoản của bạn chưa được gán team FS1 / FS2. Liên hệ quản trị viên. |
-| BR-52 | **Quyền xem:** SALES, TRUONG_TEAM xem phiếu của team mình; TRUONG_DON_VI, SO xem tất cả (kể cả phiếu team "SO"); chỉ PD thì không xem costsheet. Chủ phiếu và SO sửa được (BR-31) (sửa 2026-11-23: trước đây SO không sửa) | Bạn không có quyền xem costsheet này. |
-| BR-53 | **Quyền duyệt:** phiếu team X do người có TRUONG_TEAM + team X, hoặc TRUONG_DON_VI, hoặc SO duyệt. Trưởng team, trưởng đơn vị, SO được tự duyệt phiếu do chính mình lập. Sales không duyệt. Phiếu team "SO" do SO hoặc TRUONG_DON_VI duyệt (sửa 2026-11-23: thêm SO) | Bạn không có quyền duyệt costsheet này. |
+| BR-51 | **Vai trò** (quản trị viên cấp trên `/admin`): SALES, TRUONG_TEAM, TRUONG_DON_VI, SO, PD; team FS1, FS2, DET (Team Dệt, thêm 2026-12-14, BR-188). Người có SALES hoặc TRUONG_TEAM (và không có SO) phải có đúng 1 team (FS1, FS2 hoặc Dệt) mới tạo được costsheet. Người có SO tạo được costsheet không cần team; có cả SO và 1 team FS1 / FS2 thì phiếu thuộc team đó, chỉ có SO thì phiếu thuộc team "SO" (sửa 2026-11-23: thêm SO) | Tài khoản của bạn chưa được gán team FS1 / FS2 / Dệt. Liên hệ quản trị viên. |
+| BR-52 | **Quyền xem:** SALES, TRUONG_TEAM xem phiếu của team mình; TRUONG_DON_VI, SO xem tất cả (kể cả phiếu team "SO"); chỉ PD thì không xem costsheet. Chủ phiếu và SO sửa được (BR-31) (sửa 2026-11-23: trước đây SO không sửa) (sửa 2026-12-14, BR-188: team Dệt như FS1 / FS2 – Sales / Trưởng team chỉ xem phiếu team mình, nên Sales FS1 / FS2 không thấy phiếu team Dệt và ngược lại) | Bạn không có quyền xem costsheet này. |
+| BR-53 | **Quyền duyệt:** phiếu team X do người có TRUONG_TEAM + team X, hoặc TRUONG_DON_VI, hoặc SO duyệt. Trưởng team, trưởng đơn vị, SO được tự duyệt phiếu do chính mình lập. Sales không duyệt. Phiếu team "SO" do SO hoặc TRUONG_DON_VI duyệt (sửa 2026-11-23: thêm SO) (sửa 2026-12-14, BR-188: phiếu team Dệt do Trưởng team + Team Dệt, Trưởng đơn vị hoặc SO duyệt) | Bạn không có quyền duyệt costsheet này. |
 | BR-85 | **SO toàn quyền** (thêm 2026-11-23): người có vai trò SO được làm mọi thao tác trên mọi costsheet như chủ phiếu (Tính lại, Lưu nháp, Gửi duyệt, Duyệt, Trả lại, Sao chép, Tạo phiên bản mới, Lưu OC, Chốt đơn, Hủy, In nhãn, Xác nhận giá sợi, Sửa thông số vải theo BR-47); vẫn theo luồng trạng thái BR-30 | - |
 | BR-60 | Tỷ giá theo (tháng, năm) duy nhất, > 0 | Tỷ giá phải lớn hơn 0. |
 | BR-61 | Tỷ giá của phiếu = tỷ giá tháng / năm của ngày tính giá; không có thì không tính được | Chưa có tỷ giá tháng MM/YYYY. Liên hệ SO cập nhật. |
@@ -2004,7 +2006,7 @@ như hiện nay, ở cả hai ngôn ngữ. Nhãn F-07 giữ nguyên.
 | BR-118 | **Gợi ý Sales** (thêm 2026-12-02): theo khách hàng (cột Buyer của file OC hoặc ngành chọn): Sales lập costsheet / phiếu gia công gần nhất cho khách đó (so tên không dấu, không phân biệt hoa thường); không có -> để trống, ngành chọn từ danh sách người có vai trò Sales / Trưởng team / SO. (sửa 2026-12-02 theo người dùng: không gợi ý và không đưa vào ô chọn người lập phiếu team SO; OC đã có phiếu Nháp thì vẫn ghi đúng người lập phiếu đó) | - |
 | BR-119 | **Ai lập báo cáo doanh thu** (thêm 2026-12-02): vai trò ngành lập / xem / chốt báo cáo của ngành mình (Ngành Nhuộm HCM -> Nhuộm HCM, Ngành Nhuộm TCDN -> Nhuộm TCDN, `NGANH_DET_HCM` -> Dệt HCM); SO mọi ngành. Ngành Dệt HCM chỉ có báo cáo (chưa có duyệt giá ngành) | Bạn không có quyền xem báo cáo của ngành <ngành>. |
 | BR-120 | **Ghép OC và đơn giá đ/m** (thêm 2026-12-02): OC so như BR-114. (sửa 2026-12-09: thứ tự chọn costsheet theo BR-171; trước đây Đã duyệt và Đã chốt đơn ngang nhau) Ưu tiên phiếu có OC trùng: costsheet phiên bản đang dùng ở Đã duyệt / Đã chốt đơn (không có thì Chờ duyệt) và dòng phiếu gia công nhuộm của phiếu đã duyệt; nhiều phiếu cùng OC lấy phiếu duyệt gần nhất. Ngành và nhà máy phải khớp (Nhuộm HCM / TCDN theo nhà máy nhuộm; Dệt HCM = phiếu có phần dệt: không phải Vải Nhuộm / Gia công nhuộm). Đơn giá đ/m 7 khoản lấy từ kết quả tính đã lưu của phiếu: Nhuộm = dòng "Nhuộm" (phiếu gia công: khoản mục của dòng); Dệt = dòng "Se" + dòng "Dệt" (đ/m mộc); GC ngoài = gia công ngoài của phần đó. OC không có phiếu: dùng 8 cột đ/m trong file nếu có (nguồn "File ngành"), không có thì đơn giá 0, dòng ghi "Chưa có đơn giá" và vào bảng OC chưa có đơn giá. File thiếu cột OC / Sản lượng hoặc sản lượng không phải số > 0 | File sản lượng thiếu cột OC hoặc Sản lượng. / Dòng <n>: sản lượng phải là số lớn hơn 0. |
-| BR-121 | **Loại hàng** (thêm 2026-12-02, người dùng chọn 3a): phiếu trong app: team + hình thức bán -> FS1 / FS2 (team; phiếu team SO ghi "SO") + "-GC" khi Gia công nhuộm / Gia công dệt hoặc phiếu gia công nhuộm, "-FOB" còn lại cho FS2 (như file mẫu: FS1, FS2-FOB, FS2-GC); Dệt HCM ghi "Hàng CTY" / "Hàng GC". OC không có phiếu: theo cột "Loại hàng" của file (trống = "Khác") | - |
+| BR-121 | **Loại hàng** (thêm 2026-12-02, người dùng chọn 3a): phiếu trong app: team + hình thức bán -> FS1 / FS2 (team; phiếu team SO ghi "SO") + "-GC" khi Gia công nhuộm / Gia công dệt hoặc phiếu gia công nhuộm, "-FOB" còn lại cho FS2 (như file mẫu: FS1, FS2-FOB, FS2-GC); Dệt HCM ghi "Hàng CTY" / "Hàng GC". OC không có phiếu: theo cột "Loại hàng" của file (trống = "Khác") (sửa 2026-12-14, BR-188: phiếu team Dệt ghi "DET", thêm "-GC" khi gia công: "DET-GC"; báo cáo ngành Dệt HCM vẫn "Hàng CTY" / "Hàng GC") | - |
 | BR-122 | **Tính tiền** (thêm 2026-12-02): thành tiền từng khoản = Sản lượng × đ/m; Tổng doanh thu = tổng 8 khoản. Chênh lệch nhận gia công (chỉ hàng GC) = Sản lượng × (giá nhận gia công đ/m − tổng đ/m của ngành): costsheet Gia công nhuộm / Gia công dệt dùng giá bán đ/m; phiếu gia công nhuộm dùng đơn giá nhận GC của dòng. Tổng hợp BCDT_SO: Sản lượng; Doanh thu hàng công ty (không phải GC); Doanh thu hàng nhận gia công; Chênh lệch DT nhận gia công; Tổng doanh thu; tổng từng khoản; GC ngoài; mỗi số kèm USD (BR-123) | - |
 | BR-123 | **Đổi USD** (thêm 2026-12-02, người dùng chọn 4a): chia cho tỷ giá tháng báo cáo (4.4); chưa có tỷ giá tháng đó -> cột USD để trống và báo "Chưa có tỷ giá tháng <MM>/<YYYY>." | Chưa có tỷ giá tháng <MM>/<YYYY>. |
 | BR-124 | **Chốt tháng** (thêm 2026-12-02, người dùng chọn 6a): báo cáo Đã chốt giữ nguyên số (không tính lại khi phiếu đổi), không tải lại file được; chỉ xem và xuất Excel | Báo cáo tháng <MM>/<YYYY> đã chốt, không tính lại được. |
@@ -2029,8 +2031,8 @@ như hiện nay, ở cả hai ngôn ngữ. Nhãn F-07 giữ nguyên.
 | BR-145 | **Quyền đợt 2** (thêm 2026-12-03): SO: mọi việc. `TCDN_BAO_GIA_HC`: UC-75, UC-76, UC-77, UC-79, UC-81, UC-88 (loại Hóa chất). `TCDN_BAO_GIA_QT`: UC-77, UC-79, UC-82, UC-83, UC-88 (loại Quy trình). `TRUONG_NGANH_TCDN`: UC-78 và xem mọi báo giá, yêu cầu. 3 vai trò TCDN xem bảng đơn giá hóa chất. Sales, Trưởng team, Trưởng đơn vị: xem báo giá Đã duyệt, UC-85..UC-87, UC-89 | Bạn không có quyền <việc>. |
 | BR-146 | **Khách hàng trong báo giá** (thêm 2026-12-03, người dùng chọn 7a vòng 1): khi tải F-17 tên khách hàng ghép với danh mục 4.9: trùng (không phân biệt hoa thường, dấu cách, dấu gạch) -> lấy; đúng 1 tên trong danh mục chứa tên trong file (hoặc ngược lại) -> lấy; còn lại hiện bảng "Khách hàng chưa ghép được" để người tải chọn khách hàng hoặc "Tất cả khách hàng" trước khi lưu. Ô trống = Tất cả khách hàng. (sửa 2026-12-03 khi thử file thật có 107 tên không có trong danh mục: chữ "TẤT CẢ KHÁCH HÀNG" / "TAT CA K.HANG"… = Tất cả khách hàng; có ô "Giữ nguyên tên như trong file cho các tên không chọn" – dòng giá giữ tên khách hàng như file, Sales chỉ thấy khi khách hàng của phiếu trùng tên) | Còn <n> tên khách hàng chưa ghép được. Chọn khách hàng cho từng tên rồi lưu lại. |
 | BR-147 | **Thuốc nhuộm đặc biệt (Cation / AK)** (thêm 2026-12-03, người dùng chọn 8a vòng giao diện; theo trang `Cation&AK`): loại báo giá hóa chất thứ 5, mã `TN-001…`, gồm mã hàng, màu, số bài thuốc (BT no.), quy trình chuẩn "Nhuộm tiêu chuẩn-<NL>-<cấp màu>" (4.5.10), g/m tính (mặc định 250) và các dòng (công đoạn Nhuộm cao áp / Nhuộm Kuster, hóa chất, nồng độ, đơn vị % hoặc g/l). Mỗi dòng: nước (lít / m) = g/m × tỷ lệ nước ÷ 1.000 × độ ép (cao áp: 10 và 100%; Kuster: 1 và 60%); lượng (kg / m) = (cao áp và đơn vị % : nồng độ ÷ 100 × g/m; còn lại: nồng độ × nước) ÷ 1.000 × 1,1; tiền = lượng × đơn giá đ/kg. Cộng 1 lần cho bài thuốc: hóa chất CPB theo nguyên liệu (4.5.11) × số lần "CPB" trong quy trình chuẩn, hóa chất Mercerzing (4.5.11) × số lần "Mercerzing", Suse = g/m × 10 ÷ 1.000 × 0,15 ÷ 1.000 × đơn giá ACETIC ACID (CH3COOH) 98% × số lần "Suse". Giá = Σ (đ/m cho vải g/m tính). Trạng thái, phiên bản, duyệt như BR-137, BR-138. Tải sẵn 2 bài thuốc đủ của file (EF23700219 Navy/White 2409052-00-0-A-00; EM25640020); dòng thiếu mã hàng bỏ qua kèm cảnh báo. Sales (phiếu TCDN chọn Phẩm nhuộm đặc biệt) bấm "Chọn giá" ở ô Giá hóa chất thuốc nhuộm: lọc theo mã vải và màu, chỉ dòng Đã duyệt; điền giá như BR-142 (giá này là đ/m cho vải 250 g/m như ô hiện có, BR-25 a) | Chưa có giá thuốc nhuộm đặc biệt cho mã <mã vải>. Bấm "Yêu cầu báo giá" để gửi ngành TCDN. |
-| BR-148 | **Các loại email và người nhận** (thêm 2026-12-03, người dùng chọn 1a..e vòng 1): E-01 costsheet chờ duyệt (UC-20, không gửi khi Duyệt tự động BR-35) -> người duyệt theo BR-53 trừ SO: trưởng team của team phiếu + trưởng đơn vị (phiếu team "SO": trưởng đơn vị). E-02 costsheet đã duyệt / bị trả lại (UC-21, UC-22, UC-47) -> người lập; trả lại kèm lý do. E-03 phiếu gia công chờ duyệt (UC-43) -> như E-01. E-04 phiếu gia công đã duyệt / bị trả lại (UC-43, UC-48) -> người lập. E-05 ngành từ chối (UC-58, UC-63) -> người lập phiếu, kèm ngành và lý do (phiếu Chờ duyệt chuyển Trả lại thì chỉ gửi E-05, không gửi thêm E-02). E-06 ngành gửi yêu cầu Sales (UC-60) -> Sales nhận. E-07 yêu cầu báo giá mới (UC-87) -> mọi người có vai trò báo giá đúng loại (BR-144). E-08 yêu cầu báo giá có kết quả "Đã có giá" / "Từ chối" (UC-88, BR-144) -> Sales gửi yêu cầu. E-09 báo giá hóa chất / báo giá từng mặt hàng chờ duyệt (UC-77, UC-79) -> mọi Trưởng ngành TCDN; 1 lần gửi duyệt nhiều dòng = 1 email. E-10 báo giá đã duyệt / trả lại (UC-78) -> người lập; 1 lần duyệt nhiều dòng = 1 email cho mỗi người lập. E-11 bảng đơn giá hóa chất mới (UC-73) -> người báo giá hóa chất + Trưởng ngành TCDN, kèm số báo giá Đã duyệt sẽ đổi giá nếu tính lại (như UC-79 xem trước). E-12 báo cáo doanh thu ngành (BR-155). E-13 Việc chờ tôi buổi sáng (BR-154). E-14 gửi bằng tay (BR-156). Người nhận trùng nhau chỉ nhận 1 email | - |
-| BR-149 | **Bỏ qua người nhận** (thêm 2026-12-03, người dùng chọn 7a vòng 1 và vòng 2): không gửi cho chính người làm việc dẫn tới email; người chưa có email (4.36) và người đã tắt loại email đó (4.37) bị bỏ qua, ghi vào 4.38 skipped. Sau khi bỏ không còn ai -> không gửi, 4.38 trạng thái "Không có người nhận". E-14 không áp dụng công tắc 4.37 (người gửi tự chọn) | - |
+| BR-148 | **Các loại email và người nhận** (thêm 2026-12-03, người dùng chọn 1a..e vòng 1): E-01 costsheet chờ duyệt (UC-20, không gửi khi Duyệt tự động BR-35) -> người duyệt theo BR-53 trừ SO: trưởng team của team phiếu + trưởng đơn vị (phiếu team "SO": trưởng đơn vị); thêm 2026-12-14: người bấm gửi duyệt nhận một bản nếu đã tick "Nhận bản sao khi tôi gửi duyệt" (BR-191); team Dệt: trưởng team Dệt. E-02 costsheet đã duyệt / bị trả lại (UC-21, UC-22, UC-47) -> người lập; trả lại kèm lý do. E-03 phiếu gia công chờ duyệt (UC-43) -> như E-01 (kể cả bản cho người gửi duyệt, BR-191). E-04 phiếu gia công đã duyệt / bị trả lại (UC-43, UC-48) -> người lập. E-05 ngành từ chối (UC-58, UC-63) -> người lập phiếu, kèm ngành và lý do (phiếu Chờ duyệt chuyển Trả lại thì chỉ gửi E-05, không gửi thêm E-02). E-06 ngành gửi yêu cầu Sales (UC-60) -> Sales nhận. E-07 yêu cầu báo giá mới (UC-87) -> mọi người có vai trò báo giá đúng loại (BR-144). E-08 yêu cầu báo giá có kết quả "Đã có giá" / "Từ chối" (UC-88, BR-144) -> Sales gửi yêu cầu. E-09 báo giá hóa chất / báo giá từng mặt hàng chờ duyệt (UC-77, UC-79) -> mọi Trưởng ngành TCDN; 1 lần gửi duyệt nhiều dòng = 1 email. E-10 báo giá đã duyệt / trả lại (UC-78) -> người lập; 1 lần duyệt nhiều dòng = 1 email cho mỗi người lập. E-11 bảng đơn giá hóa chất mới (UC-73) -> người báo giá hóa chất + Trưởng ngành TCDN, kèm số báo giá Đã duyệt sẽ đổi giá nếu tính lại (như UC-79 xem trước). E-12 báo cáo doanh thu ngành (BR-155). E-13 Việc chờ tôi buổi sáng (BR-154). E-14 gửi bằng tay (BR-156). Người nhận trùng nhau chỉ nhận 1 email | - |
+| BR-149 | **Bỏ qua người nhận** (thêm 2026-12-03, người dùng chọn 7a vòng 1 và vòng 2): không gửi cho chính người làm việc dẫn tới email; người chưa có email (4.36) và người đã tắt loại email đó (4.37) bị bỏ qua, ghi vào 4.38 skipped. Sau khi bỏ không còn ai -> không gửi, 4.38 trạng thái "Không có người nhận". E-14 không áp dụng công tắc 4.37 (người gửi tự chọn) (sửa 2026-12-14: trừ BR-191 – E-01 / E-03 gửi cả người bấm gửi duyệt khi người đó đã tick nhận bản sao) | - |
 | BR-150 | **Hộp thư gửi** (thêm 2026-12-03, người dùng chọn 4a vòng 1): mọi email gửi từ **hộp thư chung của ứng dụng** (quản trị viên điền trên trang quản trị, thẻ "Email ứng dụng"). Chưa có hộp thư chung: email gửi khi có việc và email gửi bằng tay đi bằng email riêng của người đang bấm (người đó tự điền ở "Email của tôi", menu trái dưới tên mình); email theo lịch (E-13) không có người bấm nên không gửi được (BR-152). Mọi email tự có dòng cuối "Email tự động từ app <đường dẫn ứng dụng>" | Chưa có hộp thư để gửi email: nhờ quản trị viên điền hộp thư chung của ứng dụng, hoặc tự điền email của bạn ở "Email của tôi". |
 | BR-151 | **Nội dung email** (thêm 2026-12-03, người dùng chọn 5a vòng 1): tiêu đề `[Tính giá vải dệt] <việc> <số phiếu / số báo giá / ngành tháng>` (ví dụ "[Tính giá vải dệt] Costsheet CS-ICHI-2026-00130 v1 chờ duyệt"). Nội dung ngắn: lời chào "Kính gửi anh/chị <họ tên>," (nhiều người nhận: "Kính gửi anh/chị,"), 1 câu nói việc gì, bảng thông tin chính (phiếu: số phiếu, phiên bản, mã vải, khách hàng, người lập, đơn giá đ/m, GP%; phiếu gia công: số phiếu, khách hàng, số dòng, tổng giá GC, %GP; yêu cầu: số yêu cầu, loại, mã vải, tên SY, khách hàng, lời nhắn; báo giá: mã, tên SY, khách hàng, giá đ/m), lý do (trả lại / từ chối), đường dẫn mở đúng trang và phiếu đó (người không có quyền xem phiếu thấy thông báo không có quyền như hiện nay). Bảng nhiều dòng tối đa 200 dòng, nhiều hơn thì ghi "còn <n> dòng, xem trong app" | - |
 | BR-152 | **Email không gửi được** (thêm 2026-12-03, người dùng chọn 5a vòng 2): email gửi khi có việc không làm hỏng việc chính: việc chính vẫn lưu xong, thông báo vàng "Đã lưu, nhưng chưa gửi được email: <lý do>. Xem ở Lịch sử email." 4.38 trạng thái "Không gửi được" kèm lý do bằng lời; không tự gửi lại (UC-96 gửi lại bằng tay) | Đã lưu, nhưng chưa gửi được email: <lý do>. Xem ở Lịch sử email. |
@@ -2069,6 +2071,10 @@ như hiện nay, ở cả hai ngôn ngữ. Nhãn F-07 giữ nguyên.
 | BR-185 | **Loại giá lấy từ file** (thêm 2026-12-10, người dùng sửa câu 1: "loại giá bạn tự check đi, nếu trống F&I thì là FOB thôi, cái này bạn cứ hiển thị ra, xong rồi cho sales chọn lại nếu sai"): app đọc ô F của dòng "Chi phí vận chuyển và bảo hiểm" (TCDN F125, HCM F123): trống hoặc 0 -> FOB; lớn hơn 0 -> CIF. Loại giá này hiện ở cột Loại giá của dòng (tải nhiều file) hoặc điền sẵn ô Loại giá (tải 1 file, sửa UC-69: trước đây Sales tự chọn); Sales đổi được sang loại khác trước khi tạo phiếu (đổi xong app kiểm lại riêng file đó). Phiếu tạo ra dùng Loại giá đang chọn và vẫn theo BR-29 (ví dụ đổi sang CIF khi file có F&I = 0 thì phiếu nhắc nhập F&I lúc gửi duyệt) | - |
 | BR-186 | **File trùng** (thêm 2026-12-10, người dùng "ok" 5a): file có cùng tên với một file đã tạo phiếu (4.31 của phiếu chưa Hủy) hoặc trùng tên với dòng khác trong cùng đợt -> vẫn kiểm bình thường, thêm cảnh báo ở cột Ghi chú, ô Tạo mặc định không tích; Sales tích thì vẫn tạo phiếu mới | File này đã tạo costsheet <số> ngày <dd/mm/yyyy>. / Trùng tên file với dòng <n>. |
 | BR-187 | **Tạo nhiều phiếu** (thêm 2026-12-10, người dùng "ok" 2a, 3a, 6a): chỉ dòng được tích và đang ✅ được tạo; mỗi file tạo riêng (file sau vẫn tạo khi file trước không tạo được); không dòng nào được tích -> nút "Tạo các phiếu nháp" mờ. Sau khi tạo: bảng kết quả + F-21; bảng kiểm tra của đợt đã tạo được xóa để không tạo trùng khi bấm lại | Đã tạo <n> costsheet nháp từ <n> file. / <k> file không tạo được: xem cột Lý do. |
+| BR-188 | **Team Dệt** (thêm 2026-12-14, người dùng chọn 1c, 3a, 5a): vai trò mới `DET` ("Team Dệt") cạnh Team FS1 / FS2 trên trang quản trị. Người có SALES hoặc TRUONG_TEAM + DET lập costsheet thuộc team "DET" (hiện "Dệt"), mọi hình thức bán như Sales; có từ 2 team (FS1 / FS2 / Dệt) thì không lập được phiếu (BR-51). Xem, sửa, sao chép, gửi duyệt, duyệt như các team khác: Sales / Trưởng team chỉ thấy phiếu team mình (BR-52); phiếu team Dệt do Trưởng team + DET, Trưởng đơn vị hoặc SO duyệt (BR-53). Màn hình 1 lọc Team có thêm "Dệt" | Tài khoản của bạn chưa được gán team FS1 / FS2 / Dệt. Liên hệ quản trị viên. |
+| BR-189 | **Phiếu team Dệt không qua ngành Dệt kiểm** (thêm 2026-12-14, người dùng chọn 2a; vòng 2 câu 2a): costsheet team Dệt không có trong danh sách chờ / đã kiểm của ngành Dệt HCM (UC-56, BR-125), không ghép được ở "Tìm OC" / file OC của ngành Dệt; trên phiếu, trạng thái ngành Dệt hiện "Không cần (team Dệt)". Phần nhuộm của phiếu team Dệt (Vải Thành Phẩm / Vải Nhuộm / Gia công nhuộm) vẫn qua ngành Nhuộm HCM / TCDN như cũ (BR-110). Ngành Dệt vẫn xem (chỉ xem) phiếu team Dệt; báo cáo doanh thu ngành Dệt vẫn lấy đơn giá từ phiếu team Dệt như mọi phiếu (BR-120, BR-171) | - |
+| BR-190 | **Team Dệt không lập phiếu gia công nhuộm** (thêm 2026-12-14, người dùng chọn 6a): người có team Dệt (không có SO) không tạo / sao chép / tải từ file phiếu gia công nhuộm (UC-40, UC-45, UC-97, UC-98) | Team Dệt không lập phiếu gia công nhuộm. |
+| BR-191 | **Bản sao cho người gửi duyệt, mỗi người tự bật** (thêm 2026-12-14, người dùng chọn 4a "kèm mail của member gửi duyệt"; khi làm, người dùng chọn "Mỗi người tự bật" để Sales FS1 / FS2 giữ như cũ): ô "Email của tôi" (UC-91) có thêm ô tick "Nhận bản sao khi tôi gửi duyệt", mặc định không tick. Người đã tick bấm gửi duyệt costsheet (E-01) hoặc phiếu gia công (E-03) -> chính họ cũng là người nhận email đó (chung 1 email với người duyệt); không tick -> như trước, người gửi không nhận. Vẫn bỏ qua khi người đó chưa có email (4.36) hoặc đã tắt loại email đó (4.37) (BR-149). Người gửi duyệt cũng là người duyệt (trưởng team tự gửi) có tick thì nhận 1 email, không tick thì không nhận (như trước). Áp dụng mọi team | - |
 
 ## 8. Screens (Màn hình)
 
@@ -2119,7 +2125,7 @@ Màn hình 1 – Danh sách costsheet (trang đầu, nhóm Sales), từ trên xu
 1. Bộ lọc:
    - Từ khóa;
    - Trạng thái (chọn nhiều);
-   - Team, Sales, Khách hàng, Nhà máy nhuộm, Loại đơn, Loại giá;
+   - Team (FS1 / FS2 / Dệt / SO; thêm "Dệt" 2026-12-14, BR-188), Sales, Khách hàng, Nhà máy nhuộm, Loại đơn, Loại giá;
    - Từ ngày – Đến ngày (90 ngày gần nhất);
    - công tắc "Chỉ phiên bản mới nhất" (bật), "Chỉ dưới ngưỡng GP/OP" (tắt);
    - (mở rộng 2026-11-23) bộ lọc Team có thêm giá trị "SO".
@@ -2332,7 +2338,7 @@ Email (2026-12-03, người dùng "ok" toàn bộ đề xuất): nhóm menu "Ph�
   (Đã gửi, Không gửi được, Không có người nhận); khi có email chưa gửi được thì dải đỏ báo số email; bảng có cột Trạng thái
   🟢 / 🔴 / ⚪, Lý do, Bỏ qua, Người gửi, Gửi từ, Gửi lại; chọn 1 dòng thì hiện lời nhắn và nút "Gửi lại" (hỏi lại, 5).
 - Màn hình 3 (3a): cuối trang luôn có khung thu gọn "Email của tôi: …" (ô Email công ty, các ô tick loại email muốn nhận,
-  nút "Lưu").
+  ô tick "Nhận bản sao khi tôi gửi duyệt" (thêm 2026-12-14, BR-191), nút "Lưu").
 - Nút "Gửi email" (4a): ở Màn hình 8 (phiếu gia công, kèm F-09) và khung "Báo giá cho Sales" của Màn hình 13 (kèm F-18);
   cửa sổ có Người nhận trong ứng dụng, Email khác, CC, Lời nhắn (tối đa 1.000 ký tự), nút "Gửi email" gửi ngay không hỏi
   lại, nút "Đóng". Sau mỗi thao tác có gửi email, thông báo xanh ghi thêm "Đã gửi email tới …" hoặc dòng vàng khi chưa gửi
@@ -2370,7 +2376,7 @@ Email (2026-12-03, người dùng "ok" toàn bộ đề xuất): nhóm menu "Ph�
 - **Bộ lọc:**
   - Từ khóa (text: số costsheet / mã vải / OC / style);
   - Trạng thái (chọn nhiều, mặc định tất cả trừ Đã thay thế);
-  - Team, Sales, Khách hàng, Nhà máy nhuộm, Loại đơn, Loại giá;
+  - Team (FS1 / FS2 / Dệt / SO; thêm "Dệt" 2026-12-14, BR-188), Sales, Khách hàng, Nhà máy nhuộm, Loại đơn, Loại giá;
   - Ngày tính giá từ - đến (mặc định 90 ngày gần nhất);
   - "Chỉ phiên bản mới nhất" (bật);
   - "Chỉ dưới ngưỡng GP/OP" (tắt).
@@ -2466,6 +2472,8 @@ Email (2026-12-03, người dùng "ok" toàn bộ đề xuất): nhóm menu "Ph�
 - **Thêm 2026-12-02 (tải từ Excel):** phiếu tạo từ file F-15 có thêm phần "So sánh với file Excel" (UC-71) ở thẻ
   "Giá bán & lợi nhuận", dưới phần giá: tên file, người tải, ngày tải, bảng 4.31a (dòng lệch quá 1% tô màu) và bảng
   điểm bất thường 4.31b. Phiếu tạo tay không có phần này.
+- **Thêm 2026-12-14 (BR-189):** phiếu team Dệt: ô trạng thái ngành Dệt ghi "Không cần (team Dệt)"; khung duyệt ngành Dệt
+  không hiện. Ngành Nhuộm vẫn có khung duyệt như cũ.
 - **Thêm 2026-12-08 (BR-163, UC-100):** người của ngành mở phiếu đang chờ ngành mình kiểm -> khung "Duyệt giá ngành
   <ngành>" ngay dưới đầu trang (trên các thẻ): chỗ lệch, ô "Lý do", nút "Duyệt", "Từ chối", "Quay lại danh sách duyệt"
   (khi mở từ Màn hình 9).
@@ -2598,6 +2606,7 @@ Email (2026-12-03, người dùng "ok" toàn bộ đề xuất): nhóm menu "Ph�
   (chưa có phiếu / phiếu chưa gửi duyệt <số> của <Sales>), Sales gợi ý (đổi được), tick + "Gửi yêu cầu Sales" (UC-60);
   bảng các lần tải.
 - **Nút chung:** "Xuất Excel" (F-12).
+- **Sửa 2026-12-14 (BR-189):** ngành Dệt không thấy costsheet team Dệt trong các thẻ "Chờ kiểm" / "Đã kiểm" / "Từ file OC".
 - **Sửa 2026-12-08 (BR-162):** cột "Mở" đầu mỗi dòng của các bảng phiếu; tick -> mở phiếu ngay trong trang, kèm khung
   duyệt ngành (BR-163). Bỏ nút "Mở phiếu"; ô "Phiếu" chỉ còn cho "Yêu cầu Sales nhập OC".
 
@@ -3286,6 +3295,25 @@ Email (2026-12-03, người dùng "ok" toàn bộ đề xuất): nhóm menu "Ph�
   mở Màn hình 2 của phiếu mới); các bài kiểm tra đã có vẫn đạt.
 - [x] AC-234 (BR-184, BR-127): trong đợt có file có từ 2 trang tính giá -> dòng ⚠️ "Cần chọn trang tính giá"; chọn trang ở
   dòng -> app kiểm lại riêng file đó, dòng chuyển ✅ hoặc ⛔.
+- [ ] AC-235 (BR-188, BR-51): tài khoản Sales + Team Dệt tạo costsheet Gia công dệt (và Mộc, Vải Thành Phẩm) -> phiếu
+  team "Dệt" (lưu DET); tài khoản Sales + Team FS1 + Team Dệt -> "Tài khoản của bạn chưa được gán team FS1 / FS2 / Dệt.
+  Liên hệ quản trị viên."
+- [ ] AC-236 (BR-188, BR-52, BR-53): Sales FS1 không thấy phiếu team Dệt ở Màn hình 1 và mở bằng đường dẫn bị báo "Bạn
+  không có quyền xem costsheet này."; Sales team Dệt không thấy phiếu FS1; Trưởng team + Team Dệt duyệt được phiếu team
+  Dệt, không duyệt được phiếu FS1 ("Bạn không có quyền duyệt costsheet này."); Trưởng đơn vị và SO duyệt được phiếu Dệt.
+- [ ] AC-237 (BR-189, BR-125, BR-110): phiếu Vải Thành Phẩm nhà máy TCDN của team Dệt gửi duyệt -> không có trong danh
+  sách ngành Dệt, trên phiếu ghi "Không cần (team Dệt)"; có trong danh sách ngành Nhuộm TCDN như phiếu FS2.
+- [ ] AC-238 (BR-190): tài khoản team Dệt tạo / sao chép / tải file phiếu gia công nhuộm -> "Team Dệt không lập phiếu gia
+  công nhuộm."
+- [ ] AC-239 (BR-191, BR-148): Sales team Dệt có email, chưa tick "Nhận bản sao khi tôi gửi duyệt" gửi duyệt ->
+  E-01 chỉ tới trưởng team Dệt + trưởng đơn vị (như trước); tick rồi gửi duyệt -> có thêm chính Sales đó ("Đã gửi email
+  cho 3 người."); bỏ tick -> lại như trước. Đã tick nhưng chưa có email -> người duyệt vẫn nhận, Sales ghi vào "bỏ
+  qua". Trưởng team Dệt tự gửi duyệt phiếu của mình: không tick -> không nhận; tick -> nhận 1 email. Phiếu gia công
+  (E-03) như vậy. Sales FS1 / FS2 không tick -> email như trước.
+- [ ] AC-240 (hồi quy, BR-51..BR-53, BR-121): tài khoản chỉ có FS1 hoặc FS2 lập, xem, duyệt như trước; phiếu đã lưu giữ
+  team cũ; các bài kiểm tra đã có vẫn đạt.
+- [ ] AC-241 (BR-121): báo cáo doanh thu ngành Nhuộm có OC của costsheet team Dệt -> Loại hàng "DET" (Gia công nhuộm:
+  "DET-GC"); báo cáo ngành Dệt ghi "Hàng CTY" / "Hàng GC" như cũ.
 
 ## 10. Open questions (Câu hỏi mở)
 - Giả định: Tham số chung: sales sửa được trên từng phiếu mọi tham số trừ độ co tối thiểu, ngưỡng GP / OP và số ngày
@@ -3636,6 +3664,16 @@ Email (2026-12-03, người dùng "ok" toàn bộ đề xuất): nhóm menu "Ph�
     loại giá); phiếu tạo ra dùng loại giá đã đổi. Cột Khách hàng, Loại giá đứng ngay sau Trạng thái cho dễ sửa (khung
     hẹp); nút "Thêm khách hàng" dưới bảng; sau khi tạo, ô chọn file được làm trống, nút "Đóng kết quả" ẩn bảng kết quả.
 
+- Mở rộng 2026-12-14 (**Team Dệt**; người dùng "làm theo bước 05", vòng 1: 1c, 2a, 3a, 4a + "kèm mail của member gửi duyệt",
+  5a, 6a; vòng 2 "ok" = 1a, 2a, 3a; khi làm, bản sao cho người gửi duyệt đổi thành "Mỗi người tự bật" (người dùng
+  chọn) để Sales FS1 / FS2 giữ như cũ): BR-188..BR-191 mới; BR-51, BR-52, BR-53, BR-121, BR-125, BR-148, BR-149 sửa; mục 2,
+  4.10, 4.11, Màn hình 1, 2, 9 sửa; AC-235..AC-241. Kế hoạch: `docs/plans/woven_costing-extension-20261214-teamdet.md`.
+  - Giả định: tên vai trò trên trang quản trị "Team Dệt", giá trị lưu "DET" (giống số yêu cầu `YC-DET-…`), màn hình hiện
+    "Dệt"; Loại hàng trong báo cáo doanh thu ngành Nhuộm ghi "DET" / "DET-GC".
+  - Giả định: khách hàng do người team Dệt thêm thuộc nhóm "Chung" (như người team SO).
+  - Giả định: quản trị viên tự cấp quyền: chị Hải = Sales + Team Dệt (giữ Ngành Dệt HCM), chị Thơ = Trưởng team + Team Dệt;
+    app không tự đổi quyền của ai.
+
 ## 11. Implementation map (filled by the AI)
 | Spec item | Code |
 |---|---|
@@ -3689,6 +3727,7 @@ Email (2026-12-03, người dùng "ok" toàn bộ đề xuất): nhóm menu "Ph�
 | Mở rộng 2026-11-30 (Process reference): 4.25, 4.26, F-10, UC-52..UC-55, BR-106..BR-109, Screen 5, Screen 2, Screen 8; AC-110..AC-115 | `models/process_reference.py`, `constants.py` (COL_PR_*, PROCESS_STAGE_NAMES…), `builders/file_readers.py` (ProcessRefFileReaderBuilder), `builders/process_ref_builders.py`, `business/process_ref_business.py`, `repositories/process_ref_repository.py`, migration `migrations/0002_process_reference_tables_quy_trinh_nganh.py`, `dto/process_ref_dto.py`, services `preview_process_ref_service.py`, `save_process_ref_service.py`, `list_process_ref_uploads_service.py`, `get_process_ref_service.py`, `suggest_process_stages_service.py`, controller `preview_process_ref` / `save_process_ref` / `list_process_ref_uploads` / `get_process_reference` / `suggest_process_stages`, `models/access.py` (UC-52, UC-53, UC-55); `frontend/features/woven_costing/components/process_reference.py`, `components/costsheet_dyeing.py`, `pages/costsheet_page.py`, `pages/dyeing_job_page.py`, `pages/norm_parameter_page.py` (thẻ Quy trình ngành); test `tests/test_process_ref_20261130.py` |
 | Mở rộng 2026-12-09 (b) (Tiếng Việt / English): UC-102, 4.40, BR-177..BR-182, Screen 1..17, menu; AC-217..AC-226 | 4.40: `models/user_language.py`, `repositories/user_language_repository.py`, migration `migrations/0009_user_language_table_ngon_ngu.py`; UC-102: `dto/language_dto.py`, services `get_my_language`, `set_my_language`, `get_translations`, controller cùng tên; BR-182: `business/translation_texts.py` (sinh từ file từ điển); BR-177 / BR-178: `business/translation_business.py`; BR-179: `builders/localize_builders.py` + 7 service xuất Excel (`export_costsheets`, `export_dyeing_job`, `export_revenue_report`, `export_department`, `export_chemical_quotes`, `export_sales_quote`, `export_item_quote`); BR-180: `business/email_business.py` (`bilingual`, E-01..E-05), `models/email.py` (MailNotice.english, words, SEPARATOR), `repositories/email_data.py` (lời chào tiếng Anh); màn hình: `frontend/.../components/i18n.py` (st, bảng, ô, số theo ngôn ngữ), `components/i18n_text.py`, `components/woven_page.py` (đầu trang, nút Tiếng Việt / English, câu báo lỗi), mọi trang kế thừa `WovenPage`; BR-181: `title` / `menu_group` ghi "<Việt> · <English>" trong `pages/*.py`, `woven_page.py` (_NamesInMyLanguage) trả phần theo ngôn ngữ người xem cho menu, nút chọn ở thanh bên trái; test `test_language_20261209.py`, đổi theo BR-180 `test_email_20261203.py` (AC-162 tiêu đề) |
 | Mở rộng 2026-12-10 (tải nhiều file costsheet, tối đa 30): UC-103, UC-104, BR-183..BR-187, BR-127 / UC-69 sửa, F-21, Screen 1; AC-227..AC-234 | `business/costsheet_batch_business.py` (BR-183 FileCountRule, BR-184 status, BR-186 notes, BR-187 created_message), `business/costsheet_import_business.py::file_price_type` (BR-185), `models/enums.py` (BatchFileStatus), `models/access.py` (UC-103, UC-104), `dto/costsheet_import_dto.py` (CostsheetFilesRequest, CostsheetBatch*), `builders/costsheet_batch_builders.py` (F-21), `services/check_costsheet_files_service.py` (UC-103), `services/create_costsheets_from_files_service.py` (UC-104), `services/export_costsheet_batch_service.py` (F-21), `services/preview_costsheet_import_service.py` (auto_price_type), `frontend/.../components/costsheet_batch_import.py`, `pages/costsheet_list_page.py`, `business/translation_texts.py` (+39 dòng); test `tests/test_batch_import_20261210.py` |
+| Mở rộng 2026-12-14 (Team Dệt): BR-188..BR-191, BR-51/52/53/121/125/148/149 sửa, 4.10, 4.11, 4.37, UC-91, Screen 1, 2, 3, 9; AC-235..AC-241 | `models/enums.py` (RoleCode.DET, Team.DET), `models/access.py` (TEAM_ROLES + DET, nhãn "Team Dệt"), `business/access_business.py` (TeamRule câu mới, WeavingTeamJobRule BR-190, `ensure_job_team`), `services/create_dyeing_job_service.py`, `copy_dyeing_job_service.py`, `create_dyeing_job_from_excel_service.py`, `preview_dyeing_job_import_service.py` (BR-190), `business/department_review_business.py` (`sheet_in_scope`, `weaving_team`, `weaving_not_needed` BR-189), `services/get_doc_review_service.py` ("Dệt HCM – Không cần (team Dệt)"), `models/email.py` (COPY_TYPE, AddressBook.copy_on_submit), `repositories/email_data.py` (address_book), `business/email_business.py` (`waiting_recipients`, `resolve(keep_actor)` BR-191), `services/submit_costsheet_service.py`, `submit_dyeing_job_service.py` (E-01 / E-03, câu "trưởng team Dệt"), `services/get_my_email_settings_service.py`, `save_my_email_settings_service.py`, `dto/email_dto.py` (copy_on_submit), `business/translation_texts.py`; giao diện: `components/labels.py` (`team_text`), `components/email_settings.py` (ô tick), `pages/costsheet_list_page.py`, `costsheet_page.py`, `my_tasks_page.py`; kiểm tra: `tests/test_team_det_20261214.py`; không đổi dữ liệu đã lưu (không cần bản nâng cấp dữ liệu) |
 | Screen 1 | `frontend/features/woven_costing/pages/costsheet_list_page.py` |
 | Screen 2 | `pages/costsheet_page.py` + `components/costsheet_*.py` |
 | Screen 3 | `pages/my_tasks_page.py` |

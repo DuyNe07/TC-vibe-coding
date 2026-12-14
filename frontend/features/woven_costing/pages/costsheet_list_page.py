@@ -36,7 +36,7 @@ from frontend.features.woven_costing.components.i18n import (
     st,
     stat_row,
 )
-from frontend.features.woven_costing.components.labels import enum_values, num, status_column, text, to_pct
+from frontend.features.woven_costing.components.labels import enum_values, num, status_column, team_text, text, to_pct
 from frontend.features.woven_costing.components.navigation import new_costsheet, open_costsheet
 from frontend.features.woven_costing.components.numbers import local_dt
 from frontend.features.woven_costing.components.roles import has_any
@@ -274,7 +274,13 @@ class CostsheetListPage(WovenPage):
             )
             cols = st.columns(6)
             team = cols[0].selectbox(
-                "Team", options.teams, index=None, placeholder="Tất cả", key=self.key("team"), persist_state="session"
+                "Team",
+                options.teams,
+                index=None,
+                placeholder="Tất cả",
+                key=self.key("team"),
+                persist_state="session",
+                format_func=team_text,  # BR-188: "DET" shown "Dệt"
             )
             users = {u.username: u.name for u in options.sales_users}
             sales = cols[1].selectbox(
@@ -352,7 +358,7 @@ class CostsheetListPage(WovenPage):
             "Trạng thái": [text(r.status)],
             "Ngày tính giá": r.costing_date,
             "Sales": r.sales_name,
-            "Team": r.team,
+            "Team": team_text(r.team),
             "Khách hàng": r.customer_name,
             "Thị trường": text(r.market),
             "Loại đơn": text(r.order_type),
