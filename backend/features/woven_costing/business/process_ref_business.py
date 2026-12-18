@@ -42,6 +42,10 @@ def _code(value: str) -> str:
     return "".join(value.upper().split())
 
 
+# fix 2026-12-18: the stage a WR feature (TCDN "W/R (C6)", "NON-PFC (C0)"...) stands for when compared with a process
+WR_STAGE = "WR"
+
+
 def stage_key(name: str) -> str:
     """Compare app stage names: case, spaces and a trailing " 1" ignored (Ageing room 1 = Ageing room)."""
     key = _key(name)
