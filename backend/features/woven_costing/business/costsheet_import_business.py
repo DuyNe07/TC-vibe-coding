@@ -61,6 +61,7 @@ from backend.features.woven_costing.models.costsheet_input import (
 from backend.features.woven_costing.models.costsheet_result import AppliedParameter
 from backend.features.woven_costing.models.enums import (
     NO_DYEING_FORMS,
+    NO_WEAVING_FORMS,
     Currency,
     DyePlant,
     ExtraCostType,
@@ -542,8 +543,8 @@ class CostsheetImportBusiness(BaseBusiness[Costsheet]):
         })  # fmt: skip
         if h.tcfno and snapshot is None:
             self.errors.append(f"Mã vải {h.tcfno} chưa có trong dữ liệu gốc. Liên hệ SO hoặc PD nhập nhanh mã này.")
-        if snapshot is not None:
-            self._check_yarns(imported.yarns, snapshot)
+        if snapshot is not None and not _no_yarn(header.sale_form):  # BR-194 (c): the yarn table is not read
+            self._check_yarns(imported.yarns, snapshot, header.sale_form != SaleForm.WEAVING_JOB.value)  # BR-194 (b)
         imported = imported.model_copy(update={"header": header})
         if tables is not None:
             imported = self._check_lists(imported, tables)
@@ -583,8 +584,9 @@ class CostsheetImportBusiness(BaseBusiness[Costsheet]):
                 pairs[(line.direction, line.seq)] = files[found]
         return pairs
 
-    def _check_yarns(self, files: list[FileYarn], snapshot: FabricSnapshot) -> None:
-        """BR-129: the yarns of the file = the yarns of the fabric code (same direction, same name)."""
+    def _check_yarns(self, files: list[FileYarn], snapshot: FabricSnapshot, need_price: bool = True) -> None:
+        """BR-129: the yarns of the file = the yarns of the fabric code (same direction, same name); BR-194
+        (2026-12-18): a price only where the sale form charges the yarn (``need_price``)."""
         code = snapshot.tcfno
         for direction in (YarnDirection.WARP, YarnDirection.WEFT):
             apps = [a for a in self._app_lines(snapshot) if a[0] == direction]
@@ -599,7 +601,7 @@ class CostsheetImportBusiness(BaseBusiness[Costsheet]):
                     continue
                 used.add(found)
                 f = files[found]
-                if ratio > 0 and not f.price:
+                if need_price and ratio > 0 and not f.price:
                     self.errors.append(f'Ô E{f.row}: sợi "{f.name}" chưa có giá.')
             for i, f in enumerate(files):
                 if f.direction == direction and i not in used:
@@ -705,7 +707,7 @@ class CostsheetImportBusiness(BaseBusiness[Costsheet]):
         the file; Se and cone tables are left empty so the app suggests them (BR-86, BR-100)."""
         day = sheet.costing_date
         lines = []
-        pairs = self.pair_yarns(sheet.yarn_lines, imported.yarns)
+        pairs = self.pair_yarns(sheet.yarn_lines, _file_yarns(imported))  # BR-194 (c)
         for line in sheet.yarn_lines:
             f = pairs.get((line.direction, line.seq))
             if f is None:
@@ -814,7 +816,7 @@ class CostsheetImportBusiness(BaseBusiness[Costsheet]):
 
     def _tick_anomalies(self, imported: ImportedSheet, sheet: Costsheet) -> list[Anomaly]:
         found = []
-        pairs = self.pair_yarns(sheet.yarn_lines, imported.yarns)
+        pairs = self.pair_yarns(sheet.yarn_lines, _file_yarns(imported))  # BR-194 (c)
         for line in sheet.yarn_lines:
             f = pairs.get((line.direction, line.seq))
             if f is None:
@@ -918,3 +920,13 @@ def _row(address: str) -> int:
 
 def _column(address: str) -> str:
     return "".join(ch for ch in address if ch.isalpha())
+
+
+def _no_yarn(sale_form: str | None) -> bool:
+    """BR-194 (c) (2026-12-18): Vải Nhuộm / Gia công nhuộm have no yarn cost, the yarn table of the file is ignored."""
+    return sale_form in [s.value for s in NO_WEAVING_FORMS]
+
+
+def _file_yarns(imported: ImportedSheet) -> list[FileYarn]:
+    """The yarn lines of the file the app uses (none for the sale forms of BR-194 c)."""
+    return [] if _no_yarn(imported.header.sale_form) else imported.yarns

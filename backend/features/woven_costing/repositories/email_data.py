@@ -68,6 +68,16 @@ def address_book() -> AddressBook:
                        disabled=frozenset(off), copy_on_submit=frozenset(copy))  # fmt: skip
 
 
+def saved_address(username: str) -> str:
+    """BR-193: the address of a user saved in the app (4.36), "" when none or unreadable (never breaks a use case)."""
+    try:
+        row = RecipientEmailRepository().of(username)
+    except Exception:  # BR-152: the signature is not worth failing the submit
+        _logger.exception("Mail address of %s could not be read", username)
+        return ""
+    return row.email if row else ""
+
+
 def page_link(notice: MailNotice) -> str:
     """BR-151 the address of the page (and document) the e-mail is about."""
     url = app_link(FEATURE_KEY)

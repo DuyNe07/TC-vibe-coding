@@ -16,7 +16,7 @@ from backend.features.woven_costing.models.access import SO_TEAM
 from backend.features.woven_costing.models.enums import CostsheetStatus, DyePlant
 from backend.features.woven_costing.repositories.costing_data import load_costing_data
 from backend.features.woven_costing.repositories.dyeing_job_repository import DyeingJobRepository
-from backend.features.woven_costing.repositories.email_data import notify, outcome_texts
+from backend.features.woven_costing.repositories.email_data import notify, outcome_texts, saved_address
 from backend.features.woven_costing.repositories.quote_repository import QuoteRequestRepository
 
 
@@ -57,7 +57,7 @@ class SubmitDyeingJobService(BaseService[DyeingJobActionRequest, DyeingJobRespon
         outcome = notify(
             self._mailer or self.mailer,
             emails.resolve,
-            emails.job_waiting(job),
+            emails.job_waiting(job, access.display_name(user), saved_address(access.username(user))),  # BR-192/193
             lambda book: emails.waiting_recipients(emails.approvers(book, team), book, access.username(user)),
             access.username(user),
             access.display_name(user),

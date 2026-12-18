@@ -10,7 +10,16 @@ from backend.features.woven_costing.business.pricing_business import PricingBusi
 from backend.features.woven_costing.constants import BLENDED, RATIO_TOLERANCE
 from backend.features.woven_costing.models.checks import Check, YarnPriceAge
 from backend.features.woven_costing.models.costsheet import Costsheet
-from backend.features.woven_costing.models.enums import JOB_FORMS, NO_DYEING_FORMS, DyePlant, SaleForm
+from backend.features.woven_costing.models.enums import (
+    JOB_FORMS,
+    NO_DYEING_FORMS,
+    NO_WEAVING_FORMS,
+    DyePlant,
+    SaleForm,
+)
+
+# BR-194 (2026-12-18): the sale forms whose costsheet needs no yarn price
+NO_YARN_PRICE_FORMS = (*JOB_FORMS, SaleForm.DYED)
 
 WEEKEND = (5, 6)
 BLOCKING_CODES = (
@@ -74,7 +83,7 @@ class SubmissionBusiness(BaseBusiness[Check]):
         """BR-44 messages of the yarn prices that are too old."""
         rule = YarnPriceAgeRule()
         messages: list[str] = []
-        if sheet.sale_form in JOB_FORMS:  # no yarn cost on a job order (BR-89, BR-90)
+        if sheet.sale_form in NO_YARN_PRICE_FORMS:  # no yarn cost on a job order (BR-89, BR-90) / Vải Nhuộm (BR-194)
             return messages
         for line in sheet.yarn_lines:
             if line.ratio <= 0 or num(line.price_input) <= 0:
@@ -97,11 +106,11 @@ class SubmissionBusiness(BaseBusiness[Check]):
         }  # fmt: skip
         missing += [label for label, value in header.items() if not value]
         no_price = [ln.yarn_name for ln in sheet.yarn_lines if ln.ratio > 0 and num(ln.price_input) <= 0]
-        if sheet.sale_form in JOB_FORMS:  # BR-42 (2026-11-25): the job orders have no yarn cost
+        if sheet.sale_form in NO_YARN_PRICE_FORMS:  # BR-42 (2026-11-25), BR-194 (2026-12-18): no yarn cost
             no_price = []
         if no_price:
             missing.append(f"giá sợi ({', '.join(no_price)})")
-        weaving = sheet.sale_form != SaleForm.DYEING_JOB  # BR-42 (2026-11-25): no Se / Hồ on Gia công nhuộm
+        weaving = sheet.sale_form not in NO_WEAVING_FORMS  # BR-42 (2026-11-25), BR-194 d: no Se / Hồ without weaving
         if (
             weaving
             and any(ln.is_sized for ln in sheet.yarn_lines)
