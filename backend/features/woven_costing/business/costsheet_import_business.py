@@ -15,7 +15,7 @@ from backend.features.woven_costing.business.count_business import CountBusiness
 from backend.features.woven_costing.business.fabric_business import FabricBusiness
 from backend.features.woven_costing.business.hint_business import HintBusiness
 from backend.features.woven_costing.business.norm_lookup_business import NormLookupBusiness
-from backend.features.woven_costing.business.process_ref_business import ProcessRefBusiness, stage_key
+from backend.features.woven_costing.business.process_ref_business import WR_STAGE, ProcessRefBusiness, stage_key
 from backend.features.woven_costing.constants import (
     BLENDED,
     HCM_COLORS,
@@ -806,7 +806,7 @@ class CostsheetImportBusiness(BaseBusiness[Costsheet]):
                 found.append(Anomaly(group=G_PARAM, content=f"{label}: phiếu dùng số của file",
                                      in_file=fmt(value, percent), app_value=fmt(default, percent)))  # fmt: skip
         if stage_hint is not None:
-            found += self._stage_anomalies([s.name for s in imported.tcdn.extra_stages], stage_hint)
+            found += self._stage_anomalies(file_stages(imported.tcdn), stage_hint)  # fix 2026-12-18: + WR (E91)
         for row in compare:
             if row.flagged:
                 found.append(Anomaly(group=G_PRICE, content=f"{row.part} lệch {fmt(row.difference_pct)}"
@@ -930,3 +930,13 @@ def _no_yarn(sale_form: str | None) -> bool:
 def _file_yarns(imported: ImportedSheet) -> list[FileYarn]:
     """The yarn lines of the file the app uses (none for the sale forms of BR-194 c)."""
     return [] if _no_yarn(imported.header.sale_form) else imported.yarns
+
+
+
+def file_stages(dyeing: TcdnDyeingInput) -> list[str]:
+    """BR-131 g: the TCDN stages of the file. Fix 2026-12-18: a WR feature chosen in E91 ("NON-PFC (C0)"...) is the WR
+    stage (the app costs WR from it), counted once even if WR is also written as a stage line."""
+    names = [s.name for s in dyeing.extra_stages]
+    if dyeing.wr_chemical and stage_key(WR_STAGE) not in [stage_key(n) for n in names]:
+        names.append(WR_STAGE)
+    return names

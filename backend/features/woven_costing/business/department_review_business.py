@@ -11,7 +11,7 @@ from typing import Any
 
 from backend.core.base import BaseBusiness, BaseBusinessRule
 from backend.features.woven_costing.business.norm_lookup_business import NormLookupBusiness
-from backend.features.woven_costing.business.process_ref_business import ProcessRefBusiness, stage_key
+from backend.features.woven_costing.business.process_ref_business import WR_STAGE, ProcessRefBusiness, stage_key
 from backend.features.woven_costing.constants import BLENDED, HCM_COLORS, TCDN_COLORS, TCDN_STANDARD_PREFIX
 from backend.features.woven_costing.models.checks import Check
 from backend.features.woven_costing.models.costsheet import Costsheet
@@ -587,6 +587,9 @@ class DepartmentReviewBusiness(BaseBusiness[ReviewItem]):
         have = Counter(stage_key(s) for s in item.stage_keys)
         names = {stage_key(s.name): s.name for s in expected.extra_stages}
         names |= {stage_key(s): s for s in item.stage_keys}
+        if item.wr_chemical and not have[stage_key(WR_STAGE)]:  # fix 2026-12-18: the WR feature is the WR stage
+            have[stage_key(WR_STAGE)] = 1
+            names[stage_key(WR_STAGE)] = WR_STAGE
         missing = [names[k] for k in want for _ in range(want[k] - have[k])]
         extra = [names[k] for k in have for _ in range(have[k] - want[k])]
         want_f = {stage_key(f.name): f.name for f in expected.special_features}
