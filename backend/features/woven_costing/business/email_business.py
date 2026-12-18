@@ -289,12 +289,35 @@ class EmailBusiness(BaseBusiness):
                           link_params={"costsheet": sheet.id}, doc_type=ReviewDocType.COSTSHEET.value,
                           doc_no=sheet.costsheet_no, version=sheet.version))  # fmt: skip
 
-    def job_waiting(self, job: DyeingJob) -> MailNotice:
+    def job_price_rows(self, job: DyeingJob) -> tuple[dict[str, str], ...]:
+        """BR-192: one row per line of the job in its order (at most 200, BR-151), then "Tổng" over the whole job."""
+        result = job.result
+        computed = result.lines if result.calculated else []
+        rows = []
+        for n, line in enumerate(job.lines, start=1):
+            done = computed[n - 1] if n <= len(computed) else None
+            rows.append({"STT": str(n), "Mã hàng": line.item_code, "Style": line.style, "OC": line.oc_no,
+                         "Số lượng (m)": money(line.quantity_m), "Giá gia công (đ/m)": money(line.job_price_vnd),
+                         "Giá vốn (đ/m)": money(done.cost_per_m) if done else "",
+                         "Thành tiền (đ)": money(done.revenue) if done else "",
+                         "%GP": percent(done.gp_pct) if done else ""})  # fmt: skip
+        quantity = sum((line.quantity_m or ZERO for line in job.lines), ZERO)
+        total = {"STT": "", "Mã hàng": "Tổng", "Style": "", "OC": "", "Số lượng (m)": money(quantity),
+                 "Giá gia công (đ/m)": "", "Giá vốn (đ/m)": "",
+                 "Thành tiền (đ)": money(result.total_revenue) if result.calculated else "",
+                 "%GP": percent(result.gp_pct) if result.calculated else ""}  # fmt: skip
+        return (*capped(rows), total) if rows else ()
+
+    def job_waiting(self, job: DyeingJob, signer_name: str = "", signer_email: str = "") -> MailNotice:
+        """E-03 + BR-192 the price of every item + BR-193 signed by the submitter (with his address when saved)."""
+        signature = ("Best regards / Trân trọng,", signer_name, signer_email) if signer_name else ()
         return bilingual(MailNotice(email_type=EmailType.JOB_WAITING, subject=subject(f"Phiếu gia công {job.job_no} chờ duyệt"),
                           intro=f"Phiếu gia công {job.job_no} của {job.sales_name or job.sales_username} đang chờ "
                                 "anh/chị duyệt.",
-                          facts=self._job_facts(job), link_slug=JOB_PAGE, link_params={"job": job.id},
-                          doc_type=ReviewDocType.JOB.value, doc_no=job.job_no))  # fmt: skip
+                          facts=self._job_facts(job), table_title="Bảng giá chi tiết từng mã hàng",
+                          table=self.job_price_rows(job), link_slug=JOB_PAGE, link_params={"job": job.id},
+                          doc_type=ReviewDocType.JOB.value, doc_no=job.job_no,
+                          signature=tuple(s for s in signature if s)))  # fmt: skip
 
     def job_decided(self, job: DyeingJob, approved: bool, by_name: str, reason: str = "") -> MailNotice:
         word = "đã được duyệt" if approved else "bị trả lại"

@@ -133,15 +133,19 @@ class MailNotice(BaseValueObject):
 
     words: dict[str, str] = Field(default_factory=dict)  # BR-180: the fixed words of the body in another language
     english: "MailNotice | None" = None  # BR-180: the English part shown above the Vietnamese one (E-01..E-05)
+    signature: tuple[str, ...] = ()  # BR-193 (2026-12-14, E-03 only): lines signed once at the very end
 
     def mail_content(self, greeting: str, url: str, greeting_en: str = "Dear Sir/Madam,") -> MailContent:
         """BR-151 the body: greeting, one sentence, the main facts, the reason, tables, the link. BR-180: with an
-        English part, that part comes first, then a line, then the Vietnamese part."""
+        English part, that part comes first, then a line, then the Vietnamese part. BR-193: the signature last."""
         content = MailContent()
         if self.english is not None:
             self.english.fill(content, greeting_en, url)
             content.add_paragraph(SEPARATOR)
-        return self.fill(content, greeting, url)
+        self.fill(content, greeting, url)
+        for line in self.signature:
+            content.add_paragraph(line)
+        return content
 
     def fill(self, content: MailContent, greeting: str, url: str) -> MailContent:
         def word(text: str) -> str:
