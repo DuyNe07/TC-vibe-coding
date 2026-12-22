@@ -60,6 +60,28 @@ class WeavingTeamJobRule(BaseBusinessRule[Check]):
         return target.ok
 
 
+class JobTeamRule(BaseBusinessRule[Check]):
+    """BR-210 (2026-12-22): once the team Gia công nhuộm has a member, FS1 / FS2 no longer start dyeing job orders."""
+
+    code = "BR-210"
+    message = (
+        "Từ 22/12/2026 phiếu gia công nhuộm do team Gia công nhuộm lập. Liên hệ quản trị viên nếu bạn cần lập phiếu."
+    )
+
+    def is_satisfied_by(self, target: Check) -> bool:
+        return target.ok
+
+
+class JobOnlyTeamRule(BaseBusinessRule[Check]):
+    """BR-211 (2026-12-22): the team Gia công nhuộm makes dyeing job orders only, never costsheets."""
+
+    code = "BR-211"
+    message = "Team Gia công nhuộm chỉ lập phiếu gia công nhuộm."
+
+    def is_satisfied_by(self, target: Check) -> bool:
+        return target.ok
+
+
 class ViewRule(BaseBusinessRule[Check]):
     code = "BR-52"
     message = "Bạn không có quyền xem costsheet này."
@@ -127,16 +149,43 @@ class AccessBusiness(BaseBusiness[Check]):
         allowed = USE_CASE_ROLES.get(use_case, ())
         RoleRule().check(Check(ok=self.has_any(user, allowed), text=USE_CASE_NAMES.get(use_case, use_case)))
 
-    def ensure_team(self, user: CurrentUser | None) -> str:
+    def _any_team(self, user: CurrentUser | None) -> str:
         team = self.team(user)
         TeamRule().check(Check(ok=team is not None))
         return team or ""
 
-    def ensure_job_team(self, user: CurrentUser | None) -> str:
-        """BR-190: like ``ensure_team`` for a dyeing job order, refused to the team Dệt."""
-        team = self.ensure_team(user)
-        WeavingTeamJobRule().check(Check(ok=team != RoleCode.DET.value))
+    def ensure_team(self, user: CurrentUser | None) -> str:
+        """BR-51: the team of a new costsheet. BR-211 (2026-12-22): the team Gia công nhuộm makes no costsheet (with
+        the SO role the costsheet belongs to team "SO")."""
+        team = self._any_team(user)
+        if team == RoleCode.GCN.value:
+            JobOnlyTeamRule().check(Check(ok=self.is_so(user)))
+            return SO_TEAM
         return team
+
+    def job_refusal(self, user: CurrentUser | None, gcn_in_use: bool) -> BaseBusinessRule[Check] | None:
+        """The rule that stops the user from starting a dyeing job order, None when allowed: BR-51 (no team),
+        BR-190 (team Dệt), BR-210 (FS1 / FS2 once an account has the GCN role; the SO role always may)."""
+        team = self.team(user)
+        if team is None:
+            return TeamRule()
+        if team == RoleCode.DET.value:
+            return WeavingTeamJobRule()
+        if gcn_in_use and team in (RoleCode.FS1.value, RoleCode.FS2.value) and not self.is_so(user):
+            return JobTeamRule()
+        return None
+
+    def can_make_jobs(self, user: CurrentUser | None, gcn_in_use: bool) -> bool:
+        """BR-209 / BR-210: Screen 8 shows "Tạo phiếu gia công", "Sao chép" and the file upload."""
+        return self.has_any(user, CREATORS) and self.job_refusal(user, gcn_in_use) is None
+
+    def ensure_job_team(self, user: CurrentUser | None, gcn_in_use: bool = False) -> str:
+        """The team of a new dyeing job order (BR-51), refused to the team Dệt (BR-190) and, once the team Gia công
+        nhuộm has a member, to FS1 / FS2 (BR-210)."""
+        refusal = self.job_refusal(user, gcn_in_use)
+        if refusal is not None:
+            refusal.check(Check(ok=False))
+        return self._any_team(user)
 
     def can_view(self, user: CurrentUser | None, sheet: Costsheet | DyeingJob) -> bool:
         """BR-52: SALES / TRUONG_TEAM see their team (never team "SO"); TRUONG_DON_VI and SO see everything (team

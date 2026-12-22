@@ -6,7 +6,7 @@ from decimal import Decimal
 from pydantic import Field
 
 from backend.core.base import BaseDTO, BaseRequestDTO, BaseResponseDTO, UploadedFileDTO
-from backend.features.woven_costing.models.enums import ReportDepartment, ReportStatus
+from backend.features.woven_costing.models.enums import ReportDepartment, ReportStatus, ReportType, RequestKind
 
 
 class UnitCostsDTO(BaseDTO):
@@ -24,6 +24,15 @@ class UnitCostsDTO(BaseDTO):
 class RevenueSalesDTO(BaseDTO):
     username: str
     name: str
+
+
+class RevenueDocOptionDTO(BaseDTO):
+    """BR-202: a costsheet without OC that may be the one of the line."""
+
+    doc_id: str
+    label: str
+    sales_username: str = ""
+    sales_name: str = ""
 
 
 class RevenueLineDTO(BaseDTO):
@@ -50,6 +59,21 @@ class RevenueLineDTO(BaseDTO):
     suggest_sales_username: str = ""  # BR-172 (2026-12-09): "Sales nhận" filled in advance
     suggest_sales_name: str = ""
     open_request_no: str = ""  # BR-172: request "Chờ Sales" already sent for this OC
+    # 2026-12-21
+    doc_id: str = ""
+    doc_type: str = ""
+    line_no: int = 0
+    dyed: str = ""  # BR-199 Nhuộm?
+    outsource_scope: str = ""  # BR-199 GC?
+    gaps: list[str] = Field(default_factory=list)  # BR-198 Chỗ lệch
+    doc_status: str = ""  # BR-197 Trạng thái phiếu (live)
+    review_status: str = ""  # BR-197 Ngành kiểm (live)
+    can_review: bool = False  # BR-197: the department may approve / reject this row now
+    ht_blocked: bool = False  # BR-195 (a): HT without price, never sent to Sales
+    suggest_kind: RequestKind = RequestKind.PRICE_OC  # BR-202
+    suggest_doc_id: str = ""
+    suggest_docs: list["RevenueDocOptionDTO"] = Field(default_factory=list)
+    suggest_reason: str = ""
 
 
 class RevenueTotalsDTO(BaseDTO):
@@ -59,6 +83,20 @@ class RevenueTotalsDTO(BaseDTO):
     job_gp: Decimal = Decimal(0)
     total_revenue: Decimal = Decimal(0)
     items: UnitCostsDTO = Field(default_factory=UnitCostsDTO)
+    grand_total: Decimal = Decimal(0)  # 2026-12-21 BR-122: "Tổng doanh thu" incl. the job GP
+    outsourcing_full: Decimal = Decimal(0)  # BR-199 GC ngoài _ toàn quy trình
+    outsourcing_stage: Decimal = Decimal(0)  # BR-199 GC ngoài _ công đoạn
+
+
+class RevenueVersionDTO(BaseDTO):
+    """BR-203: one saved version of a month (Thực tế / Kế hoạch lần n)."""
+
+    report_type: ReportType
+    plan_no: int = 0
+    label: str
+    saved_by_name: str = ""
+    saved_at: datetime | None = None
+    grand_total: Decimal = Decimal(0)
 
 
 class RevenueMonthDTO(BaseDTO):
@@ -74,6 +112,8 @@ class RevenueReportRequest(BaseRequestDTO):
     department: ReportDepartment | None = None  # None = the first department of the user
     month: int = Field(ge=1, le=12)
     year: int = Field(ge=2000, le=2100)
+    report_type: ReportType = ReportType.ACTUAL  # 2026-12-21 BR-203
+    plan_no: int | None = None  # None = the latest plan
 
 
 class RevenueFileRequest(RevenueReportRequest):
@@ -100,3 +140,77 @@ class RevenueReportResponse(BaseResponseDTO):
     message: str = ""
     sales_users: list[RevenueSalesDTO] = Field(default_factory=list)  # BR-172 (2026-12-09)
     newly_priced: int = 0  # BR-173 (2026-12-09): OCs "Chưa có đơn giá" that now have a document
+    # 2026-12-21
+    report_type: ReportType = ReportType.ACTUAL
+    plan_no: int = 0
+    label: str = "Thực tế"
+    saved_by_name: str = ""
+    saved_at: datetime | None = None
+    versions: list[RevenueVersionDTO] = Field(default_factory=list)  # BR-203: Thực tế first, then the plans
+    report_rate: Decimal | None = None  # BR-200
+    rate_message: str = ""  # BR-200: "Chưa có tỷ giá báo cáo ngành năm <YYYY>. …"
+
+
+# ---- 2026-12-21 UC-105 / UC-108 ---------------------------------------------------------------------------------------
+class RevenueReviewRowDTO(BaseDTO):
+    oc_no: str
+    doc_id: str
+    line_no: int = 0
+    approve: bool = False
+    reject: bool = False
+    reason: str = Field(default="", max_length=500)
+
+
+class RevenueReviewRequest(RevenueReportRequest):
+    """UC-105: rows ticked "Duyệt" / "Từ chối" on the report."""
+
+    rows: list[RevenueReviewRowDTO] = Field(default_factory=list, max_length=5000)
+
+
+class RevenueReviewResponse(BaseResponseDTO):
+    approved: int = 0
+    rejected: int = 0
+    message: str = ""
+    email_note: str = ""
+    email_warning: str = ""
+
+
+class RevenueCompareRequest(RevenueReportRequest):
+    """UC-108: two versions by their label ("Thực tế" / "Kế hoạch lần n"); empty = the defaults."""
+
+    a: str = ""
+    b: str = ""
+
+
+class CompareTotalDTO(BaseDTO):
+    label: str
+    a: Decimal = Decimal(0)
+    b: Decimal = Decimal(0)
+    diff: Decimal = Decimal(0)
+    pct: Decimal | None = None
+
+
+class CompareOcDTO(BaseDTO):
+    oc_no: str
+    item_code: str = ""
+    meters_a: Decimal = Decimal(0)
+    meters_b: Decimal = Decimal(0)
+    unit_a: Decimal = Decimal(0)
+    unit_b: Decimal = Decimal(0)
+    revenue_a: Decimal = Decimal(0)
+    revenue_b: Decimal = Decimal(0)
+    diff: Decimal = Decimal(0)
+    pct: Decimal | None = None
+    meters_pct: Decimal | None = None
+    note: str = ""
+
+
+class RevenueCompareResponse(BaseResponseDTO):
+    department: ReportDepartment | None = None
+    month: int = 1
+    year: int = 2026
+    labels: list[str] = Field(default_factory=list)  # every version of the month
+    a: str = ""
+    b: str = ""
+    totals: list[CompareTotalDTO] = Field(default_factory=list)
+    rows: list[CompareOcDTO] = Field(default_factory=list)

@@ -26,7 +26,17 @@ from backend.features.woven_costing.models.email import (
     NoticeFact,
     Outgoing,
 )
-from backend.features.woven_costing.models.enums import QuoteRequestKind, QuoteRequestStatus, ReviewDocType, RoleCode
+from backend.features.woven_costing.models.enums import (
+    JOB_FORMS,
+    NO_DYEING_FORMS,
+    Currency,
+    QuoteRequestKind,
+    QuoteRequestStatus,
+    ReviewDocType,
+    RoleCode,
+    SaleForm,
+    YarnDirection,
+)
 from backend.features.woven_costing.models.quote_request import QuoteRequest
 from backend.features.woven_costing.models.revenue_report import ITEM_FIELDS, RevenueReport
 from backend.features.woven_costing.models.user_language import AppLanguage
@@ -114,6 +124,13 @@ def percent(rate: Decimal | None) -> str:
     if rate is None:
         return ""
     return f"{rate * 100:.1f}%".replace(".", ",")
+
+
+def in_usd(value: Decimal | None, rate: Decimal | None) -> str:
+    """BR-207: an amount in VND shown in USD (/ exchange rate), 2 decimals; "" without a rate."""
+    if value is None or not rate:
+        return ""
+    return decimal2(value / rate)
 
 
 def subject(text: str) -> str:
@@ -254,7 +271,8 @@ class EmailBusiness(BaseBusiness):
     def _sheet_facts(self, sheet: Costsheet) -> tuple[NoticeFact, ...]:
         price = sheet.price
         currency = price.sell_price_currency.value if price.sell_price_currency else ""
-        sell = f"{money(price.sell_price_input)} {currency}" if price.sell_price_input else ""
+        shown = decimal2 if price.sell_price_currency == Currency.USD else money  # BR-151: "2,26 USD", not "2 USD"
+        sell = f"{shown(price.sell_price_input)} {currency}" if price.sell_price_input else ""
         return (
             NoticeFact(label="Số phiếu", value=sheet.costsheet_no), NoticeFact(label="Phiên bản", value=f"v{sheet.version}"),
             NoticeFact(label="Mã vải", value=sheet.tcfno), NoticeFact(label="Khách hàng", value=sheet.customer_name),
@@ -274,11 +292,143 @@ class EmailBusiness(BaseBusiness):
         )  # fmt: skip
 
     def costsheet_waiting(self, sheet: Costsheet) -> MailNotice:
+        """E-01 + BR-205: quantity, revenue, cost by department, yarn details, price and profit (each in its own
+        titled table after the main facts). BR-206 (signature) waits: AC-244 keeps E-01 unsigned."""
         label = f"{sheet.costsheet_no} v{sheet.version}"
-        return bilingual(MailNotice(email_type=EmailType.COSTSHEET_WAITING, subject=subject(f"Costsheet {label} chờ duyệt"),
-                          intro=f"Costsheet {label} của {sheet.sales_name or sheet.sales_username} đang chờ anh/chị duyệt.",
-                          facts=self._sheet_facts(sheet), link_slug=COSTSHEET_PAGE, link_params={"costsheet": sheet.id},
-                          doc_type=ReviewDocType.COSTSHEET.value, doc_no=sheet.costsheet_no, version=sheet.version))  # fmt: skip
+        notice = MailNotice(email_type=EmailType.COSTSHEET_WAITING, subject=subject(f"Costsheet {label} chờ duyệt"),
+                            intro=f"Costsheet {label} của {sheet.sales_name or sheet.sales_username} đang chờ anh/chị duyệt.",
+                            facts=self._waiting_facts(sheet), extra_tables=self._waiting_tables(sheet),
+                            link_slug=COSTSHEET_PAGE, link_params={"costsheet": sheet.id},
+                            doc_type=ReviewDocType.COSTSHEET.value, doc_no=sheet.costsheet_no, version=sheet.version)  # fmt: skip
+        in_usd = notice.model_copy(  # BR-207: the English part shows money in USD
+            update={
+                "facts": self._waiting_facts(sheet, usd=True),
+                "extra_tables": self._waiting_tables(sheet, usd=True),
+            }
+        )
+        return bilingual(notice, english_source=in_usd)
+
+    def _waiting_tables(
+        self, sheet: Costsheet, usd: bool = False
+    ) -> tuple[tuple[str, tuple[dict[str, str], ...]], ...]:
+        return (
+            ("Chi phí từng ngành", self.costsheet_cost_rows(sheet, usd)),
+            ("Chi tiết sợi", self.costsheet_yarn_rows(sheet, usd)),
+            ("Giá bán và lợi nhuận", self.costsheet_price_rows(sheet, usd)),
+        )
+
+    def _waiting_facts(self, sheet: Costsheet, usd: bool = False) -> tuple[NoticeFact, ...]:
+        """BR-205 (1): the main facts with the quantity, the revenue and the GP of the whole order. BR-207
+        (``usd``): the selling price and the order amounts in USD, with the exchange rate of the costsheet."""
+        result, qty = sheet.result, sheet.order_meters
+        whole = result.calculated and qty is not None
+        facts = list(self._sheet_facts(sheet))
+        facts.insert(5, NoticeFact(label="Số lượng (m)", value=money(qty)))
+        if not usd:
+            facts.insert(
+                7, NoticeFact(label="Doanh thu cả đơn (đ)", value=money(result.sell_price_vnd * qty) if whole else "")
+            )
+            facts.insert(8, NoticeFact(label="GP cả đơn (đ)", value=money(result.gp * qty) if whole else ""))
+            return tuple(facts)
+        rate = result.exchange_rate if result.calculated else ZERO
+        price = sheet.price
+        if price.sell_price_input and price.sell_price_currency == Currency.USD:
+            sell = decimal2(price.sell_price_input)
+        else:
+            sell = in_usd(result.sell_price_vnd, rate) if result.calculated else ""
+        facts[6] = NoticeFact(label="Đơn giá bán (/m)", value=f"{sell} USD" if sell else "")
+        facts.insert(7, NoticeFact(label="Tỷ giá", value=f"{money(rate)} VND/USD" if rate else ""))
+        facts.insert(8, NoticeFact(label="Doanh thu cả đơn (USD)",
+                                   value=in_usd(result.sell_price_vnd * qty, rate) if whole else ""))  # fmt: skip
+        facts.insert(9, NoticeFact(label="GP cả đơn (USD)", value=in_usd(result.gp * qty, rate) if whole else ""))
+        return tuple(facts)
+
+    def costsheet_cost_rows(self, sheet: Costsheet, usd: bool = False) -> tuple[dict[str, str], ...]:
+        """BR-205 (2): cost of every department of the sale form: VND/m, whole order, share of the cost of goods.
+        BR-207 (``usd``): USD/m and the whole order in USD."""
+        result, qty = sheet.result, sheet.order_meters or ZERO
+        if not result.calculated or qty <= 0:
+            return ()
+        form = sheet.sale_form
+        lines: list[tuple[str, Decimal]] = []
+        if form in (SaleForm.GREIGE, SaleForm.FINISHED):
+            lines.append(("Sợi", result.yarn_total))
+        if form in (SaleForm.GREIGE, SaleForm.FINISHED, SaleForm.WEAVING_JOB):
+            lines.append(("Dệt (gồm Se, Hồ)", result.weaving_total))
+        if form == SaleForm.DYED:
+            lines.append(("Mộc mua", (sheet.greige_buy_price or ZERO) * result.greige_meters))
+        if form not in NO_DYEING_FORMS:
+            lines.append(("Nhuộm", result.dyeing_total))
+        if form not in JOB_FORMS:
+            lines.append(("Thanh lý B/C (trừ)", -result.bc_liquidation))
+        lines.append(("Chi phí phát sinh", result.cogs_extra_total * qty))
+        lines.append(("Giá vốn", result.cogs_vnd * qty))
+        cogs, rate = result.cogs_vnd, result.exchange_rate
+        if usd:
+            return tuple({"Khoản": name, "USD/m": in_usd(whole / qty, rate), "Cả đơn (USD)": in_usd(whole, rate),
+                          "Tỷ trọng": percent(whole / qty / cogs) if cogs else ""} for name, whole in lines)  # fmt: skip
+        return tuple({"Khoản": name, "đ/m": money(whole / qty), "Cả đơn (đ)": money(whole),
+                      "Tỷ trọng": percent(whole / qty / cogs) if cogs else ""} for name, whole in lines)  # fmt: skip
+
+    def costsheet_yarn_rows(self, sheet: Costsheet, usd: bool = False) -> tuple[dict[str, str], ...]:
+        """BR-205 (3): one row per yarn line (Mộc, Vải Thành Phẩm), then "Tổng"; at most 200 rows (BR-151).
+        BR-207 (``usd``): price, amount and per metre in USD; the entered price as Sales typed it."""
+        result, qty = sheet.result, sheet.order_meters or ZERO
+        if not result.calculated or qty <= 0 or sheet.sale_form not in (SaleForm.GREIGE, SaleForm.FINISHED):
+            return ()
+        rate = result.exchange_rate
+        price_col, amount_col, per_m_col = (
+            ("Giá (USD/kg)", "Thành tiền (USD)", "USD/m") if usd else ("Giá (đ/kg)", "Thành tiền (đ)", "đ/m")
+        )
+
+        def amount_of(value: Decimal | None) -> str:
+            return in_usd(value, rate) if usd else money(value)
+
+        done = {(line.direction, line.seq): line for line in result.yarn_lines}
+        rows, ratio, kg, amount = [], ZERO, ZERO, ZERO
+        for n, line in enumerate(sheet.yarn_lines, start=1):
+            calc = done.get((line.direction, line.seq))
+            line_kg, line_amount = (calc.yarn_kg, calc.amount) if calc else (ZERO, ZERO)
+            ratio, kg, amount = ratio + line.ratio, kg + line_kg, amount + line_amount
+            entered = ""
+            if line.price_input is not None:
+                shown = decimal2(line.price_input) if line.price_currency == Currency.USD else money(line.price_input)
+                entered = f"{shown} {line.price_currency.value}"
+            rows.append({"STT": str(n), "Hướng": "Dọc" if line.direction == YarnDirection.WARP else "Ngang",
+                         "Tên sợi": line.yarn_name, "Tỷ lệ": percent(line.ratio), "Giá nhập": entered,
+                         price_col: amount_of(line.price_vnd), "Sợi cặn": percent(line.waste_rate),
+                         "Thuế": percent(line.tax_rate), "Số kg": decimal2(line_kg), amount_col: amount_of(line_amount),
+                         per_m_col: amount_of(line_amount / qty)})  # fmt: skip
+        if not rows:
+            return ()
+        total = {key: "" for key in rows[0]}
+        total.update({"STT": "Tổng", "Tỷ lệ": percent(ratio), "Số kg": decimal2(kg), amount_col: amount_of(amount),
+                      per_m_col: amount_of(amount / qty)})  # fmt: skip
+        return (*capped(rows), total)
+
+    def costsheet_price_rows(self, sheet: Costsheet, usd: bool = False) -> tuple[dict[str, str], ...]:
+        """BR-205 (4): price and profit per m in VND and in USD (rate of the costsheet, 4 decimals).
+        BR-207 (``usd``): only USD/m, 2 decimals; GP% and OP% stay percentages."""
+        result = sheet.result
+        if not result.calculated:
+            return ()
+        rate = result.exchange_rate
+
+        def row(name: str, value: Decimal) -> dict[str, str]:
+            if usd:
+                return {"Khoản": name, "USD/m": in_usd(value, rate)}
+            per_m = f"{value / rate:,.4f}".replace(",", "#").replace(".", ",").replace("#", ".") if rate else ""
+            return {"Khoản": name, "đ/m": money(value), "USD/m": per_m}
+
+        def share(name: str, value: Decimal) -> dict[str, str]:
+            if usd:
+                return {"Khoản": name, "USD/m": percent(value)}
+            return {"Khoản": name, "đ/m": percent(value), "USD/m": ""}
+
+        return (row("Giá bán", result.sell_price_vnd), row("Giá vốn", result.cogs_vnd), row("GP", result.gp),
+                share("GP%", result.gp_pct), row("S&A", result.sa), row("Commission", result.commission),
+                row("F&I", result.freight_insurance), row("Lãi vay", result.interest_cost), row("OP", result.op),
+                share("OP%", result.op_pct), row("Giá có VAT", result.price_with_vat))  # fmt: skip
 
     def costsheet_decided(self, sheet: Costsheet, approved: bool, by_name: str, reason: str = "") -> MailNotice:
         label = f"{sheet.costsheet_no} v{sheet.version}"
@@ -486,19 +636,23 @@ class EmailBusiness(BaseBusiness):
                            permissions=frozenset(prefix + r for r in user.roles))  # fmt: skip
 
 
-def bilingual(notice: MailNotice) -> MailNotice:
+def bilingual(notice: MailNotice, english_source: MailNotice | None = None) -> MailNotice:
     """BR-180 (E-01..E-05): one e-mail in two languages - subject "<English> / <Tiếng Việt>", the English part above
-    the Vietnamese one. Reasons, notes and names typed by the users are shown as they are in both parts."""
+    the Vietnamese one. Reasons, notes and names typed by the users are shown as they are in both parts.
+    ``english_source``: what the English part translates when it differs (BR-207: E-01 money in USD)."""
     english = TranslationBusiness(AppLanguage.EN).text
     vietnamese = notice.subject.removeprefix(SUBJECT_PREFIX).strip()
     keep = {"Lý do"}  # typed by the department: never translated
+    notice_vi, notice = notice, english_source or notice
     part = notice.model_copy(update={
         "intro": english(notice.intro),
         "facts": tuple(NoticeFact(label=english(f.label), value=english(f.value)) for f in notice.facts),
         "reason_label": english(notice.reason_label),
         "table_title": english(notice.table_title),
         "table": tuple({english(k): (v if k in keep else english(v)) for k, v in row.items()} for row in notice.table),
+        "extra_tables": tuple((english(title), tuple({english(k): english(v) for k, v in row.items()} for row in rows))
+                              for title, rows in notice.extra_tables),  # BR-205 (2026-12-22)
         "link_label": english(notice.link_label),
         "words": {w: english(w) for w in MAIL_WORDS},
     })  # fmt: skip
-    return notice.model_copy(update={"subject": subject(f"{english(vietnamese)} / {vietnamese}"), "english": part})
+    return notice_vi.model_copy(update={"subject": subject(f"{english(vietnamese)} / {vietnamese}"), "english": part})

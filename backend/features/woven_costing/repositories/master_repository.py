@@ -1,4 +1,6 @@
-"""Persistence of 4.4 exchange rates, 4.7 fabric factors, 4.8 holidays, 4.9 customers."""
+"""Persistence of 4.4 exchange rates, 4.7 fabric factors, 4.8 holidays, 4.9 customers, 4.41 report exchange rates."""
+
+from decimal import Decimal
 
 from backend.core.base import SqlRepository
 from backend.features.woven_costing.models.master import (
@@ -6,8 +8,11 @@ from backend.features.woven_costing.models.master import (
     ExchangeRate,
     FabricFactor,
     Holiday,
+    ReportExchangeRate,
     initial_fabric_factors,
 )
+
+FIRST_REPORT_RATE = ReportExchangeRate(year=2026, rate=Decimal(24200), updated_by="Hệ thống")  # 4.41 (2026-12-21)
 
 
 class ExchangeRateRepository(SqlRepository[ExchangeRate]):
@@ -17,6 +22,19 @@ class ExchangeRateRepository(SqlRepository[ExchangeRate]):
 
     def newest_first(self) -> list[ExchangeRate]:
         return sorted(self.list_all(), key=lambda r: (r.year, r.month), reverse=True)
+
+
+class ReportExchangeRateRepository(SqlRepository[ReportExchangeRate]):
+    """4.41 (2026-12-21, BR-200): the year 2026 = 24.200 is written the first time the table is read."""
+
+    def list_with_seed(self) -> list[ReportExchangeRate]:
+        rows = self.list_all()
+        if not rows and not self.list_deleted():
+            rows = [self.add(FIRST_REPORT_RATE.model_copy())]
+        return sorted(rows, key=lambda r: r.year, reverse=True)
+
+    def for_year(self, year: int) -> ReportExchangeRate | None:
+        return next((r for r in self.list_with_seed() if r.year == year), None)
 
 
 class FabricFactorRepository(SqlRepository[FabricFactor]):

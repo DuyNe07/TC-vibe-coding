@@ -120,7 +120,7 @@ class SubmitCostsheetService(BaseService[CostsheetActionRequest, CostsheetRespon
             outcome = notify(
                 self._mailer or self.mailer,
                 emails.resolve,
-                emails.costsheet_waiting(sheet),
+                emails.costsheet_waiting(sheet),  # BR-205
                 lambda book: emails.waiting_recipients(emails.approvers(book, team), book, who),
                 who,
                 name,

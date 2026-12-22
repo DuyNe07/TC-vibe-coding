@@ -17,6 +17,14 @@ class ExchangeRate(BaseEntity):
     updated_by: str = ""
 
 
+class ReportExchangeRate(BaseEntity):
+    """4.41 (2026-12-21, BR-200): VND / USD of the department revenue reports, one per year."""
+
+    year: int = Field(ge=2020, le=2100)
+    rate: Decimal = Field(gt=0)
+    updated_by: str = ""
+
+
 class FabricFactor(BaseEntity):
     tcfno: str = Field(min_length=10, max_length=10)
     stage: FactorStage

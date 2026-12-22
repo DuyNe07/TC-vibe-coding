@@ -12,6 +12,7 @@ class RoleCode(StrEnum):
     FS1 = "FS1"
     FS2 = "FS2"
     DET = "DET"  # 2026-12-14 team Dệt (BR-188)
+    GCN = "GCN"  # 2026-12-22 team Gia công nhuộm (BR-209)
     NGANH_NHUOM_HCM = "NGANH_NHUOM_HCM"  # 2026-12-02 department review (BR-110)
     NGANH_NHUOM_TCDN = "NGANH_NHUOM_TCDN"
     NGANH_DET_HCM = "NGANH_DET_HCM"  # 2026-12-02 revenue report of the HCM weaving department (BR-119)
@@ -271,6 +272,7 @@ class ReviewSource(StrEnum):
     LIST = "Danh sách"
     SEARCH = "Tìm OC"
     FILE = "File OC"
+    REPORT = "Báo cáo doanh thu"  # UC-105 (2026-12-21)
 
 
 class RequestKind(StrEnum):
@@ -294,6 +296,13 @@ class ReportDepartment(StrEnum):
 class ReportStatus(StrEnum):
     DRAFT = "Nháp"
     LOCKED = "Đã chốt"
+
+
+class ReportType(StrEnum):
+    """BR-203 (2026-12-21): one actual report per department x month, many plan versions."""
+
+    ACTUAL = "Thực tế"
+    PLAN = "Kế hoạch"
 
 
 # ---- 2026-12-03 phase 2: quotes of the TCDN dyeing plant (4.32..4.35, BR-132..BR-147) ------------------------------

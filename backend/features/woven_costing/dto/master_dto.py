@@ -41,6 +41,24 @@ class ExchangeRateListResponse(BaseResponseDTO):
     rows: list[ExchangeRateDTO] = Field(default_factory=list)
 
 
+class SaveReportRateRequest(BaseRequestDTO):
+    """UC-106 (2026-12-21, BR-200)."""
+
+    year: int = Field(ge=2020, le=2100)
+    rate: Decimal
+
+
+class ReportRateDTO(BaseDTO):
+    year: int
+    rate: Decimal
+    updated_by: str = ""
+    updated_at: datetime
+
+
+class ReportRateListResponse(BaseResponseDTO):
+    rows: list[ReportRateDTO] = Field(default_factory=list)
+
+
 class SaveNormSetRequest(BaseRequestDTO):
     file: UploadedFileDTO
     effective_from: date

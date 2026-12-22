@@ -56,6 +56,11 @@ def app_users() -> list[AppUser]:
     return sorted(users, key=lambda u: u.display_name.lower())
 
 
+def role_in_use(role: str) -> bool:
+    """BR-210 (2026-12-22): at least one active account holds ``role`` (e.g. GCN = team Gia công nhuộm)."""
+    return any(role in user.roles for user in app_users())
+
+
 def address_book() -> AddressBook:
     users = app_users()
     saved = RecipientEmailRepository().list_all()

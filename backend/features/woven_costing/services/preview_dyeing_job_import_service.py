@@ -8,7 +8,9 @@ from backend.features.woven_costing.builders.dyeing_job_import_builders import D
 from backend.features.woven_costing.business.access_business import AccessBusiness
 from backend.features.woven_costing.business.dyeing_job_import_business import DyeingJobImportBusiness
 from backend.features.woven_costing.dto.dyeing_job_import_dto import DyeingJobFileRequest, DyeingJobImportResponse
+from backend.features.woven_costing.models.enums import RoleCode
 from backend.features.woven_costing.repositories.costing_data import load_costing_data
+from backend.features.woven_costing.repositories.email_data import role_in_use
 from backend.features.woven_costing.repositories.master_repository import CustomerRepository
 
 
@@ -20,7 +22,7 @@ class PreviewDyeingJobImportService(BaseService[DyeingJobFileRequest, DyeingJobI
         access = AccessBusiness()
         user = self.current_user
         access.ensure_use_case(user, "UC-97")
-        team = access.ensure_job_team(user)  # BR-190: not the team Dệt
+        team = access.ensure_job_team(user, role_in_use(RoleCode.GCN))  # BR-190, BR-210
         grid = DyeingJobExcelReaderBuilder(request.file).build()
         customers = [c.name for c in CustomerRepository().list_all() if c.active]
         outcome = DyeingJobImportBusiness().prepare(
