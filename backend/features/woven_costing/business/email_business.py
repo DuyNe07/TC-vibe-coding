@@ -203,6 +203,12 @@ class EmailBusiness(BaseBusiness):
             found += [u.username for u in book.users if RoleCode.TRUONG_TEAM.value in u.roles and team in u.roles]
         return found
 
+    def job_approvers(self, book: AddressBook, team: str) -> list[str]:
+        """E-03 (BR-217, 2026-12-22 (e)): the approvers of the team + the leaders of the team Gia công nhuộm."""
+        found = self.approvers(book, team)
+        leads = {RoleCode.TRUONG_TEAM.value, RoleCode.GCN.value}
+        return found + [u.username for u in book.users if leads <= set(u.roles) and u.username not in found]
+
     @staticmethod
     def waiting_recipients(approvers: list[str], book: AddressBook, submitter: str) -> list[str]:
         """E-01 / E-03 (BR-148, BR-191): the approvers, never the submitter himself, unless he switched on "Nhận bản

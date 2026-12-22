@@ -45,13 +45,14 @@ def _costs(value: UnitCosts) -> UnitCostsDTO:
 
 
 HT_NO_PRICE = "Hàng HT: nhập đơn giá trong file sản lượng"  # BR-195 (a), same text as the business layer
+NGC_SE_NO_PRICE = "Hàng NGC se: nhập đơn giá trong file sản lượng"  # 2026-12-22 (d) BR-213
 REVIEWABLE = (ReviewStatus.WAITING.value, ReviewStatus.REJECTED.value)  # BR-197
 
 
 def _line(line: RevenueLine) -> RevenueLineDTO:
     data = line.model_dump(exclude={"unit", "amount", "file_values"})
     return RevenueLineDTO(**data, unit=_costs(line.unit), amount=_costs(line.amount), priced=line.priced,
-                          ht_blocked=line.source == MISSING and line.note == HT_NO_PRICE)  # fmt: skip
+                          ht_blocked=line.source == MISSING and line.note in (HT_NO_PRICE, NGC_SE_NO_PRICE))  # fmt: skip
 
 
 def _outsourcing_split(totals: RevenueTotals, lines: Sequence[RevenueLine]) -> tuple[Decimal, Decimal]:
@@ -155,7 +156,12 @@ class VolumeTemplateBuilder(BaseBuilder[FileDownloadDTO]):
             {"OC": "SHT10-GC-EX-0926-8672.2", "Mã hàng": "SQ00010024SQ21S", "Sản lượng": 531, "Số kg": None,
              "Loại hàng": "HT", "Khách hàng": "3M INNOVATION SINGAPORE PTE LTD", "Quy trình": "Inspection, Packing",
              "Nguyên liệu": "", "Cấp màu": "", **empty, "CPQL": 246.15, "GC ngoài": 12061.46},
+            {"OC": "", "Mã hàng": "GC se sợi OE10/2-200T/M", "Sản lượng": 7467.2, "Số kg": None,
+             "Loại hàng": "NGC se", "Khách hàng": "", "Quy trình": "SE", "Nguyên liệu": "", "Cấp màu": "", **empty,
+             "Nhân công": 6000, "Khấu hao": 2000, "Điện": 2611.8},
         ]  # fmt: skip
+        for row in rows:  # 2026-12-22 (d) BR-213: price received of an NGC se row (đ/kg)
+            row["Giá nhận GC"] = 11200 if row["Loại hàng"] == "NGC se" else None
         guide = [
             {"Cột": "OC", "Bắt buộc": "Có", "Ghi chú": "Số OC đúng như trên costsheet / phiếu gia công. Một OC nhiều "
                                                        "dòng thì app cộng sản lượng. Xoá 2 dòng ví dụ trước khi dùng."},
@@ -166,6 +172,10 @@ class VolumeTemplateBuilder(BaseBuilder[FileDownloadDTO]):
             {"Cột": ", ".join(COST_LABELS), "Bắt buộc": "Không",
              "Ghi chú": "8 cột đơn giá chỉ điền cho hàng HT (cột Loại hàng = HT) không có phiếu trong app; dòng khác app "
                         "không dùng đơn giá trong file. OC có phiếu thì app luôn lấy theo phiếu."},
+            {"Cột": "Giá nhận GC", "Bắt buộc": "Không",
+             "Ghi chú": "Chỉ báo cáo ngành Dệt HCM, dòng Loại hàng = NGC se (gia công se): không cần OC, Mã hàng ghi tên "
+                        "sợi, Sản lượng là số kg, 8 cột đơn giá là đ/kg, Giá nhận GC là giá nhận gia công đ/kg. Báo cáo "
+                        "ngành Nhuộm bỏ qua dòng NGC se."},
             {"Cột": "", "Bắt buộc": "", "Ghi chú": "App chỉ đọc sheet đầu tiên; tối đa 5.000 dòng."},
         ]  # fmt: skip
         content = ExcelWriter().write({"Sản lượng": rows, "Hướng dẫn": guide})
@@ -185,6 +195,10 @@ LEFT_HEAD = ("STT", "Loại hàng", "Số PO", "Mặt hàng", "Quy trình", "Nhu
              "Số met")  # fmt: skip
 RIGHT_HEAD = ("Chênh lệch nhận gia công (GP amount)", "GC?", "Số kg", "Nguồn đơn giá", "Trạng thái phiếu", "Ngành kiểm",
               "Chỗ lệch", "Ghi chú")  # fmt: skip
+# 2026-12-22 (d) BR-216: the weaving sample (no Nhuộm? / Nguyên liệu / Cấp màu / GC?, + ĐVT and Giá nhận GC)
+WEAVING_LEFT = ("STT", "Loại hàng", "Số PO", "Mặt hàng", "Quy trình", "Khách hàng", "Sản lượng", "ĐVT")
+WEAVING_RIGHT = ("Chênh lệch nhận gia công (GP amount)", "Giá nhận GC", "Số kg", "Nguồn đơn giá", "Trạng thái phiếu",
+                 "Ngành kiểm", "Chỗ lệch", "Ghi chú")  # fmt: skip
 
 
 def _col(n: int) -> str:
@@ -209,31 +223,38 @@ class RevenueExcelBuilder(BaseBuilder[FileDownloadDTO]):
         sheet["A2"] = f"THÁNG {r.month:02d} NĂM {r.year}" + (f" – {r.label.upper()}" if r.report_type == ReportType.PLAN
                                                               else "")  # fmt: skip
         sheet["A1"].font = sheet["A2"].font = Font(bold=True, size=14)
-        unit0 = len(LEFT_HEAD) + 1  # K
+        weaving = r.department == ReportDepartment.WEAVING_HCM
+        left_head, right_head = (WEAVING_LEFT, WEAVING_RIGHT) if weaving else (LEFT_HEAD, RIGHT_HEAD)
+        qty_n = left_head.index("Sản lượng" if weaving else "Số met") + 1
+        unit0 = len(left_head) + 1  # K
         amount0 = unit0 + len(COST_LABELS) + 1  # T
         right0 = amount0 + len(COST_LABELS) + 1  # AC
-        for n, label in enumerate(LEFT_HEAD, start=1):
+        for n, label in enumerate(left_head, start=1):
             sheet.cell(row=4, column=n, value=label)
             sheet.merge_cells(start_row=4, start_column=n, end_row=5, end_column=n)
-        sheet.cell(row=4, column=unit0, value="Chi phí sản xuất (đ/m)")
+        sheet.cell(row=4, column=unit0, value="Chi phí sản xuất (đ/ĐVT)" if weaving else "Chi phí sản xuất (đ/m)")
         sheet.merge_cells(start_row=4, start_column=unit0, end_row=4, end_column=amount0 - 1)
         sheet.cell(row=4, column=amount0, value="Tổng doanh thu (đồng)")
         sheet.merge_cells(start_row=4, start_column=amount0, end_row=4, end_column=right0 - 1)
         for k, label in enumerate((*COST_LABELS, "Tổng cộng")):
             sheet.cell(row=5, column=unit0 + k, value=label)
             sheet.cell(row=5, column=amount0 + k, value=label)
-        for k, label in enumerate(RIGHT_HEAD):
+        for k, label in enumerate(right_head):
             sheet.cell(row=4, column=right0 + k, value=label)
             sheet.merge_cells(start_row=4, start_column=right0 + k, end_row=5, end_column=right0 + k)
-        for row in sheet.iter_rows(min_row=4, max_row=5, max_col=right0 + len(RIGHT_HEAD) - 1):
+        for row in sheet.iter_rows(min_row=4, max_row=5, max_col=right0 + len(right_head) - 1):
             for cell in row:
                 cell.font, cell.alignment, cell.fill = BOLD, CENTER, HEAD_FILL
-        meters_col = _col(len(LEFT_HEAD))
+        meters_col = _col(qty_n)
         for i, line in enumerate(r.lines):
             n = FIRST_ROW + i
             doc_status, review = self.statuses.get(line.no, ("", ""))
-            left = (line.no, line.kind, line.oc_no, line.item_code, line.process, line.dyed, line.material,
-                    line.color_level, line.customer, float(line.meters))  # fmt: skip
+            if weaving:
+                left: tuple[object, ...] = (line.no, line.kind, line.oc_no, line.item_code, line.process, line.customer,
+                                            float(line.meters), line.unit_name)  # fmt: skip
+            else:
+                left = (line.no, line.kind, line.oc_no, line.item_code, line.process, line.dyed, line.material,
+                        line.color_level, line.customer, float(line.meters))  # fmt: skip
             for k, value in enumerate(left, start=1):
                 sheet.cell(row=n, column=k, value=value)
             for k, field in enumerate(COST_FIELDS):
@@ -242,8 +263,16 @@ class RevenueExcelBuilder(BaseBuilder[FileDownloadDTO]):
             last = len(COST_FIELDS)
             sheet.cell(row=n, column=unit0 + last, value=f"=SUM({_col(unit0)}{n}:{_col(unit0 + last - 1)}{n})")
             sheet.cell(row=n, column=amount0 + last, value=f"=SUM({_col(amount0)}{n}:{_col(amount0 + last - 1)}{n})")
-            right = (round(float(line.gp), 0), line.outsource_scope, float(line.kg) if line.kg is not None else None,
-                     line.source, doc_status, review, "; ".join(line.gaps), line.note)  # fmt: skip
+            kg = float(line.kg) if line.kg is not None else None
+            if weaving:  # BR-216: GP = (Giá nhận GC - Tổng) x Sản lượng, like the sample
+                price = float(line.job_price) if line.is_job and line.job_price else None
+                gp: object = (f"=({_col(right0 + 1)}{n}-{_col(unit0 + last)}{n})*{meters_col}{n}" if price is not None
+                              else 0)  # fmt: skip
+                right: tuple[object, ...] = (gp, price, kg, line.source, doc_status, review, "; ".join(line.gaps),
+                                             line.note)  # fmt: skip
+            else:
+                right = (round(float(line.gp), 0), line.outsource_scope, kg, line.source, doc_status, review,
+                         "; ".join(line.gaps), line.note)  # fmt: skip
             for k, value in enumerate(right):
                 sheet.cell(row=n, column=right0 + k, value=value)
         sheet.freeze_panes = sheet.cell(row=FIRST_ROW, column=unit0)
@@ -261,16 +290,23 @@ class RevenueExcelBuilder(BaseBuilder[FileDownloadDTO]):
         for k, label in enumerate(("Khoản mục", "VND", "USD", "ĐVT"), start=1):
             cell = sheet.cell(row=3, column=k, value=label)
             cell.font, cell.fill = BOLD, HEAD_FILL
+        weaving = r.department == ReportDepartment.WEAVING_HCM
+        volume: list[tuple[str, Decimal, str]] = (
+            [("Sản lượng dệt", t.meters, "met"), ("Sản lượng GC công đoạn", t.kg_volume, "kg")] if weaving
+            else [("Sản lượng", t.meters, "met")])  # fmt: skip  # BR-214
         rows: list[tuple[str, Decimal, str]] = [
-            ("Sản lượng", t.meters, "met"), ("Doanh thu hàng công ty", t.company_revenue, "VND"),
+            *volume, ("Doanh thu hàng công ty", t.company_revenue, "VND"),
             ("Doanh thu hàng nhận gia công", t.job_revenue, "VND"),
             ("Chênh lệch DT nhận gia công", t.job_gp, "VND"), ("Tổng doanh thu", t.grand_total, "VND"),
         ]  # fmt: skip
         rows += [(label, getattr(t.items, f), "VND") for label, f in zip(COST_LABELS[:-1], COST_FIELDS[:-1],
                                                                           strict=True)]  # fmt: skip
-        rows += [("GC ngoài _ toàn quy trình", full, "VND"), ("GC ngoài _ công đoạn", stage, "VND")]
+        if weaving:  # BR-216: one "GC ngoài" line (no GC? column on the weaving report)
+            rows += [("GC ngoài", t.items.outsourcing, "VND")]
+        else:
+            rows += [("GC ngoài _ toàn quy trình", full, "VND"), ("GC ngoài _ công đoạn", stage, "VND")]
         for i, (label, value, unit) in enumerate(rows, start=4):
-            meters = unit == "met"
+            meters = unit in ("met", "kg")
             sheet.cell(row=i, column=1, value=label).font = BOLD if label == "Tổng doanh thu" else Font()
             sheet.cell(row=i, column=2, value=round(float(value), 2) if meters else round(float(value)))
             sheet.cell(row=i, column=3, value=None if meters or not rate else round(float(value) / rate, 2))

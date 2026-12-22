@@ -69,7 +69,8 @@ class RevenueLineDTO(BaseDTO):
     doc_status: str = ""  # BR-197 Trạng thái phiếu (live)
     review_status: str = ""  # BR-197 Ngành kiểm (live)
     can_review: bool = False  # BR-197: the department may approve / reject this row now
-    ht_blocked: bool = False  # BR-195 (a): HT without price, never sent to Sales
+    ht_blocked: bool = False  # BR-195 (a): HT without price, never sent to Sales (2026-12-22 (d): NGC se too)
+    unit_name: str = "mét"  # 2026-12-22 (d) BR-214: mét / kg
     suggest_kind: RequestKind = RequestKind.PRICE_OC  # BR-202
     suggest_doc_id: str = ""
     suggest_docs: list["RevenueDocOptionDTO"] = Field(default_factory=list)
@@ -78,6 +79,7 @@ class RevenueLineDTO(BaseDTO):
 
 class RevenueTotalsDTO(BaseDTO):
     meters: Decimal = Decimal(0)
+    kg_volume: Decimal = Decimal(0)  # 2026-12-22 (d) BR-214 "Sản lượng GC công đoạn"
     company_revenue: Decimal = Decimal(0)
     job_revenue: Decimal = Decimal(0)
     job_gp: Decimal = Decimal(0)

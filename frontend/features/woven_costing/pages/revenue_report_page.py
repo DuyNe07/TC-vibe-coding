@@ -62,6 +62,7 @@ MONEY = st.column_config.NumberColumn(format="localized")
 PERCENT = st.column_config.NumberColumn(format="%.1f%%")
 ACTUAL, PLAN = ReportType.ACTUAL.value, ReportType.PLAN.value
 GAP_MARK = "🟠 "  # BR-198: rows with a gap stand out in the table
+SE_MARK = "🟦 "  # 2026-12-22 (d) UI 2a: the NGC se rows (kg) stand out at the end of the weaving table
 
 
 def _sales_labels(people: list[tuple[str, str]]) -> dict[str, str]:
@@ -90,23 +91,33 @@ def _usd(value: Decimal, rate: Decimal | None) -> str:
     return f"{format_number(value / rate)} USD" if rate else "USD: chưa có tỷ giá báo cáo"
 
 
-def _row(line: RevenueLineDTO) -> dict[str, Any]:
-    row: dict[str, Any] = {
-        "STT": line.no, "Loại hàng": line.kind, "Số OC": line.oc_no, "Mặt hàng": line.item_code,
-        "Quy trình": line.process, "Nhuộm?": line.dyed, "Nguyên liệu": line.material, "Cấp màu": line.color_level,
-        "Khách hàng": line.customer, "Sản lượng (m)": line.meters, "Số kg": format_number(line.kg, 2) if line.kg else "",
-        "Nguồn đơn giá": line.source, "Trạng thái phiếu": line.doc_status, "Ngành kiểm": line.review_status,
-        "Chỗ lệch": (GAP_MARK + "; ".join(line.gaps)) if line.gaps else "",
-    }  # fmt: skip
+def _row(line: RevenueLineDTO, weaving: bool = False) -> dict[str, Any]:
+    """One row of the details; the weaving report (2026-12-22 (d), BR-214 / BR-216) shows ĐVT and Giá nhận GC instead
+    of the dyeing columns Nhuộm?, Nguyên liệu, Cấp màu, GC?."""
+    per = "đ/ĐVT" if weaving else "đ/m"
+    row: dict[str, Any] = {"STT": line.no,
+                           "Loại hàng": (SE_MARK if line.unit_name == "kg" else "") + line.kind,
+                           "Số OC": line.oc_no, "Mặt hàng": line.item_code, "Quy trình": line.process}  # fmt: skip
+    if weaving:
+        row |= {"Khách hàng": line.customer, "Sản lượng": float(line.meters), "ĐVT": line.unit_name}
+    else:
+        row |= {"Nhuộm?": line.dyed, "Nguyên liệu": line.material, "Cấp màu": line.color_level,
+                "Khách hàng": line.customer, "Sản lượng (m)": line.meters}  # fmt: skip
+    row |= {"Số kg": format_number(line.kg, 2) if line.kg else "", "Nguồn đơn giá": line.source,
+            "Trạng thái phiếu": line.doc_status, "Ngành kiểm": line.review_status,
+            "Chỗ lệch": (GAP_MARK + "; ".join(line.gaps)) if line.gaps else ""}  # fmt: skip
     for label, field in COSTS:
-        row[f"{label} (đ/m)"] = getattr(line.unit, field)
-    row["Tổng đ/m"] = line.unit.total
+        row[f"{label} ({per})"] = round(float(getattr(line.unit, field)), 2)  # mixed file / costsheet decimals
+    row[f"Tổng {per}"] = round(float(line.unit.total), 2)
     for label, field in COSTS:
         row[f"{label} (đ)"] = round(getattr(line.amount, field))
     row["Tổng doanh thu (đ)"] = round(line.amount.total)
     row["Chênh lệch GC (đ)"] = format_number(line.gp) if line.is_job else ""
-    row["GC?"] = line.outsource_scope
-    row["Ghi chú"] = ("⚠️ " + line.note) if not line.priced else line.note
+    if weaving:
+        row["Giá nhận GC"] = format_number(line.job_price) if line.is_job and line.job_price else ""
+    else:
+        row["GC?"] = line.outsource_scope
+    row["Ghi chú"] = ("⚠️ " + line.note) if not line.priced or line.note.startswith("Chưa có giá") else line.note
     return row
 
 
@@ -291,8 +302,12 @@ class RevenueReportPage(WovenPage):
 
     def _totals(self, data: RevenueReportResponse) -> None:
         t, rate = data.totals, data.report_rate
+        weaving = data.department == ReportDepartment.WEAVING_HCM
+        volume = ([("Sản lượng dệt", f"{format_number(t.meters)} m"),
+                   ("Sản lượng GC công đoạn", f"{format_number(t.kg_volume)} kg")] if weaving
+                  else [("Sản lượng", f"{format_number(t.meters)} m")])  # fmt: skip  # BR-214, UI 1a
         stat_row([
-            ("Sản lượng", f"{format_number(t.meters)} m"),
+            *volume,
             ("DT hàng công ty", format_number(t.company_revenue), _usd(t.company_revenue, rate)),
             ("DT nhận gia công", format_number(t.job_revenue), _usd(t.job_revenue, rate)),
             ("Chênh lệch GC", format_number(t.job_gp), _usd(t.job_gp, rate)),
@@ -301,8 +316,11 @@ class RevenueReportPage(WovenPage):
         if rate:
             st.caption(f"Tỷ giá báo cáo: {format_number(rate)} · rê chuột lên ô số để xem USD.")
         items = {label: getattr(t.items, field) for label, field in COSTS[:-1]}
-        items |= {"GC ngoài – toàn quy trình": t.outsourcing_full, "GC ngoài – công đoạn": t.outsourcing_stage,
-                  "Tổng": t.items.total}  # fmt: skip
+        if weaving:  # BR-216: no GC? on the weaving report
+            items |= {"GC ngoài": t.items.outsourcing, "Tổng": t.items.total}
+        else:
+            items |= {"GC ngoài – toàn quy trình": t.outsourcing_full, "GC ngoài – công đoạn": t.outsourcing_stage,
+                      "Tổng": t.items.total}  # fmt: skip
         data_table([{k: round(v or 0) for k, v in items.items()}], column_config=dict.fromkeys(items, MONEY))
 
     def _details(self, feature: WovenCostingController, request: RevenueReportRequest, data: RevenueReportResponse,
@@ -324,16 +342,22 @@ class RevenueReportPage(WovenPage):
             and (check == "Tất cả" or x.review_status == check)
             and (not only_gaps or x.gaps)
         ]  # fmt: skip
-        money = {c: MONEY for c in _row(data.lines[0]) if ("(đ" in c and c != "Chênh lệch GC (đ)") or c in ("Tổng đ/m", "Sản lượng (m)")}
+        weaving = data.department == ReportDepartment.WEAVING_HCM
+        money = {c: MONEY for c in _row(data.lines[0], weaving)
+                 if ("(đ" in c and c != "Chênh lệch GC (đ)") or c in ("Tổng đ/m", "Tổng đ/ĐVT", "Sản lượng (m)", "Sản lượng")}
+        if weaving:
+            st.caption("Dòng 🟦 là hàng gia công se (NGC se): sản lượng tính bằng kg, đơn giá đ/kg. Quy trình ghi "
+                       "\"(theo phiếu)\" là app tự ghi theo phiếu vì file để trống.")  # fmt: skip
         if not saved:
-            data_table([_row(x) for x in rows], column_config=money)
+            data_table([_row(x, weaving) for x in rows], column_config=money)
             return
         self._review_table(feature, request, data, rows, money)
 
     def _review_table(self, feature: WovenCostingController, request: RevenueReportRequest,
                       data: RevenueReportResponse, rows: list[RevenueLineDTO], money: dict[str, Any]) -> None:  # fmt: skip
         """UC-105 (BR-197): tick "Duyệt" or "Từ chối" (+ reason) on the rows the department checks."""
-        table = [{"_i": n, "Duyệt": False, "Từ chối": False, "Lý do": "", **_row(x)} for n, x in enumerate(rows)]
+        weaving = data.department == ReportDepartment.WEAVING_HCM
+        table = [{"_i": n, "Duyệt": False, "Từ chối": False, "Lý do": "", **_row(x, weaving)} for n, x in enumerate(rows)]
         version = f"{data.month}.{data.year}.{data.label}.{len(rows)}.{self.state.get(CHECK_ROUND, 0)}"
         st.caption('Ngành tick "Duyệt" hoặc "Từ chối" (kèm lý do) ở dòng có phiếu đang Chờ kiểm / Từ chối rồi bấm '
                    '"Lưu kết quả kiểm". Dòng có 🟠 là dòng có chỗ lệch.')  # fmt: skip

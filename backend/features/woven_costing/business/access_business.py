@@ -193,6 +193,8 @@ class AccessBusiness(BaseBusiness[Check]):
         roles = self.roles(user)
         if roles & ADMIN_ROLES:
             return True
+        if isinstance(sheet, DyeingJob) and self.leads_jobs(user):  # BR-217
+            return True
         # 2026-12-02 (BR-110): a dyeing department reads the documents of its own plant (never edits them)
         if DEPARTMENT_PLANTS.get(sheet.dye_plant.value, "") in roles:
             return True
@@ -227,7 +229,13 @@ class AccessBusiness(BaseBusiness[Check]):
         roles = self.roles(user)
         if RoleCode.TRUONG_DON_VI.value in roles or RoleCode.SO.value in roles:
             return True
+        if isinstance(sheet, DyeingJob) and self.leads_jobs(user):  # BR-217
+            return True
         return RoleCode.TRUONG_TEAM.value in roles and sheet.team in roles
+
+    def leads_jobs(self, user: CurrentUser | None) -> bool:
+        """BR-217 (2026-12-22 (e)): the leader of the team Gia công nhuộm sees and approves every dyeing job order."""
+        return {RoleCode.TRUONG_TEAM.value, RoleCode.GCN.value} <= self.roles(user)
 
     def ensure_approve(self, user: CurrentUser | None, sheet: Costsheet | DyeingJob) -> None:
         ApproveRule().check(Check(ok=self.can_approve(user, sheet)))
