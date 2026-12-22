@@ -55,6 +55,13 @@ class CreateSalesRequestsService(BaseService[CreateRequestsRequest, CreateReques
                         f"OC {values['oc_no']} đã có yêu cầu đang chờ Sales ({waiting.request_no if waiting else ''}).",
                     )
                 else:
+                    if request.from_report and not item.doc_id:  # BR-202 (2026-12-21)
+                        failed.append(f'Dòng {item.oc_no.strip()}: loại "Nhập OC cho phiếu" cần chọn phiếu.')
+                        continue
+                    waiting = business.open_request(repository.list_all(), department, values["oc_no"])
+                    if request.from_report and waiting is not None:  # BR-202: no second request for the OC
+                        failed.append(f"OC {values['oc_no']} đã có yêu cầu {waiting.request_no} đang chờ Sales.")
+                        continue
                     sheet = CostsheetRepository().get(item.doc_id) if item.doc_id else None
                     business.ensure_request(sheet is not None, "Vui lòng chọn phiếu cần nhập OC.")
                     if sheet is not None:

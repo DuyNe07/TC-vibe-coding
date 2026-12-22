@@ -1,5 +1,7 @@
 """Extension 2026-12-02 "báo cáo doanh thu ngành": BR-119 who, BR-120 OC matching and unit costs, BR-121 kind of goods,
-BR-122 amounts and totals, BR-123 USD, BR-124 locked month."""
+BR-122 amounts and totals, BR-123 USD, BR-124 locked month. Extension 2026-12-21 (Nhuộm TCDN): BR-195 price source,
+BR-196 job goods, BR-197 statuses, BR-198 gaps, BR-199 "Nhuộm?" / "GC?", BR-202 slips without OC, BR-203 plan
+versions, BR-204 comparison."""
 
 from collections.abc import Sequence
 from decimal import Decimal
@@ -9,7 +11,13 @@ from backend.features.woven_costing.business.department_review_business import D
 from backend.features.woven_costing.models.checks import Check
 from backend.features.woven_costing.models.cost_items import CostItems
 from backend.features.woven_costing.models.costsheet import Costsheet
-from backend.features.woven_costing.models.department_review import SalesRequest
+from backend.features.woven_costing.models.department_review import (
+    DepartmentReview,
+    PlantProcess,
+    ReviewItem,
+    ReviewSources,
+    SalesRequest,
+)
 from backend.features.woven_costing.models.dyeing_job import DyeingJob, DyeingJobLine
 from backend.features.woven_costing.models.enums import (
     CostsheetStatus,
@@ -17,14 +25,19 @@ from backend.features.woven_costing.models.enums import (
     DyePlant,
     ReportDepartment,
     ReportStatus,
+    ReportType,
+    ReviewDocType,
     RoleCode,
     SaleForm,
 )
 from backend.features.woven_costing.models.revenue_report import (
     MISSING,
+    CompareOcRow,
+    CompareTotalRow,
     RevenueLine,
     RevenueReport,
     RevenueTotals,
+    RevenueView,
     UnitCosts,
     VolumeFileContent,
     VolumeRow,
@@ -46,6 +59,17 @@ ROLE_OF: dict[ReportDepartment, str] = {
 }
 PLANT_OF = {ReportDepartment.HCM: DyePlant.HCM, ReportDepartment.TCDN: DyePlant.TCDN}
 MAX_VOLUME_ROWS = 5000
+# ---- 2026-12-21 -------------------------------------------------------------------------------------------------------
+HT_KIND = "HT"
+HT_NO_PRICE = "Hàng HT: nhập đơn giá trong file sản lượng"  # BR-195 (a)
+FILE_PRICE_UNUSED = "Đơn giá trong file không dùng (chỉ dùng cho hàng HT)"  # BR-195 (b)
+DYE_STAGES = ("high pressure dyeing", "kuster", "rapid")  # BR-199
+NOT_REVIEWED = "Không kiểm"  # BR-197
+DYED, OUTSIDE, NOT_DYED = "X", "GC NGOÀI", "0"  # BR-199 "Nhuộm?"
+FULL, STAGE = "full", "công đoạn"  # BR-199 "GC?"
+UNIT_CHANGE = Decimal("0.5")  # BR-204: đ/m difference that counts as "Đổi đơn giá"
+MAX_SUGGESTED = 3  # BR-202
+OPEN_FOR_OC = (S.CHO_DUYET, S.DA_DUYET)  # BR-202: slips that may still receive an OC
 
 
 def oc_key(value: str) -> str:
@@ -54,6 +78,17 @@ def oc_key(value: str) -> str:
 
 def _div(a: Decimal, b: Decimal) -> Decimal:
     return a / b if b else ZERO
+
+
+def is_ht(kind: str) -> bool:
+    """BR-195: column "Loại hàng" = HT (case and spaces ignored)."""
+    return oc_key(kind) == HT_KIND
+
+
+def only_outsourcing(unit: UnitCosts) -> bool:
+    """BR-199: only "GC ngoài" (and CPQL) in the unit costs."""
+    others = (unit.labor, unit.depreciation, unit.power, unit.material, unit.chemical, unit.fuel)
+    return unit.outsourcing > 0 and not any(others)
 
 
 def _unit(items: CostItems, outsourcing: Decimal = ZERO) -> UnitCosts:
@@ -94,6 +129,28 @@ class LockedReportRule(BaseBusinessRule[Check]):
 
     def describe_violation(self, target: Check) -> str:
         return f"Báo cáo tháng {target.text} đã chốt, không tính lại được."
+
+
+class CompareRule(BaseBusinessRule[Check]):
+    code = "BR-204"
+    message = "Chọn 2 bản khác nhau để so sánh."
+
+    def is_satisfied_by(self, target: Check) -> bool:
+        return target.ok
+
+    def describe_violation(self, target: Check) -> str:
+        return target.text or self.message
+
+
+class RevenueReviewRule(BaseBusinessRule[Check]):
+    code = "BR-197"
+    message = "Kết quả kiểm chưa hợp lệ."
+
+    def is_satisfied_by(self, target: Check) -> bool:
+        return target.ok
+
+    def describe_violation(self, target: Check) -> str:
+        return target.text or self.message
 
 
 class RevenueReportBusiness(BaseBusiness[RevenueReport]):
@@ -206,13 +263,18 @@ class RevenueReportBusiness(BaseBusiness[RevenueReport]):
         department: ReportDepartment,
         sheets: Sequence[Costsheet],
         jobs: Sequence[DyeingJob],
+        sources: ReviewSources | None = None,
     ) -> list[RevenueLine]:
+        """``sources`` (2026-12-21, optional): the department review data, for the gaps of BR-198 and the stages of
+        a dyeing job line in BR-199."""
         result: list[RevenueLine] = []
+        items = self.review_items(sources, department) if sources is not None else {}
         for no, row in enumerate(rows, start=1):
             oc = oc_key(row.oc_no)
             line = RevenueLine(no=no, oc_no=row.oc_no, meters=row.meters, kg=row.kg, item_code=row.item_code,
                                process=row.process, material=row.material, color_level=row.color_level,
-                               customer=row.customer, kind=row.kind)  # fmt: skip
+                               customer=row.customer, kind=row.kind,
+                               file_values=[row.process, row.material, row.color_level])  # fmt: skip
             sheet = self._best_sheet(sheets, department, oc)
             job_line = None if sheet is not None else self._best_job_line(jobs, department, oc)
             if sheet is not None:
@@ -229,6 +291,7 @@ class RevenueReportBusiness(BaseBusiness[RevenueReport]):
                     "material": row.material or ("" if weaving else dyeing.dye_material),
                     "color_level": row.color_level or ("" if weaving else dyeing.color_level),
                     "process": row.process or stages, "note": self.shared_note(sheets, oc),
+                    "doc_type": ReviewDocType.COSTSHEET.value,
                 })  # fmt: skip
             elif job_line is not None:
                 job, index, job_row = job_line
@@ -239,14 +302,82 @@ class RevenueReportBusiness(BaseBusiness[RevenueReport]):
                     "is_job": True, "unit": self.job_unit(job, index), "job_price": job_row.job_price_vnd,
                     "item_code": row.item_code or job_row.item_code, "customer": row.customer or job.customer_name,
                     "material": row.material or dyeing.dye_material, "color_level": row.color_level or dyeing.color_level,
+                    "doc_type": ReviewDocType.JOB.value, "line_no": index + 1,
                 })  # fmt: skip
-            elif row.unit_costs is not None:
-                line = line.model_copy(update={"source": FILE_SOURCE, "unit": row.unit_costs,
-                                               "kind": row.kind or "Khác"})  # fmt: skip
+            elif row.unit_costs is not None and is_ht(row.kind):  # BR-195 (a): file prices only for HT goods
+                line = line.model_copy(update={"source": FILE_SOURCE, "unit": row.unit_costs, "kind": row.kind})
+            elif is_ht(row.kind):
+                line = line.model_copy(update={"source": MISSING, "kind": row.kind, "note": HT_NO_PRICE})
             else:
-                line = line.model_copy(update={"source": MISSING, "kind": row.kind or "Khác",
-                                               "note": self.missing_reason(row.oc_no, sheets, jobs)})  # fmt: skip
-            result.append(self._amounts(line))
+                note = self.missing_reason(row.oc_no, sheets, jobs)
+                if row.unit_costs is not None and row.unit_costs.total:  # BR-195 (b)
+                    note = f"{note}; {FILE_PRICE_UNUSED}"
+                line = line.model_copy(update={"source": MISSING, "kind": row.kind or "Khác", "note": note})
+            line = self._amounts(line)
+            item = items.get((line.doc_id, line.line_no)) if line.doc_id else None
+            result.append(self._flags(line, department, sheet, row, item, sources))
+        return result
+
+    # ---- 2026-12-21 BR-197 / BR-198 / BR-199 -------------------------------------------------------------------------
+    @staticmethod
+    def review_items(sources: ReviewSources, department: ReportDepartment) -> dict[tuple[str, int], ReviewItem]:
+        """(document id, line no) -> the item of the department list (status BR-111, BR-112 data)."""
+        found = DepartmentReviewBusiness().items(sources, Department(department.value))
+        return {(i.doc_id, i.line_no): i for i in found}
+
+    @staticmethod
+    def dyed_flag(process: str, stages: Sequence[str], unit: UnitCosts) -> str:
+        """BR-199 "Nhuộm?": X when the process (file, else the stages of the document) has a dyeing stage."""
+        texts = [process] if process.strip() else list(stages)
+        if any(stage in text.lower() for text in texts for stage in DYE_STAGES):
+            return DYED
+        return OUTSIDE if only_outsourcing(unit) else NOT_DYED
+
+    @staticmethod
+    def outsource_scope(unit: UnitCosts) -> str:
+        """BR-199 "GC?": full = only GC ngoài (+CPQL); công đoạn = GC ngoài and other items; empty without GC ngoài."""
+        if unit.outsourcing <= 0:
+            return ""
+        return FULL if only_outsourcing(unit) else STAGE
+
+    def _flags(
+        self, line: RevenueLine, department: ReportDepartment, sheet: Costsheet | None, row: VolumeRow,
+        item: ReviewItem | None, sources: ReviewSources | None,
+    ) -> RevenueLine:  # fmt: skip
+        if department == ReportDepartment.WEAVING_HCM:
+            return line  # BR-199: empty on the weaving report; BR-198 not compared yet for Dệt HCM
+        if sheet is not None and line.doc_id == sheet.id:
+            stages = [x.name for x in sheet.result.dyeing_lines]
+        else:
+            stages = list(item.stage_keys) if item is not None else []
+        update: dict[str, object] = {"dyed": self.dyed_flag(row.process, stages, line.unit),
+                                     "outsource_scope": self.outsource_scope(line.unit)}  # fmt: skip
+        if item is not None and sources is not None and (row.process or row.material or row.color_level):
+            plant = PlantProcess(oc_no=row.oc_no, item_code=row.item_code, dye_material=row.material,
+                                 color_level=row.color_level, process=row.process, source="File sản lượng")  # fmt: skip
+            update["gaps"] = DepartmentReviewBusiness().gaps(item, plant, sources)[0]  # BR-198 = BR-112
+        return line.model_copy(update=update)
+
+    def statuses(
+        self, lines: Sequence[RevenueLine], items: dict[tuple[str, int], ReviewItem], sheets: Sequence[Costsheet],
+        jobs: Sequence[DyeingJob], reviews: Sequence[DepartmentReview] = (),
+    ) -> dict[int, tuple[str, str]]:  # fmt: skip
+        """BR-197 (always live): line no -> (status of the document, check of the department). A document no longer
+        in the department list (e.g. returned to sales) shows its last check."""
+        status_of = {s.id: s.status.value for s in sheets} | {j.id: j.status.value for j in jobs}
+        last: dict[tuple[str, int], DepartmentReview] = {}
+        for r in reviews:
+            key = (r.doc_id, r.line_no)
+            if key not in last or r.created_at > last[key].created_at:
+                last[key] = r
+        result: dict[int, tuple[str, str]] = {}
+        for x in lines:
+            if not x.doc_id:
+                continue
+            key = (x.doc_id, x.line_no)
+            item, review = items.get(key), last.get(key)
+            check = item.status.value if item is not None else review.result.value if review else NOT_REVIEWED
+            result[x.no] = (status_of.get(x.doc_id, ""), check)
         return result
 
     @staticmethod
@@ -274,7 +405,9 @@ class RevenueReportBusiness(BaseBusiness[RevenueReport]):
         """UC-101: the rows of the last saved file, rebuilt from the stored lines (đ/m of the file kept, BR-173)."""
         return [
             VolumeRow(oc_no=x.oc_no, meters=x.meters, kg=x.kg, item_code=x.item_code, kind=x.kind, customer=x.customer,
-                      process=x.process, material=x.material, color_level=x.color_level,
+                      process=x.file_values[0] if x.file_values else x.process,
+                      material=x.file_values[1] if x.file_values else x.material,
+                      color_level=x.file_values[2] if x.file_values else x.color_level,
                       unit_costs=x.unit if x.source == FILE_SOURCE else None)
             for x in lines
         ]  # fmt: skip
@@ -305,7 +438,7 @@ class RevenueReportBusiness(BaseBusiness[RevenueReport]):
                 latest[sheet.costsheet_no] = sheet
         result: dict[int, tuple[str, str, str]] = {}
         for x in lines:
-            if x.source != MISSING:
+            if x.source != MISSING or is_ht(x.kind):  # 2026-12-21 BR-195 (a): HT never goes to Sales
                 continue
             oc = oc_key(x.oc_no)
             drafts = [s for s in latest.values() if oc_key(s.oc_no) == oc and s.status in (S.NHAP, S.TRA_LAI)]
@@ -326,6 +459,149 @@ class RevenueReportBusiness(BaseBusiness[RevenueReport]):
             items = items.plus(line.amount)
         company = sum((x.amount.total for x in lines if not x.is_job), ZERO)
         job = sum((x.amount.total for x in lines if x.is_job), ZERO)
+        full = sum((x.amount.outsourcing for x in lines if x.outsource_scope == FULL), ZERO)  # BR-199
         return RevenueTotals(meters=sum((x.meters for x in lines), ZERO), company_revenue=company, job_revenue=job,
                              job_gp=sum((x.gp for x in lines if x.is_job), ZERO), total_revenue=company + job,
-                             items=items)  # fmt: skip
+                             items=items, outsourcing_full=full)  # fmt: skip
+
+    # ---- 2026-12-21 what the screen shows next to the stored lines ---------------------------------------------------
+    def view(
+        self, report: RevenueReport | None, sheets: Sequence[Costsheet], jobs: Sequence[DyeingJob],
+        sources: ReviewSources | None, requests: Sequence[SalesRequest],
+    ) -> RevenueView:  # fmt: skip
+        if report is None:
+            return RevenueView(sales=DepartmentReviewBusiness.sales_options(sheets, jobs))
+        department, lines = report.department, report.lines
+        items = self.review_items(sources, department) if sources is not None else {}
+        found = self.suggestions(lines, department, sheets)
+        draft = report.status == ReportStatus.DRAFT and report.report_type == ReportType.ACTUAL
+        return RevenueView(
+            help=self.missing_help(lines, department, sheets, jobs, requests),
+            suggestions={no: [(s.id, s.label, s.sales_username, s.sales_name) for s in docs]
+                         for no, docs in found.items()},
+            statuses=self.statuses(lines, items, sheets, jobs, sources.reviews if sources is not None else ()),
+            sales=DepartmentReviewBusiness.sales_options(sheets, jobs),
+            newly_priced=self.newly_priced(lines, department, sheets, jobs) if draft else 0,
+        )  # fmt: skip
+
+    # ---- 2026-12-21 UC-105 / BR-197: checks made on the report ---------------------------------------------------
+    @staticmethod
+    def review_rows(
+        rows: Sequence[tuple[str, str, int, bool, bool, str]], items: dict[tuple[str, int], ReviewItem],
+        department: ReportDepartment,
+    ) -> list[tuple[ReviewItem, str]]:  # fmt: skip
+        """Rows (OC, document id, line no, approve, reject, reason) -> (item, reject reason or "") once per document
+        line; nothing is saved when one row is wrong (like BR-117)."""
+        errors: list[str] = []
+        chosen: list[tuple[ReviewItem, str]] = []
+        seen: set[tuple[str, int]] = set()
+        for oc_no, doc_id, line_no, approve, reject, reason in rows:
+            if not (approve or reject):
+                continue
+            label = f"Dòng {oc_no.strip()}"
+            item = items.get((doc_id, line_no))
+            if approve and reject:
+                errors.append(f"{label}: chọn Duyệt hoặc Từ chối, không chọn cả hai.")
+            elif item is None:
+                errors.append(f"{label}: phiếu không thuộc ngành {department.value} kiểm.")
+            elif reject and len(reason.strip()) < 5:
+                errors.append(f"{label}: vui lòng nhập lý do từ chối (ít nhất 5 ký tự).")
+            elif (doc_id, line_no) not in seen:
+                seen.add((doc_id, line_no))
+                chosen.append((item, reason.strip() if reject else ""))
+        RevenueReviewRule().check(Check(ok=not errors, text=" ".join(errors)))
+        return chosen
+
+    # ---- 2026-12-21 BR-202: slips without OC that may be the OC of a line --------------------------------------------
+    def suggestions(
+        self, lines: Sequence[RevenueLine], department: ReportDepartment, sheets: Sequence[Costsheet]
+    ) -> dict[int, list[Costsheet]]:
+        """Line no -> up to 3 costsheets of the department without OC (Chờ duyệt / Đã duyệt, latest version), same
+        item code and (when the file has one) same customer; latest approval first."""
+        latest: dict[str, Costsheet] = {}
+        for sheet in sheets:
+            if sheet.costsheet_no not in latest or sheet.version > latest[sheet.costsheet_no].version:
+                latest[sheet.costsheet_no] = sheet
+        open_ = [s for s in latest.values() if s.status in OPEN_FOR_OC and not s.oc_no.strip()
+                 and self._sheet_fits(s, department)]  # fmt: skip
+        result: dict[int, list[Costsheet]] = {}
+        for x in lines:
+            code = oc_key(x.item_code)
+            if x.source != MISSING or is_ht(x.kind) or not code:
+                continue
+            customer = oc_key(x.customer)
+            found = [s for s in open_ if oc_key(s.tcfno) == code and (not customer or oc_key(s.customer_name) == customer)]
+            if found:
+                found.sort(key=lambda s: (s.approved_at or s.updated_at).timestamp(), reverse=True)
+                result[x.no] = found[:MAX_SUGGESTED]
+        return result
+
+    @staticmethod
+    def suggestion_text(found: Sequence[Costsheet]) -> str:
+        return "; ".join(f"Có thể là phiếu {s.label} ({s.status.value}, chưa ghi OC)" for s in found)
+
+    # ---- 2026-12-21 BR-203 plan versions ----------------------------------------------------------------------------
+    @staticmethod
+    def next_plan_no(plans: Sequence[RevenueReport]) -> int:
+        return max((p.plan_no for p in plans), default=0) + 1
+
+    @staticmethod
+    def version_label(report_type: ReportType, plan_no: int) -> str:
+        return f"Kế hoạch lần {plan_no}" if report_type == ReportType.PLAN else "Thực tế"
+
+    # ---- 2026-12-21 BR-204 comparison -------------------------------------------------------------------------------
+    @staticmethod
+    def ensure_compare(versions: int, same: bool, month: int, year: int) -> None:
+        CompareRule().check(Check(ok=versions >= 2, text=f"Tháng {month:02d}/{year} chỉ có 1 bản báo cáo, chưa có gì "
+                                                         "để so sánh."))  # fmt: skip
+        CompareRule().check(Check(ok=not same, text="Chọn 2 bản khác nhau để so sánh."))
+
+    @staticmethod
+    def _pct(diff: Decimal, base: Decimal) -> Decimal | None:
+        return diff / base * 100 if base else None
+
+    def compare_totals(self, a: RevenueTotals, b: RevenueTotals) -> list[CompareTotalRow]:
+        pairs = [
+            ("Sản lượng", a.meters, b.meters), ("Doanh thu hàng công ty", a.company_revenue, b.company_revenue),
+            ("Doanh thu hàng nhận gia công", a.job_revenue, b.job_revenue),
+            ("Chênh lệch DT nhận gia công", a.job_gp, b.job_gp), ("Tổng doanh thu", a.grand_total, b.grand_total),
+        ]  # fmt: skip
+        labels = ("Nhân công", "Khấu hao", "Điện", "Vật tư", "CPQL", "Hóa chất", "Nhiên liệu", "GC ngoài")
+        fields = ("labor", "depreciation", "power", "material", "overhead", "chemical", "fuel", "outsourcing")
+        pairs += [(label, getattr(a.items, f), getattr(b.items, f)) for label, f in zip(labels, fields, strict=True)]
+        return [CompareTotalRow(label=label, a=x, b=y, diff=y - x, pct=self._pct(y - x, x)) for label, x, y in pairs]
+
+    def compare_lines(self, a: Sequence[RevenueLine], b: Sequence[RevenueLine]) -> list[CompareOcRow]:
+        """BR-204: one row per OC (matched like BR-114), A order first, then the OCs only in B."""
+
+        def group(lines: Sequence[RevenueLine]) -> dict[str, list[RevenueLine]]:
+            found: dict[str, list[RevenueLine]] = {}
+            for x in lines:
+                found.setdefault(oc_key(x.oc_no), []).append(x)
+            return found
+
+        ga, gb = group(a), group(b)
+        rows: list[CompareOcRow] = []
+        for key in [*ga, *(k for k in gb if k not in ga)]:
+            la, lb = ga.get(key, []), gb.get(key, [])
+            first = (la or lb)[0]
+            meters_a, meters_b = sum((x.meters for x in la), ZERO), sum((x.meters for x in lb), ZERO)
+            rev_a, rev_b = sum((x.amount.total for x in la), ZERO), sum((x.amount.total for x in lb), ZERO)
+            unit_a = la[0].unit.total if la else ZERO
+            unit_b = lb[0].unit.total if lb else ZERO
+            notes: list[str] = []
+            if not lb:
+                notes.append("Chỉ có ở bản A")
+            elif not la:
+                notes.append("Chỉ có ở bản B")
+            else:
+                if abs(unit_b - unit_a) > UNIT_CHANGE:
+                    notes.append("Đổi đơn giá")
+                if la[0].source != lb[0].source:
+                    notes.append("Đổi phiếu")
+            rows.append(CompareOcRow(
+                oc_no=first.oc_no, item_code=first.item_code, meters_a=meters_a, meters_b=meters_b, unit_a=unit_a,
+                unit_b=unit_b, revenue_a=rev_a, revenue_b=rev_b, diff=rev_b - rev_a, pct=self._pct(rev_b - rev_a, rev_a),
+                meters_pct=self._pct(meters_b - meters_a, meters_a), notes=notes,
+            ))  # fmt: skip
+        return rows

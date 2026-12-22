@@ -90,6 +90,7 @@ class DyeingJobPage(WovenPage):
     menu_group = "Sales"
     description = "Phiếu tính giá hàng nhận gia công nhuộm: nhiều mã hàng / OC trên một phiếu, duyệt một lần."
     department_lines: dict[int, str] | None = None  # 2026-12-02: set on each run (job line -> department status)
+    can_create: bool = True  # BR-209 / BR-210 (2026-12-22): set on each run by the list
 
     def render(self) -> None:
         show_flash(self.state)
@@ -138,7 +139,9 @@ class DyeingJobPage(WovenPage):
             start, end = (period[0], period[-1]) if isinstance(period, (list, tuple)) and period else (None, None)
             request = ListDyeingJobsRequest(keyword=keyword, statuses=[CostsheetStatus(s) for s in statuses],
                                             date_from=start, date_to=end)  # fmt: skip
-            rows = feature.list_dyeing_jobs(request).rows
+            listed = feature.list_dyeing_jobs(request)
+            rows = listed.rows
+            self.can_create = listed.can_create  # BR-209 / BR-210: team Gia công nhuộm (or SO) starts job orders
             picked = data_table(
                 [
                     {
@@ -187,30 +190,35 @@ class DyeingJobPage(WovenPage):
             )
             if st.button("Mở phiếu đã chọn", icon=":material/folder_open:", key=self.key("open"), disabled=not picked):
                 self._open(str(picked[0]["id"]))
-        with st.expander("➕ Tạo phiếu gia công (đơn vị gia công mặc định TCDN)"):
-            required_note()  # BR-174 (2026-12-09)
-            with st.form(self.key("new"), border=False):
-                c1, c2, c3, c4 = st.columns(4)
-                names = [c.name for c in options.customers]
-                customer = c1.selectbox(req("Khách hàng"), names, index=None, placeholder="Chọn khách hàng",
-                                        key=self.key("new.customer"))  # fmt: skip
-                contract = c2.text_input("Số hợp đồng", max_chars=60, key=self.key("new.contract"))
-                with c3:
-                    plant = st.segmented_control(req("Đơn vị gia công"), PLANTS, default=DyePlant.TCDN.value,
-                                                 required=True,
-                                                 key=self.key("new.plant"))  # fmt: skip
-                costing = c4.date_input(req("Ngày tính giá"), value=today, format="DD/MM/YYYY",
-                                        key=self.key("new.date"))  # fmt: skip
-                submitted = st.form_submit_button("Tạo phiếu gia công", type="primary", icon=":material/add:")
-            if submitted:
-                created = attempt(lambda: feature.create_dyeing_job(CreateDyeingJobRequest(
-                    customer_name=customer or "", contract_no=contract or "",
-                    dye_plant=DyePlant(plant or DyePlant.TCDN.value), costing_date=costing)))  # fmt: skip
-                if created is not None:
-                    self._replace(created)
-                    set_flash(self.state, created.message)
-                    st.rerun()
-        job_import_box(self, feature, options, self._open)  # UC-97, UC-98 (2026-12-08)
+        if not self.can_create:  # BR-210 (2026-12-22)
+            st.caption(
+                "Phiếu gia công nhuộm mới do team Gia công nhuộm lập. Bạn vẫn xem và làm tiếp phiếu cũ của mình."
+            )
+        else:
+            with st.expander("➕ Tạo phiếu gia công (đơn vị gia công mặc định TCDN)"):
+                required_note()  # BR-174 (2026-12-09)
+                with st.form(self.key("new"), border=False):
+                    c1, c2, c3, c4 = st.columns(4)
+                    names = [c.name for c in options.customers]
+                    customer = c1.selectbox(req("Khách hàng"), names, index=None, placeholder="Chọn khách hàng",
+                                            key=self.key("new.customer"))  # fmt: skip
+                    contract = c2.text_input("Số hợp đồng", max_chars=60, key=self.key("new.contract"))
+                    with c3:
+                        plant = st.segmented_control(req("Đơn vị gia công"), PLANTS, default=DyePlant.TCDN.value,
+                                                     required=True,
+                                                     key=self.key("new.plant"))  # fmt: skip
+                    costing = c4.date_input(req("Ngày tính giá"), value=today, format="DD/MM/YYYY",
+                                            key=self.key("new.date"))  # fmt: skip
+                    submitted = st.form_submit_button("Tạo phiếu gia công", type="primary", icon=":material/add:")
+                if submitted:
+                    created = attempt(lambda: feature.create_dyeing_job(CreateDyeingJobRequest(
+                        customer_name=customer or "", contract_no=contract or "",
+                        dye_plant=DyePlant(plant or DyePlant.TCDN.value), costing_date=costing)))  # fmt: skip
+                    if created is not None:
+                        self._replace(created)
+                        set_flash(self.state, created.message)
+                        st.rerun()
+            job_import_box(self, feature, options, self._open)  # UC-97, UC-98 (2026-12-08)
 
     def _open(self, job_id: str) -> None:
         self.state.set(OPEN, job_id)
@@ -475,7 +483,7 @@ class DyeingJobPage(WovenPage):
                 "Duyệt", type="primary", icon=":material/check:", key=self.key("approve"))  # fmt: skip
             reject = CostsheetAction.RETURN in allowed and st.button(  # BR-164 (2026-12-08): "Không duyệt"
                 "Không duyệt", icon=":material/do_not_disturb_on:", key=self.key("reject"))  # fmt: skip
-            copy = CostsheetAction.COPY in allowed and st.button(
+            copy = CostsheetAction.COPY in allowed and self.can_create and st.button(  # BR-210
                 "Sao chép", icon=":material/content_copy:", key=self.key("copy"))  # fmt: skip
             download_button(lambda: feature.export_dyeing_job(GetDyeingJobRequest(job_id=w.id)), label="Xuất Excel",
                             key=self.key("export"), file_name=f"gia-cong-{w.job_no}.xlsx")  # fmt: skip

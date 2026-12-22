@@ -8,7 +8,7 @@ from decimal import Decimal
 from pydantic import Field
 
 from backend.core.base import BaseEntity, BaseValueObject
-from backend.features.woven_costing.models.enums import ReportDepartment, ReportStatus
+from backend.features.woven_costing.models.enums import ReportDepartment, ReportStatus, ReportType
 
 ZERO = Decimal(0)
 ITEM_FIELDS = ("labor", "depreciation", "power", "material", "overhead", "chemical", "fuel", "outsourcing")
@@ -81,6 +81,13 @@ class RevenueLine(BaseValueObject):
     job_price: Decimal | None = None  # đ/m received for a job (GC)
     gp: Decimal = ZERO
     note: str = ""
+    # 2026-12-21 (BR-197..BR-199): the document line to review, "Nhuộm?", "GC?", the gaps against the file
+    doc_type: str = ""  # "Costsheet" / "Phiếu gia công" (ReviewDocType values)
+    line_no: int = 0  # dyeing job line, 1-based like the department review
+    dyed: str = ""  # X / GC NGOÀI / 0
+    outsource_scope: str = ""  # full / công đoạn / ""
+    gaps: list[str] = Field(default_factory=list)
+    file_values: list[str] | None = None  # process, material, colour level as written in the file (BR-198)
 
     @property
     def priced(self) -> bool:
@@ -97,8 +104,14 @@ class RevenueTotals(BaseValueObject):
     company_revenue: Decimal = ZERO
     job_revenue: Decimal = ZERO
     job_gp: Decimal = ZERO
-    total_revenue: Decimal = ZERO
+    total_revenue: Decimal = ZERO  # company + job (without the job GP)
     items: UnitCosts = Field(default_factory=UnitCosts)
+    outsourcing_full: Decimal = ZERO  # 2026-12-21 BR-199 "GC ngoài _ toàn quy trình" (the rest = "công đoạn")
+
+    @property
+    def grand_total(self) -> Decimal:
+        """2026-12-21 BR-122 (user choice 4a): "Tổng doanh thu" = company + job + job GP."""
+        return self.total_revenue + self.job_gp
 
 
 class RevenueReport(BaseEntity):
@@ -117,3 +130,49 @@ class RevenueReport(BaseEntity):
     locked_at: datetime | None = None
     lines: list[RevenueLine] = Field(default_factory=list)
     totals: RevenueTotals = Field(default_factory=RevenueTotals)
+    # 2026-12-21 BR-203: plan versions next to the actual report (stored reports before that are actual ones)
+    report_type: ReportType = ReportType.ACTUAL
+    plan_no: int = 0
+    saved_by_name: str = ""
+    saved_at: datetime | None = None
+    report_rate: Decimal | None = None  # BR-200: VND / USD of the year (4.41) at the last calculation
+
+    @property
+    def label(self) -> str:
+        return f"Kế hoạch lần {self.plan_no}" if self.report_type == ReportType.PLAN else "Thực tế"
+
+
+# ---- 2026-12-21 BR-204: comparison of two versions of a month -------------------------------------------------------
+class CompareTotalRow(BaseValueObject):
+    label: str
+    a: Decimal = ZERO
+    b: Decimal = ZERO
+    diff: Decimal = ZERO
+    pct: Decimal | None = None  # None when A = 0
+
+
+class CompareOcRow(BaseValueObject):
+    oc_no: str
+    item_code: str = ""
+    meters_a: Decimal = ZERO
+    meters_b: Decimal = ZERO
+    unit_a: Decimal = ZERO
+    unit_b: Decimal = ZERO
+    revenue_a: Decimal = ZERO
+    revenue_b: Decimal = ZERO
+    diff: Decimal = ZERO
+    pct: Decimal | None = None
+    meters_pct: Decimal | None = None
+    notes: list[str] = Field(default_factory=list)  # Chỉ có ở bản A / Chỉ có ở bản B / Đổi đơn giá / Đổi phiếu
+
+
+class RevenueView(BaseValueObject):
+    """2026-12-21: what the screen shows next to the stored lines (computed live when the report is opened)."""
+
+    help: dict[int, tuple[str, str, str]] = Field(default_factory=dict)  # BR-172 sales username, name, request no
+    suggestions: dict[int, list[tuple[str, str, str, str]]] = Field(
+        default_factory=dict
+    )  # BR-202 id, label, user, name
+    statuses: dict[int, tuple[str, str]] = Field(default_factory=dict)  # BR-197 document status, department check
+    sales: list[tuple[str, str]] = Field(default_factory=list)  # BR-118 the "Sales nhận" options
+    newly_priced: int = 0  # BR-173

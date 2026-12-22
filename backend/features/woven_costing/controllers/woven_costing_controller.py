@@ -115,12 +115,14 @@ from backend.features.woven_costing.dto.master_dto import (
     NormSetPreviewResponse,
     NormSetResponse,
     ParameterSetListResponse,
+    ReportRateListResponse,
     SaveExchangeRateRequest,
     SaveFabricFactorRequest,
     SaveHolidayRequest,
     SaveNormSetRequest,
     SaveNormSetResponse,
     SaveParameterSetRequest,
+    SaveReportRateRequest,
     UpdateCustomerRequest,
     ViewNormSetRequest,
 )
@@ -167,9 +169,13 @@ from backend.features.woven_costing.dto.quote_dto import (
     UpdateQuoteRequestRequest,
 )
 from backend.features.woven_costing.dto.revenue_dto import (
+    RevenueCompareRequest,
+    RevenueCompareResponse,
     RevenueFileRequest,
     RevenueReportRequest,
     RevenueReportResponse,
+    RevenueReviewRequest,
+    RevenueReviewResponse,
 )
 from backend.features.woven_costing.services.add_customer_service import AddCustomerService
 from backend.features.woven_costing.services.approve_costsheet_service import ApproveCostsheetService
@@ -186,6 +192,7 @@ from backend.features.woven_costing.services.cancel_costsheet_service import Can
 from backend.features.woven_costing.services.cancel_dyeing_job_service import CancelDyeingJobService
 from backend.features.woven_costing.services.check_costsheet_files_service import CheckCostsheetFilesService
 from backend.features.woven_costing.services.close_sales_request_service import CloseSalesRequestService
+from backend.features.woven_costing.services.compare_revenue_reports_service import CompareRevenueReportsService
 from backend.features.woven_costing.services.copy_costsheet_service import CopyCostsheetService
 from backend.features.woven_costing.services.copy_dyeing_job_service import CopyDyeingJobService
 from backend.features.woven_costing.services.create_costsheet_from_excel_service import CreateCostsheetFromExcelService
@@ -212,6 +219,7 @@ from backend.features.woven_costing.services.export_costsheets_service import Ex
 from backend.features.woven_costing.services.export_department_service import ExportDepartmentService
 from backend.features.woven_costing.services.export_dyeing_job_service import ExportDyeingJobService
 from backend.features.woven_costing.services.export_item_quote_service import ExportItemQuoteService
+from backend.features.woven_costing.services.export_revenue_compare_service import ExportRevenueCompareService
 from backend.features.woven_costing.services.export_revenue_report_service import ExportRevenueReportService
 from backend.features.woven_costing.services.export_sales_quote_service import ExportSalesQuoteService
 from backend.features.woven_costing.services.get_chemical_price_list_service import GetChemicalPriceListService
@@ -253,6 +261,7 @@ from backend.features.woven_costing.services.list_process_ref_uploads_service im
 from backend.features.woven_costing.services.list_quote_options_service import ListQuoteOptionsService
 from backend.features.woven_costing.services.list_quote_requests_service import ListQuoteRequestsService
 from backend.features.woven_costing.services.list_recipient_emails_service import ListRecipientEmailsService
+from backend.features.woven_costing.services.list_report_rates_service import ListReportRatesService
 from backend.features.woven_costing.services.list_sales_requests_service import ListSalesRequestsService
 from backend.features.woven_costing.services.lock_revenue_report_service import LockRevenueReportService
 from backend.features.woven_costing.services.new_version_service import NewVersionService
@@ -279,6 +288,7 @@ from backend.features.woven_costing.services.return_costsheet_service import Ret
 from backend.features.woven_costing.services.return_dyeing_job_service import ReturnDyeingJobService
 from backend.features.woven_costing.services.review_document_service import ReviewDocumentService
 from backend.features.woven_costing.services.review_quotes_service import ReviewQuotesService
+from backend.features.woven_costing.services.review_revenue_lines_service import ReviewRevenueLinesService
 from backend.features.woven_costing.services.save_chemical_blends_service import SaveChemicalBlendsService
 from backend.features.woven_costing.services.save_chemical_prices_service import SaveChemicalPricesService
 from backend.features.woven_costing.services.save_chemical_quote_service import SaveChemicalQuoteService
@@ -298,6 +308,8 @@ from backend.features.woven_costing.services.save_oc_service import SaveOcServic
 from backend.features.woven_costing.services.save_parameter_set_service import SaveParameterSetService
 from backend.features.woven_costing.services.save_process_ref_service import SaveProcessRefService
 from backend.features.woven_costing.services.save_recipient_email_service import SaveRecipientEmailService
+from backend.features.woven_costing.services.save_report_rate_service import SaveReportRateService
+from backend.features.woven_costing.services.save_revenue_plan_service import SaveRevenuePlanService
 from backend.features.woven_costing.services.save_revenue_report_service import SaveRevenueReportService
 from backend.features.woven_costing.services.search_fabrics_service import SearchFabricsService
 from backend.features.woven_costing.services.search_oc_service import SearchOcService
@@ -662,6 +674,32 @@ class WovenCostingController(BaseController):
     def download_volume_template(self, request: EmptyRequest) -> FileDownloadDTO:
         """UC-65 Tải file mẫu sản lượng (F-13)."""
         return DownloadVolumeTemplateService().handle(request)
+
+    # ---- 2026-12-21 revenue report: plans, comparison, checks on the report, report rate of the year -----------------
+    def save_revenue_plan(self, request: RevenueFileRequest) -> RevenueReportResponse:
+        """UC-107 Lưu báo cáo kế hoạch (BR-203)."""
+        return SaveRevenuePlanService().handle(request)
+
+    def review_revenue_lines(self, request: RevenueReviewRequest) -> RevenueReviewResponse:
+        """UC-105 Ngành duyệt / từ chối ngay trên báo cáo doanh thu (BR-197)."""
+        return ReviewRevenueLinesService().handle(request)
+
+    def compare_revenue_reports(self, request: RevenueCompareRequest) -> RevenueCompareResponse:
+        """UC-108 So sánh 2 bản báo cáo doanh thu (BR-204)."""
+        return CompareRevenueReportsService().handle(request)
+
+    def export_revenue_compare(self, request: RevenueCompareRequest) -> FileDownloadDTO:
+        """UC-108 Xuất Excel so sánh (F-22)."""
+        return ExportRevenueCompareService().handle(request)
+
+    def save_report_rate(self, request: SaveReportRateRequest) -> MessageResponse:
+        """UC-106 Tỷ giá báo cáo ngành theo năm (BR-200)."""
+        return SaveReportRateService().handle(request)
+
+    @cached_query
+    def list_report_rates(self, request: EmptyRequest) -> ReportRateListResponse:
+        """Màn hình 6: tỷ giá báo cáo ngành theo năm (BR-200)."""
+        return ListReportRatesService().handle(request)
 
     def export_department(self, request: ReviewExportRequest) -> FileDownloadDTO:
         """F-12 Xuất Excel danh sách kiểm của ngành và yêu cầu Sales."""
