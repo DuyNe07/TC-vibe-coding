@@ -160,6 +160,7 @@ Status is ticked by the lead after verification.
   - Cause: environment, not feature code.
   - Fix: removed that unchanged template copy, so the local default database is used again.
   - Verification: doctor app check health ok.
+- 2026-12-23 | Phiếu CS-ABLE-2026-00022 (EM04150201): app gợi ý 1 dòng Se "75D + CB" 978,76 kg, đúng ra "75D + CB" 8,91 kg và "75D" 969,85 kg | sợi "WHITE C 20D + DTY 75D" của mã vải có 2 phần; phần DTY 75D bị coi là carbon vì tên sợi có "WHITE C", rồi cả 2 phần bị ghép vào sợi 75D thường | `business/hint_business.py`: `is_carbon_yarn` (phần chính của sợi ghép không phải carbon), `carbon_partners` (carbon của sợi ghép ở lại với phần chính cùng sợi; carbon riêng ưu tiên sợi chính chưa có carbon) | `test_fix_blended_carbon_20261223.py` (5 test) | check.py, doctor.py; tính lại phiếu trên: đúng 2 dòng; 14 phiếu có carbon còn lại không đổi gợi ý
 
 ## Notes
 - Branch: lệnh `git checkout -b … origin/dev` ban đầu bị từ chối vì file `docs/plans/business-analysis-plan.md`
