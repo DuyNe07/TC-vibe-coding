@@ -1,7 +1,8 @@
 """Extension 2026-12-02 "báo cáo doanh thu ngành": BR-119 who, BR-120 OC matching and unit costs, BR-121 kind of goods,
 BR-122 amounts and totals, BR-123 USD, BR-124 locked month. Extension 2026-12-21 (Nhuộm TCDN): BR-195 price source,
 BR-196 job goods, BR-197 statuses, BR-198 gaps, BR-199 "Nhuộm?" / "GC?", BR-202 slips without OC, BR-203 plan
-versions, BR-204 comparison."""
+versions, BR-204 comparison. Extension 2026-12-22 (d) (Dệt HCM): BR-212 kind of goods, BR-213 NGC se rows, BR-214 unit
+and volumes, BR-215 gaps and short process."""
 
 from collections.abc import Sequence
 from decimal import Decimal
@@ -70,6 +71,13 @@ FULL, STAGE = "full", "công đoạn"  # BR-199 "GC?"
 UNIT_CHANGE = Decimal("0.5")  # BR-204: đ/m difference that counts as "Đổi đơn giá"
 MAX_SUGGESTED = 3  # BR-202
 OPEN_FOR_OC = (S.CHO_DUYET, S.DA_DUYET)  # BR-202: slips that may still receive an OC
+# ---- 2026-12-22 (d) ----------------------------------------------------------------------------------------------------
+NGC_SE = "NGC se"  # BR-213
+NGC_SE_NO_PRICE = "Hàng NGC se: nhập đơn giá trong file sản lượng"
+NO_JOB_PRICE = "Chưa có giá nhận GC"
+KG, METERS = "kg", "mét"  # BR-214
+WEAVING_COMPANY, WEAVING_JOB = "Hàng CTY", "Hàng NGC"  # BR-212 (before: "Hàng GC")
+BY_SHEET = " (theo phiếu)"  # UI 4a: process written by the app
 
 
 def oc_key(value: str) -> str:
@@ -83,6 +91,16 @@ def _div(a: Decimal, b: Decimal) -> Decimal:
 def is_ht(kind: str) -> bool:
     """BR-195: column "Loại hàng" = HT (case and spaces ignored)."""
     return oc_key(kind) == HT_KIND
+
+
+def is_ngc_se(kind: str) -> bool:
+    """BR-213: column "Loại hàng" = "NGC se" (case and spaces ignored)."""
+    return oc_key(kind) == oc_key(NGC_SE)
+
+
+def file_only(kind: str) -> bool:
+    """BR-195 (a) / BR-213: goods priced only in the department file, never sent to Sales."""
+    return is_ht(kind) or is_ngc_se(kind)
 
 
 def only_outsourcing(unit: UnitCosts) -> bool:
@@ -250,7 +268,7 @@ class RevenueReportBusiness(BaseBusiness[RevenueReport]):
     @staticmethod
     def kind(team: str, is_job: bool, department: ReportDepartment) -> str:
         if department == ReportDepartment.WEAVING_HCM:
-            return "Hàng GC" if is_job else "Hàng CTY"
+            return WEAVING_JOB if is_job else WEAVING_COMPANY  # BR-212
         team = team or "SO"
         if is_job:
             return f"{team}-GC"
@@ -269,7 +287,13 @@ class RevenueReportBusiness(BaseBusiness[RevenueReport]):
         a dyeing job line in BR-199."""
         result: list[RevenueLine] = []
         items = self.review_items(sources, department) if sources is not None else {}
+        weaving = department == ReportDepartment.WEAVING_HCM
+        se_rows = [r for r in rows if is_ngc_se(r.kind)]  # BR-213: weaving report only, at the end (UI 2a)
+        rows = [r for r in rows if not is_ngc_se(r.kind)] + (se_rows if weaving else [])
         for no, row in enumerate(rows, start=1):
+            if is_ngc_se(row.kind):
+                result.append(self._amounts(self.ngc_se_line(no, row)))
+                continue
             oc = oc_key(row.oc_no)
             line = RevenueLine(no=no, oc_no=row.oc_no, meters=row.meters, kg=row.kg, item_code=row.item_code,
                                process=row.process, material=row.material, color_level=row.color_level,
@@ -280,8 +304,7 @@ class RevenueReportBusiness(BaseBusiness[RevenueReport]):
             if sheet is not None:
                 is_job = sheet.sale_form in JOB_FORMS
                 dyeing = sheet.tcdn_dyeing if sheet.dye_plant == DyePlant.TCDN else sheet.hcm_dyeing
-                weaving = department == ReportDepartment.WEAVING_HCM
-                stages = " - ".join(st.stage for st in sheet.result.weaving_stages if st.amount) if weaving else ""
+                stages = self.short_process(sheet) if weaving else ""  # BR-215
                 line = line.model_copy(update={
                     "kind": self.kind(sheet.team, is_job, department), "source": f"Phiếu {sheet.label}",
                     "doc_id": sheet.id, "sales_username": sheet.sales_username, "sales_name": sheet.sales_name,
@@ -318,6 +341,40 @@ class RevenueReportBusiness(BaseBusiness[RevenueReport]):
             result.append(self._flags(line, department, sheet, row, item, sources))
         return result
 
+    # ---- 2026-12-22 (d) BR-213 / BR-215 -------------------------------------------------------------------------------
+    @staticmethod
+    def ngc_se_line(no: int, row: VolumeRow) -> RevenueLine:
+        """BR-213: an "NGC se" row of the weaving file: kg, đ/kg and price received from the file, job goods."""
+        line = RevenueLine(no=no, oc_no=row.oc_no, meters=row.meters, kg=row.kg, item_code=row.item_code,
+                           process=row.process, customer=row.customer, kind=NGC_SE, unit_name=KG, is_job=True,
+                           file_values=[row.process, row.material, row.color_level])  # fmt: skip
+        if row.unit_costs is None or not row.unit_costs.total:
+            return line.model_copy(update={"source": MISSING, "note": NGC_SE_NO_PRICE, "job_price": row.job_price})
+        note = "" if row.job_price else NO_JOB_PRICE
+        return line.model_copy(update={"source": FILE_SOURCE, "unit": row.unit_costs, "job_price": row.job_price,
+                                       "note": note})  # fmt: skip
+
+    @staticmethod
+    def short_process(sheet: Costsheet) -> str:
+        """BR-215: "Se - Mắc - Cone - Dệt - Kiểm" from the costsheet (Hồ instead of Mắc), + "(theo phiếu)" (UI 4a)."""
+        steps = DepartmentReviewBusiness.weaving_steps(sheet)
+        parts = ["Se"] if "Se" in steps else []
+        parts.append("Hồ" if "Hồ" in steps else "Mắc")
+        parts += ["Cone"] if "Cone" in steps else []
+        parts += ["Dệt", "Kiểm"] + (["Gia công"] if "Gia công" in steps else [])
+        return " - ".join(parts) + BY_SHEET
+
+    @staticmethod
+    def weaving_gaps(sheet: Costsheet, process: str, item: ReviewItem | None, sources: ReviewSources) -> list[str]:
+        """BR-215 = BR-126: (a) steps against the process of the file (when written), (b) fabric specs always."""
+        if item is None:  # e.g. a team Dệt costsheet (BR-189): same comparison, outside the review list
+            steps = DepartmentReviewBusiness.weaving_steps(sheet)
+            item = ReviewItem(department=Department.WEAVING_HCM, doc_type=ReviewDocType.COSTSHEET, doc_id=sheet.id,
+                              doc_no=sheet.costsheet_no, version=sheet.version, oc_no=sheet.oc_no,
+                              doc_status=sheet.status, item_code=sheet.tcfno, stages=steps, stage_keys=steps)  # fmt: skip
+        plant = PlantProcess(oc_no=item.oc_no, item_code=item.item_code, process=process, source="File sản lượng")
+        return DepartmentReviewBusiness().gaps(item, plant, sources)[0]
+
     # ---- 2026-12-21 BR-197 / BR-198 / BR-199 -------------------------------------------------------------------------
     @staticmethod
     def review_items(sources: ReviewSources, department: ReportDepartment) -> dict[tuple[str, int], ReviewItem]:
@@ -344,8 +401,10 @@ class RevenueReportBusiness(BaseBusiness[RevenueReport]):
         self, line: RevenueLine, department: ReportDepartment, sheet: Costsheet | None, row: VolumeRow,
         item: ReviewItem | None, sources: ReviewSources | None,
     ) -> RevenueLine:  # fmt: skip
-        if department == ReportDepartment.WEAVING_HCM:
-            return line  # BR-199: empty on the weaving report; BR-198 not compared yet for Dệt HCM
+        if department == ReportDepartment.WEAVING_HCM:  # BR-199: empty on the weaving report
+            if sheet is None or line.doc_id != sheet.id or sources is None:
+                return line
+            return line.model_copy(update={"gaps": self.weaving_gaps(sheet, row.process, item, sources)})  # BR-215
         if sheet is not None and line.doc_id == sheet.id:
             stages = [x.name for x in sheet.result.dyeing_lines]
         else:
@@ -408,7 +467,8 @@ class RevenueReportBusiness(BaseBusiness[RevenueReport]):
                       process=x.file_values[0] if x.file_values else x.process,
                       material=x.file_values[1] if x.file_values else x.material,
                       color_level=x.file_values[2] if x.file_values else x.color_level,
-                      unit_costs=x.unit if x.source == FILE_SOURCE else None)
+                      unit_costs=x.unit if x.source == FILE_SOURCE else None,
+                      unit_name=x.unit_name, job_price=x.job_price if is_ngc_se(x.kind) else None)
             for x in lines
         ]  # fmt: skip
 
@@ -419,7 +479,7 @@ class RevenueReportBusiness(BaseBusiness[RevenueReport]):
         """BR-173: lines "Chưa có đơn giá" whose OC now has a costsheet / dyeing job line."""
         return sum(
             1 for x in lines
-            if x.source == MISSING and (self._best_sheet(sheets, department, oc_key(x.oc_no)) is not None
+            if x.source == MISSING and not file_only(x.kind) and (self._best_sheet(sheets, department, oc_key(x.oc_no)) is not None
                                         or self._best_job_line(jobs, department, oc_key(x.oc_no)) is not None)
         )  # fmt: skip
 
@@ -438,7 +498,7 @@ class RevenueReportBusiness(BaseBusiness[RevenueReport]):
                 latest[sheet.costsheet_no] = sheet
         result: dict[int, tuple[str, str, str]] = {}
         for x in lines:
-            if x.source != MISSING or is_ht(x.kind):  # 2026-12-21 BR-195 (a): HT never goes to Sales
+            if x.source != MISSING or file_only(x.kind):  # BR-195 (a), BR-213: HT / NGC se never go to Sales
                 continue
             oc = oc_key(x.oc_no)
             drafts = [s for s in latest.values() if oc_key(s.oc_no) == oc and s.status in (S.NHAP, S.TRA_LAI)]
@@ -460,9 +520,11 @@ class RevenueReportBusiness(BaseBusiness[RevenueReport]):
         company = sum((x.amount.total for x in lines if not x.is_job), ZERO)
         job = sum((x.amount.total for x in lines if x.is_job), ZERO)
         full = sum((x.amount.outsourcing for x in lines if x.outsource_scope == FULL), ZERO)  # BR-199
-        return RevenueTotals(meters=sum((x.meters for x in lines), ZERO), company_revenue=company, job_revenue=job,
+        meters = sum((x.meters for x in lines if x.unit_name != KG), ZERO)  # BR-214
+        kg = sum((x.meters for x in lines if x.unit_name == KG), ZERO)
+        return RevenueTotals(meters=meters, company_revenue=company, job_revenue=job,
                              job_gp=sum((x.gp for x in lines if x.is_job), ZERO), total_revenue=company + job,
-                             items=items, outsourcing_full=full)  # fmt: skip
+                             items=items, outsourcing_full=full, kg_volume=kg)  # fmt: skip
 
     # ---- 2026-12-21 what the screen shows next to the stored lines ---------------------------------------------------
     def view(
@@ -527,7 +589,7 @@ class RevenueReportBusiness(BaseBusiness[RevenueReport]):
         result: dict[int, list[Costsheet]] = {}
         for x in lines:
             code = oc_key(x.item_code)
-            if x.source != MISSING or is_ht(x.kind) or not code:
+            if x.source != MISSING or file_only(x.kind) or not code:
                 continue
             customer = oc_key(x.customer)
             found = [s for s in open_ if oc_key(s.tcfno) == code and (not customer or oc_key(s.customer_name) == customer)]
@@ -566,6 +628,8 @@ class RevenueReportBusiness(BaseBusiness[RevenueReport]):
             ("Doanh thu hàng nhận gia công", a.job_revenue, b.job_revenue),
             ("Chênh lệch DT nhận gia công", a.job_gp, b.job_gp), ("Tổng doanh thu", a.grand_total, b.grand_total),
         ]  # fmt: skip
+        if a.kg_volume or b.kg_volume:  # 2026-12-22 (d) BR-214: NGC se volume of the weaving report
+            pairs.insert(1, ("Sản lượng GC công đoạn (kg)", a.kg_volume, b.kg_volume))
         labels = ("Nhân công", "Khấu hao", "Điện", "Vật tư", "CPQL", "Hóa chất", "Nhiên liệu", "GC ngoài")
         fields = ("labor", "depreciation", "power", "material", "overhead", "chemical", "fuel", "outsourcing")
         pairs += [(label, getattr(a.items, f), getattr(b.items, f)) for label, f in zip(labels, fields, strict=True)]
@@ -577,7 +641,8 @@ class RevenueReportBusiness(BaseBusiness[RevenueReport]):
         def group(lines: Sequence[RevenueLine]) -> dict[str, list[RevenueLine]]:
             found: dict[str, list[RevenueLine]] = {}
             for x in lines:
-                found.setdefault(oc_key(x.oc_no), []).append(x)
+                key = f"{NGC_SE}|{oc_key(x.item_code)}" if is_ngc_se(x.kind) else oc_key(x.oc_no)  # BR-213: no OC
+                found.setdefault(key, []).append(x)
             return found
 
         ga, gb = group(a), group(b)

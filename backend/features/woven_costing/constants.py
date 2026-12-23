@@ -269,6 +269,8 @@ COL_VOL_CUSTOMER: Final = ("Khách hàng", "Buyer")
 COL_VOL_PROCESS: Final = ("Quy trình", "Proces", "Process")
 COL_VOL_MATERIAL: Final = ("Nguyên liệu",)
 COL_VOL_COLOR: Final = ("Cấp màu",)
+COL_VOL_JOB_PRICE: Final = ("Giá nhận GC", "Giá vốn")  # 2026-12-22 (d) BR-213: price received of an NGC se row
+NGC_SE_KIND: Final = "NGC se"  # BR-213
 # the 8 đ/m columns of the plant reports -> UnitCosts fields
 COL_VOL_COSTS: Final = {
     "labor": ("Nhân công",), "depreciation": ("Khấu hao",), "power": ("Điện",), "material": ("Vật tư",),

@@ -50,6 +50,9 @@ class VolumeRow(BaseValueObject):
     material: str = ""
     color_level: str = ""
     unit_costs: UnitCosts | None = None  # đ/m written in the file (OC without a document in the app)
+    # 2026-12-22 (d) BR-213 / BR-214: "NGC se" rows of the weaving report: quantity in kg, đ/kg, price received
+    unit_name: str = "mét"
+    job_price: Decimal | None = None
 
 
 class VolumeFileContent(BaseValueObject):
@@ -88,6 +91,7 @@ class RevenueLine(BaseValueObject):
     outsource_scope: str = ""  # full / công đoạn / ""
     gaps: list[str] = Field(default_factory=list)
     file_values: list[str] | None = None  # process, material, colour level as written in the file (BR-198)
+    unit_name: str = "mét"  # 2026-12-22 (d) BR-214: "mét" / "kg" (NGC se); ``meters`` holds the quantity in that unit
 
     @property
     def priced(self) -> bool:
@@ -107,6 +111,7 @@ class RevenueTotals(BaseValueObject):
     total_revenue: Decimal = ZERO  # company + job (without the job GP)
     items: UnitCosts = Field(default_factory=UnitCosts)
     outsourcing_full: Decimal = ZERO  # 2026-12-21 BR-199 "GC ngoài _ toàn quy trình" (the rest = "công đoạn")
+    kg_volume: Decimal = ZERO  # 2026-12-22 (d) BR-214 "Sản lượng GC công đoạn" (kg lines); ``meters`` = mét lines
 
     @property
     def grand_total(self) -> Decimal:

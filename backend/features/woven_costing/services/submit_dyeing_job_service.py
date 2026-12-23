@@ -58,7 +58,7 @@ class SubmitDyeingJobService(BaseService[DyeingJobActionRequest, DyeingJobRespon
             self._mailer or self.mailer,
             emails.resolve,
             emails.job_waiting(job, access.display_name(user), saved_address(access.username(user))),  # BR-192/193
-            lambda book: emails.waiting_recipients(emails.approvers(book, team), book, access.username(user)),
+            lambda book: emails.waiting_recipients(emails.job_approvers(book, team), book, access.username(user)),
             access.username(user),
             access.display_name(user),
             keep_actor=True,

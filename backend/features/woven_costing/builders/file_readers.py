@@ -37,6 +37,7 @@ from backend.features.woven_costing.constants import (
     COL_VOL_COSTS,
     COL_VOL_CUSTOMER,
     COL_VOL_ITEM,
+    COL_VOL_JOB_PRICE,
     COL_VOL_KG,
     COL_VOL_KIND,
     COL_VOL_MATERIAL,
@@ -46,6 +47,7 @@ from backend.features.woven_costing.constants import (
     COL_YNAME,
     MAX_FILE_MB,
     MAX_FILE_ROWS,
+    NGC_SE_KIND,
     SPEC_GROUP_FIELDS,
     STD_COLUMNS,
     STD_REQUIRED,
@@ -305,9 +307,15 @@ class ProcessRefFileReaderBuilder(BaseBuilder[ProcessRefFileContent]):
         return ProcessRefFileContent(file_name=self.file.filename, sheets=sheets, rows=records, skipped=skipped)
 
 
+def is_ngc_se(kind: str) -> bool:
+    """BR-213: column "Loại hàng" = "NGC se" (case and spaces ignored)."""
+    return "".join((kind or "").upper().split()) == "".join(NGC_SE_KIND.upper().split())
+
+
 class VolumeFileReaderBuilder(BaseBuilder[VolumeFileContent]):
     """F-13 (2026-12-02): first sheet, row 1 = header; OC and Sản lượng required (BR-120). An OC written twice is summed;
-    the 8 đ/m columns are read only when at least one of them has a number."""
+    the 8 đ/m columns are read only when at least one of them has a number. 2026-12-22 (d) BR-213: a row whose
+    "Loại hàng" is "NGC se" needs no OC; its quantity is kg, prices đ/kg, "Giá nhận GC" read; each row kept apart."""
 
     def __init__(self, file: UploadedFileDTO) -> None:
         self.file = file
@@ -328,24 +336,33 @@ class VolumeFileReaderBuilder(BaseBuilder[VolumeFileContent]):
         texts = {"item_code": column(COL_VOL_ITEM), "kind": column(COL_VOL_KIND),
                  "customer": column(COL_VOL_CUSTOMER), "process": column(COL_VOL_PROCESS),
                  "material": column(COL_VOL_MATERIAL), "color_level": column(COL_VOL_COLOR)}  # fmt: skip
-        kg_i = column(COL_VOL_KG)
+        kg_i, job_i = column(COL_VOL_KG), column(COL_VOL_JOB_PRICE)
+        kind_i = texts["kind"]
         cost_i = {field: column(names) for field, names in COL_VOL_COSTS.items()}
         found: dict[str, VolumeRow] = {}
         errors: list[str] = []
         for number, row in enumerate(rows[1:] if self.has_columns else [], start=2):
             oc = " ".join(text(cell(row, oc_i)).split()).rstrip(",")
-            if not oc:
+            se = is_ngc_se(text(cell(row, kind_i)))
+            if not oc and not se:
                 continue
             meters = parse_decimal(cell(row, meters_i))
             if meters is None or meters <= 0:
                 errors.append(f"Dòng {number}: sản lượng phải là số lớn hơn 0.")
+                continue
+            if se and not text(cell(row, texts["item_code"])).strip():
+                errors.append(f"Dòng {number}: hàng NGC se cần ghi tên sợi ở cột Mặt hàng.")
                 continue
             costs = {f: parse_decimal(cell(row, i)) for f, i in cost_i.items()}
             unit = UnitCosts(**{f: v or Decimal(0) for f, v in costs.items()}) if any(costs.values()) else None
             kg = parse_decimal(cell(row, kg_i))
             key = "".join(oc.upper().split())
             values = {f: " ".join(text(cell(row, i)).split()) for f, i in texts.items()}
-            if key in found:  # same OC twice: quantities summed, first texts / prices kept
+            if se:  # BR-213: kg, đ/kg, price received; never summed with another row
+                values["kind"] = NGC_SE_KIND
+                found[f"#NGCSE{number}"] = VolumeRow(oc_no=oc, meters=meters, kg=kg, unit_costs=unit, unit_name="kg",
+                                                     job_price=parse_decimal(cell(row, job_i)), **values)  # fmt: skip
+            elif key in found:  # same OC twice: quantities summed, first texts / prices kept
                 old = found[key]
                 found[key] = old.model_copy(update={"meters": old.meters + meters,
                                                     "kg": (old.kg or 0) + kg if kg is not None else old.kg})  # fmt: skip

@@ -2656,4 +2656,17 @@ EN_TEXTS: Final[dict[str, str]] = {
     '🔎 Kiểm của ngành: {text_line}': '🔎 Factory check: {text_line}',
     '🔴 Không gửi được': '🔴 Failed',
     '🟢 Đã gửi': '🟢 Sent',
+    # 2026-12-22 (d) báo cáo doanh thu ngành Dệt HCM (BR-212..BR-216)
+    ' (đ/ĐVT)': ' (VND/unit)',
+    ' (theo phiếu)': ' (from the costsheet)',
+    'Chưa có giá nhận GC': 'No job price received',
+    'Dòng {number}: hàng NGC se cần ghi tên sợi ở cột Mặt hàng.': 'Row {number}: twisting job goods (NGC se) need the yarn name in the Item column.',
+    'Dòng 🟦 là hàng gia công se (NGC se): sản lượng tính bằng kg, đơn giá đ/kg. Quy trình ghi "(theo phiếu)" là app tự ghi theo phiếu vì file để trống.': 'Rows marked 🟦 are twisting job goods (NGC se): output in kg, prices in VND/kg. A process ending "(from the costsheet)" was written by the app because the file left it empty.',
+    'Giá nhận GC': 'Job price received',
+    'Hàng NGC': 'Job items',
+    'Hàng NGC se: nhập đơn giá trong file sản lượng': 'Twisting job goods (NGC se): enter the prices in the output file',
+    'NGC se': 'Twisting job (NGC se)',
+    'Sản lượng GC công đoạn': 'Stage job output',
+    'Sản lượng dệt': 'Weaving output',
+    'Tổng đ/ĐVT': 'Total VND/unit',
 }  # fmt: skip
