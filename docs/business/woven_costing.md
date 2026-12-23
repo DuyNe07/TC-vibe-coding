@@ -3928,6 +3928,12 @@ Email (2026-12-03, người dùng "ok" toàn bộ đề xuất): nhóm menu "Ph�
 - Mở rộng 2026-12-22 (e) (Trưởng team Gia công nhuộm duyệt mọi phiếu gia công): BR-217 mới, BR-53 sửa; AC-284.
   Người dùng báo màn "Việc chờ tôi" của trưởng team Gia công nhuộm trống vì phiếu chờ duyệt đều do Sales FS lập;
   người dùng "Đồng ý, sửa".
+- Sửa lỗi 2026-12-23 (BR-86, sợi carbon trong bảng Dòng Se): người dùng "Đồng ý, sửa đi".
+  - Giả định (triển khai): sợi của mã vải đã ghép sẵn carbon với sợi chính (tên có dấu "+", ví dụ
+    "WHITE C 20D + DTY 75D/36F/1") là một dòng Se riêng "75D + CB", SL = tổng SL Se ước tính các phần của chính sợi đó;
+    không gộp vào sợi 75D thường (EM04150201: "75D + CB" 8,91 kg và "75D" 969,85 kg, trước đây 1 dòng 978,76 kg).
+  - Giả định (triển khai): sợi carbon là một sợi riêng của mã vải vẫn ghép với sợi chính khớp chiều dài nhất như trước,
+    ưu tiên sợi chính chưa có carbon.
 
 ## 11. Implementation map (filled by the AI)
 | Spec item | Code |

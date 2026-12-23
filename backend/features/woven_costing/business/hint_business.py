@@ -158,20 +158,34 @@ class HintBusiness(BaseBusiness[Decimal]):
         ]
         return " + ".join(parts)
 
+    def is_carbon_yarn(self, line: YarnLine) -> bool:
+        """BR-86 / BR-100 a: a carbon yarn by name. The main part of a fabric yarn already made of several yarns
+        ("DTY 75D" of "WHITE C 20D + DTY 75D/36F/1") is not carbon (fix 2026-12-23)."""
+        cones = ConeBusiness()
+        if line.yarn_name and "+" in line.source_yarn_name:
+            return cones.minor_kind(line.yarn_name) == CARBON
+        return cones.minor_kind(f"{line.yarn_name} {line.source_yarn_name}") == CARBON
+
     def carbon_partners(
         self, ticked: list[tuple[YarnLine, str, int | None, Decimal]]
     ) -> tuple[dict[int, list[int]], set[int]]:
         """BR-86 (fix 2026-12-03, user choice 1a): a carbon yarn ticked Se (BR-100 a names) is twisted with the main
         yarn line of the same direction and twist whose length matches best (main kg × carbon count ÷ main count
-        nearest the carbon kg, like BR-100 c). Returns (main index -> carbon indexes, carbon indexes joined)."""
-        cones, counts = ConeBusiness(), CountBusiness()
+        nearest the carbon kg, like BR-100 c). A carbon yarn that is part of a fabric yarn already made of several yarns
+        stays with the main part of that same fabric yarn; a separate carbon yarn takes a main yarn without carbon
+        first (fix 2026-12-23). Returns (main index -> carbon indexes, carbon indexes joined)."""
+        counts = CountBusiness()
 
         def converted(count: str) -> Decimal | None:
             value = counts.formula(count).value
             return value if value and value > 0 else None
 
-        carbon = {i for i, (line, *_) in enumerate(ticked)
-                  if cones.minor_kind(f"{line.yarn_name} {line.source_yarn_name}") == CARBON}  # fmt: skip
+        carbon = {i for i, (line, *_) in enumerate(ticked) if self.is_carbon_yarn(line)}
+
+        def same_yarn(i: int, c: int) -> bool:
+            main, minor = ticked[i][0], ticked[c][0]
+            return "+" in minor.source_yarn_name and main.source_yarn_name == minor.source_yarn_name
+
         partners: dict[int, list[int]] = {}
         joined: set[int] = set()
         for c in sorted(carbon):
@@ -180,6 +194,8 @@ class HintBusiness(BaseBusiness[Decimal]):
                      if i not in carbon and other.direction == line.direction and t == twist]  # fmt: skip
             if not mains:
                 continue
+            blended = {i for i in mains for k in carbon if same_yarn(i, k)}
+            mains = [i for i in mains if same_yarn(i, c)] or [i for i in mains if i not in blended] or mains
             mine = converted(count)
 
             def distance(i: int, mine: Decimal | None = mine, qty: Decimal = qty) -> Decimal:
