@@ -1,0 +1,66 @@
+"""Screen 4: the window "Việc định kỳ"."""
+
+import streamlit as st
+
+from backend.features.so_tasks import SoTasksController
+from backend.features.so_tasks.dto.common_dto import FormOptionsDTO, Priority
+from backend.features.so_tasks.dto.recurring_dto import RecurringRowDTO, SaveRecurringRequest
+from frontend.features.so_tasks.components.dialog_state import Window
+from frontend.features.so_tasks.components.display import member_labels
+from frontend.features.so_tasks.components.feedback import finish, guarded
+from frontend.features.so_tasks.components.task_fields import (
+    DESCRIPTION_MAX,
+    hours_input,
+    person_input,
+    priority_input,
+)
+
+RECURRING_TITLE_MAX = 180
+
+
+@st.dialog("Việc định kỳ", width="large", icon=":material/event_repeat:")
+def recurring_window(window: Window, feature: SoTasksController, options: FormOptionsDTO) -> None:
+    item: RecurringRowDTO | None = window.data["item"]
+    people = member_labels(options.members)
+    if item is not None:
+        people.setdefault(item.assignee_id, item.assignee_name)
+    title = st.text_input(
+        "Tên việc", item.title if item else "", max_chars=RECURRING_TITLE_MAX, key=window.key("title")
+    )
+    left, right = st.columns(2)
+    with left:
+        assignee_id = person_input(people, item.assignee_id if item else None, key=window.key("assignee"))
+        priority = priority_input(item.priority if item else Priority.MEDIUM, key=window.key("priority"))
+    with right:
+        due_day = st.number_input(
+            "Ngày hạn hằng tháng",
+            min_value=1,
+            max_value=31,
+            value=item.due_day if item else 1,
+            step=1,
+            key=window.key("due_day"),
+        )
+        hours = hours_input(item.estimated_hours if item else None, key=window.key("hours"))
+    description = st.text_area(
+        "Mô tả", item.description if item else "", max_chars=DESCRIPTION_MAX, key=window.key("description")
+    )
+    is_active = st.toggle("Còn áp dụng", item.is_active if item else True, key=window.key("active"))
+    st.caption("Thay đổi chỉ áp dụng cho việc sinh ra sau này.")
+    if not st.button("Lưu", type="primary", key=window.key("save")):
+        return
+    if assignee_id is None:
+        st.warning("Hãy chọn người làm.")
+        return
+    request = SaveRecurringRequest(
+        recurring_id=item.id if item else None,
+        title=title,
+        description=description,
+        assignee_id=assignee_id,
+        due_day=due_day,
+        priority=priority,
+        estimated_hours=hours,
+        is_active=is_active,
+    )
+    result = guarded(lambda: feature.save_recurring(request))
+    if result is not None:
+        finish(window.page, result.message)

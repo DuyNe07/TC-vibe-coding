@@ -1,0 +1,104 @@
+"""Stored entities (section 4 of the business document)."""
+
+import datetime as dt
+from decimal import Decimal
+
+from pydantic import Field
+
+from backend.core.base import BaseEntity
+from backend.features.so_tasks.models.enums import DateKind, Priority, ProjectStatus, TaskCategory, TaskStatus
+
+
+class Member(BaseEntity):
+    username: str = Field(min_length=1, max_length=50)
+    full_name: str = Field(min_length=1, max_length=100)
+    email: str = Field(default="", max_length=200)
+    receives_reminder: bool = True
+    receives_summary: bool = False
+    sort_order: int = Field(default=1, ge=1, le=999)
+    is_active: bool = True
+
+    @property
+    def login(self) -> str:
+        """Username as compared with the account: trimmed, case-insensitive."""
+        return self.username.strip().casefold()
+
+
+class Project(BaseEntity):
+    name: str = Field(min_length=3, max_length=200)
+    description: str = Field(default="", max_length=2000)
+    start_date: dt.date
+    end_date: dt.date
+    status: ProjectStatus = ProjectStatus.ACTIVE
+
+
+class Task(BaseEntity):
+    title: str = Field(min_length=3, max_length=200)
+    description: str = Field(default="", max_length=2000)
+    category: TaskCategory
+    project_id: str | None = None
+    recurring_id: str | None = None
+    period: str = ""  # "YYYY-MM" of a recurring task
+    assignee_id: str
+    created_by: str = ""  # username; empty = created by the app (recurring) or by system code
+    created_by_name: str = ""
+    planned_date: dt.date
+    due_date: dt.date
+    status: TaskStatus = TaskStatus.TODO
+    waiting_for: str = Field(default="", max_length=200)
+    priority: Priority = Priority.MEDIUM
+    estimated_hours: Decimal | None = Field(default=None, gt=0, le=200)
+    completed_date: dt.date | None = None
+
+    @property
+    def is_open(self) -> bool:
+        return self.status in (TaskStatus.TODO, TaskStatus.DOING, TaskStatus.WAITING)
+
+    @property
+    def is_cancelled(self) -> bool:
+        return self.status == TaskStatus.CANCELLED
+
+
+class TaskNote(BaseEntity):
+    task_id: str
+    author: str  # name shown on screen
+    author_username: str = ""
+    written_at: dt.datetime
+    content: str = Field(min_length=1, max_length=2000)
+
+
+class DateChange(BaseEntity):
+    task_id: str
+    kind: DateKind
+    old_date: dt.date
+    new_date: dt.date
+    reason: str = Field(default="", max_length=500)
+    changed_by: str = ""  # username
+    changed_by_name: str = ""
+    changed_at: dt.datetime
+    batch: str  # one code for every change of one click (UC-06)
+    is_undone: bool = False
+
+
+class RecurringTask(BaseEntity):
+    title: str = Field(min_length=3, max_length=180)
+    description: str = Field(default="", max_length=2000)
+    assignee_id: str
+    due_day: int = Field(ge=1, le=31)
+    priority: Priority = Priority.MEDIUM
+    estimated_hours: Decimal | None = Field(default=None, gt=0, le=200)
+    is_active: bool = True
+
+
+class Holiday(BaseEntity):
+    date: dt.date
+    name: str = Field(min_length=1, max_length=100)
+
+
+class TaskLink(BaseEntity):
+    task_id: str
+    name: str = Field(min_length=1, max_length=100)
+    address: str = Field(min_length=1, max_length=2000)
+    added_by: str = ""  # username
+    added_by_name: str = ""
+    added_at: dt.datetime

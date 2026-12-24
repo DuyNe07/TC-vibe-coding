@@ -1,0 +1,101 @@
+"""DTOs shared by several use cases, and the lists of values the pages show."""
+
+import datetime as dt
+
+from backend.core.base import BaseDTO, BaseResponseDTO
+from backend.features.so_tasks.models.enums import (
+    DateKind,
+    MoveMode,
+    Priority,
+    ProjectStatus,
+    RoleCode,
+    TaskCategory,
+    TaskGroup,
+    TaskStatus,
+)
+
+__all__ = [
+    "DateKind",
+    "FormOptionsDTO",
+    "MemberOptionDTO",
+    "MessageResponse",
+    "MoveMode",
+    "PersonTodayDTO",
+    "Priority",
+    "ProjectOptionDTO",
+    "ProjectStatus",
+    "RoleCode",
+    "TaskCategory",
+    "TaskGroup",
+    "TaskRowDTO",
+    "TaskStatus",
+]
+
+
+class MessageResponse(BaseResponseDTO):
+    message: str
+    count: int = 0
+
+
+class MemberOptionDTO(BaseDTO):
+    id: str
+    username: str
+    full_name: str
+
+
+class ProjectOptionDTO(BaseDTO):
+    id: str
+    name: str
+
+
+class FormOptionsDTO(BaseDTO):
+    """Who is looking and what they may choose in the forms."""
+
+    is_manager: bool
+    is_member: bool
+    my_member_id: str | None
+    my_name: str
+    members: list[MemberOptionDTO]
+    projects: list[ProjectOptionDTO]
+    today: dt.date
+    default_planned_date: dt.date  # today, or the next working day (UC-02)
+
+
+class TaskRowDTO(BaseDTO):
+    id: str
+    title: str
+    description: str
+    category: TaskCategory
+    project_id: str | None
+    project_name: str
+    assignee_id: str
+    assignee_name: str
+    created_by_name: str
+    planned_date: dt.date
+    due_date: dt.date
+    status: TaskStatus
+    waiting_for: str
+    priority: Priority
+    estimated_hours: float | None
+    completed_date: dt.date | None
+    is_late: bool
+    days_late: int
+    plan_after_due: bool
+    move_count: int
+    is_mine: bool
+    can_edit_all: bool  # BR-08 every field (a member never changes the assignee)
+    can_edit_plan: bool  # planned date, status, waiting for
+    can_cancel: bool  # BR-09
+
+
+class PersonTodayDTO(BaseDTO):
+    """One person today (BR-34)."""
+
+    member_id: str
+    full_name: str
+    hours: float
+    limit_hours: float
+    overloaded: bool
+    late_count: int
+    open_count: int
+    tasks: list[TaskRowDTO]  # late and today
