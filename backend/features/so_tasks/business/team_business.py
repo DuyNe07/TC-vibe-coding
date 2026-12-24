@@ -32,9 +32,7 @@ class TeamBusiness(BaseBusiness[Task]):
 
     def people_today(self, member_id: str | None) -> list[PersonToday]:
         """BR-34 the active team (or the chosen person) in the order of the settings screen."""
-        if not self.board.viewer.is_manager:
-            return []
-        return [self._today(person) for person in self.week.people(member_id)]
+        return [self._today(m) for m in self.board.team() if member_id in (None, m.id)]
 
     def _today(self, person: Member) -> PersonToday:
         tasks = [t for t in self.board.data.tasks if t.assignee_id == person.id]

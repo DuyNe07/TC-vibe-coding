@@ -4,7 +4,14 @@ import datetime as dt
 
 from backend.core.base import BaseValueObject
 from backend.features.so_tasks.models.entities import DateChange, Member, Project, Task, TaskLink
-from backend.features.so_tasks.models.enums import Priority, ProjectStatus, TaskCategory, TaskStatus
+from backend.features.so_tasks.models.enums import (
+    Priority,
+    ProjectStatus,
+    RepeatKind,
+    TaskCategory,
+    TaskStatus,
+    Weekday,
+)
 
 
 class Viewer(BaseValueObject):
@@ -132,7 +139,9 @@ class RecurringValues(BaseValueObject):
     title: str = ""
     description: str = ""
     assignee_id: str | None = None
+    repeat: RepeatKind = RepeatKind.MONTHLY
     due_day: int | None = None
+    due_weekday: Weekday | None = None
     priority: Priority = Priority.MEDIUM
     estimated_hours: float | None = None
     is_active: bool = True

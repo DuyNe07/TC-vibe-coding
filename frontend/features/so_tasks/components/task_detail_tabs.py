@@ -189,18 +189,23 @@ def _link(window: Window, feature: SoTasksController, link: LinkDTO) -> None:
 # ---- Ghi chú ----
 def notes_tab(window: Window, feature: SoTasksController, detail: TaskDetailResponse) -> None:
     _show_done(window, "notes")
-    number = window.note("notes.count", 0)
-    content = st.text_area("Ghi chú mới", max_chars=2000, key=window.key(f"note.{number}"))
-    if st.button("Gửi ghi chú", icon=":material/send:", key=window.key("add_note")):
-        result = guarded(lambda: feature.add_note(AddNoteRequest(task_id=detail.task.id, content=content)))
-        if result is not None:
-            _done(window, "notes", result.message)
+    if detail.can_add_note:
+        _new_note(window, feature, detail.task.id)
     if not detail.notes:
         st.caption("Chưa có ghi chú nào.")
     for note in detail.notes:
         with st.container(border=True, gap="xsmall"):
             st.caption(f"{md_escape(note.author)} · {datetime_text(note.written_at)}")
             st.text(note.content)
+
+
+def _new_note(window: Window, feature: SoTasksController, task_id: str) -> None:
+    number = window.note("notes.count", 0)
+    content = st.text_area("Ghi chú mới", max_chars=2000, key=window.key(f"note.{number}"))
+    if st.button("Gửi ghi chú", icon=":material/send:", key=window.key("add_note")):
+        result = guarded(lambda: feature.add_note(AddNoteRequest(task_id=task_id, content=content)))
+        if result is not None:
+            _done(window, "notes", result.message)
 
 
 # ---- Lịch sử đổi ngày ----

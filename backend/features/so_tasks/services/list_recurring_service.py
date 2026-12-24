@@ -1,4 +1,4 @@
-"""UC-13: the recurring declarations and their next deadline (BR-04, BR-19)."""
+"""UC-13: the recurring declarations and their next deadline (BR-19, BR-37, BR-38)."""
 
 import datetime as dt
 
@@ -6,7 +6,9 @@ from backend.core.base import BaseService, EmptyRequest
 from backend.features.so_tasks.builders.list_builders import RecurringListBuilder
 from backend.features.so_tasks.business.board_business import BoardBusiness
 from backend.features.so_tasks.business.recurring_business import RecurringBusiness
-from backend.features.so_tasks.dto.recurring_dto import RecurringListResponse
+from backend.features.so_tasks.dto.recurring_dto import ListRecurringRequest, RecurringListResponse
+from backend.features.so_tasks.models.entities import RecurringTask
+from backend.features.so_tasks.models.enums import RepeatKind, Weekday
 from backend.features.so_tasks.models.views import RecurringView
 from backend.features.so_tasks.repositories.master_repositories import RecurringTaskRepository
 from backend.features.so_tasks.repositories.workspace_data import load_workspace, vietnam_today
@@ -18,9 +20,9 @@ class ListRecurringService(BaseService[EmptyRequest, RecurringListResponse]):
 
     def execute(self, request: EmptyRequest) -> RecurringListResponse:
         board = BoardBusiness(load_workspace(), self.current_user, self.today)
-        board.ensure_manager()
+        board.ensure_reader(team_view=isinstance(request, ListRecurringRequest) and request.team_view)
         business = RecurringBusiness(board)
-        items = sorted(RecurringTaskRepository().list_all(), key=lambda r: (r.due_day, r.title.casefold()))
+        items = sorted(RecurringTaskRepository().list_all(), key=_order)
         names = {m.id: m.full_name for m in board.data.members}
         self.logger.info("UC-13 %s recurring declarations", len(items))
         return RecurringListBuilder(
@@ -34,3 +36,9 @@ class ListRecurringService(BaseService[EmptyRequest, RecurringListResponse]):
                 for item in items
             ],
         ).build()
+
+
+def _order(item: RecurringTask) -> tuple[bool, int, str]:
+    """Monthly ones by day, then weekly ones by weekday."""
+    weekly = item.repeat == RepeatKind.WEEKLY
+    return weekly, list(Weekday).index(item.due_weekday) if weekly else item.due_day, item.title.casefold()

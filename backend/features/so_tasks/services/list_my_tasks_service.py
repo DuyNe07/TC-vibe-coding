@@ -23,6 +23,8 @@ class ListMyTasksService(BaseService[ListMyTasksRequest, MyTasksResponse]):
         scope = team.scope(whole_team=whole_team, member_id=request.member_id)
         found = [t for t in scope if board.day.matches(t, request.category, request.status, request.keyword)]
         groups = board.day.grouped(found)
+        if request.team_view:
+            board.ensure_reader(team_view=True)
         self.logger.info("UC-01 %s tasks for member %s, team=%s", len(found), board.viewer.member_id, whole_team)
         return MyTasksResponseBuilder(
             board.options(),
@@ -30,5 +32,5 @@ class ListMyTasksService(BaseService[ListMyTasksRequest, MyTasksResponse]):
             [GroupView(code=c, label=GROUP_LABELS[c], tasks=board.views(tasks)) for c, tasks in groups.items()],
             [t.id for t in board.day.ordered(t for tasks in groups.values() for t in tasks)],
             team.summary(scope),
-            team.people_today(request.member_id) if whole_team else [],
+            team.people_today(request.member_id) if whole_team or request.team_view else [],
         ).build()

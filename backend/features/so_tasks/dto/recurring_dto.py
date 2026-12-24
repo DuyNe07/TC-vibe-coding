@@ -2,9 +2,13 @@
 
 import datetime as dt
 
-from backend.core.base import BaseDTO, BaseRequestDTO, BaseResponseDTO
+from backend.core.base import BaseDTO, BaseRequestDTO, BaseResponseDTO, EmptyRequest
 from backend.features.so_tasks.dto.common_dto import FormOptionsDTO
-from backend.features.so_tasks.models.enums import Priority
+from backend.features.so_tasks.models.enums import Priority, RepeatKind, Weekday
+
+
+class ListRecurringRequest(EmptyRequest):
+    team_view: bool = False  # BR-37: ask to look only, open to every member
 
 
 class RecurringRowDTO(BaseDTO):
@@ -13,7 +17,9 @@ class RecurringRowDTO(BaseDTO):
     description: str
     assignee_id: str
     assignee_name: str
+    repeat: RepeatKind = RepeatKind.MONTHLY
     due_day: int
+    due_weekday: Weekday | None = None
     next_due_date: dt.date | None = None
     priority: Priority
     estimated_hours: float | None
@@ -30,7 +36,9 @@ class SaveRecurringRequest(BaseRequestDTO):
     title: str = ""
     description: str = ""
     assignee_id: str | None = None
-    due_day: int | None = None
+    repeat: RepeatKind = RepeatKind.MONTHLY
+    due_day: int | None = None  # monthly
+    due_weekday: Weekday | None = None  # weekly
     priority: Priority = Priority.MEDIUM
     estimated_hours: float | None = None
     is_active: bool = True

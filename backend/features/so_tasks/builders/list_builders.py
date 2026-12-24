@@ -47,7 +47,17 @@ class RecurringListBuilder(BaseBuilder[RecurringListResponse]):
         self.items = items
 
     def build(self) -> RecurringListResponse:
-        fields = {"id", "title", "description", "assignee_id", "due_day", "priority", "is_active"}
+        fields = {
+            "id",
+            "title",
+            "description",
+            "assignee_id",
+            "repeat",
+            "due_day",
+            "due_weekday",
+            "priority",
+            "is_active",
+        }
         return RecurringListResponse(
             options=FormOptionsBuilder(self.options).build(),
             items=[

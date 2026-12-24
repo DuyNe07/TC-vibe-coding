@@ -1,4 +1,4 @@
-"""UC-08: one task with its notes, date history and links (BR-07)."""
+"""UC-08: one task with its notes, date history and links (BR-07, BR-37)."""
 
 import datetime as dt
 
@@ -23,7 +23,8 @@ class GetTaskService(BaseService[GetTaskRequest, TaskDetailResponse]):
 
     def execute(self, request: GetTaskRequest) -> TaskDetailResponse:
         board = BoardBusiness(load_workspace(), self.current_user, self.today)
-        task = board.visible_task(request.task_id)
+        read = board.readable_task if request.team_view else board.visible_task
+        task = read(request.task_id)
         links = TaskLinkRepository().of_task(task.id)
         rule, web = LinkAccessRule(), LinkBusiness()
         self.logger.info("UC-08 task %s opened by %s", task.id, board.viewer.username)
@@ -34,6 +35,7 @@ class GetTaskService(BaseService[GetTaskRequest, TaskDetailResponse]):
             DateChangeRepository().of_task(task.id),
             links,
             can_add_link=rule.is_satisfied_by(LinkAccess(viewer=board.viewer, task=task)),
+            can_add_note=board.may_write_note(task),
             removable={x.id for x in links if rule.is_satisfied_by(LinkAccess(viewer=board.viewer, link=x))},
             web={x.id for x in links if web.is_web(x.address)},
         ).build()

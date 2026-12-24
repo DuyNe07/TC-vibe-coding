@@ -27,6 +27,21 @@ class Priority(StrEnum):
     LOW = "Thấp"
 
 
+class RepeatKind(StrEnum):
+    MONTHLY = "Hằng tháng"
+    WEEKLY = "Hằng tuần"
+
+
+class Weekday(StrEnum):
+    """The working days, Monday first (BR-38)."""
+
+    MONDAY = "Thứ 2"
+    TUESDAY = "Thứ 3"
+    WEDNESDAY = "Thứ 4"
+    THURSDAY = "Thứ 5"
+    FRIDAY = "Thứ 6"
+
+
 class ProjectStatus(StrEnum):
     ACTIVE = "Đang làm"
     DONE = "Hoàn thành"

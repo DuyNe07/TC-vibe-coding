@@ -22,6 +22,7 @@ class ListMyTasksRequest(BaseRequestDTO):
     keyword: str = ""
     whole_team: bool = False  # BR-30: only counts for a manager, a member always gets their own tasks
     member_id: str | None = None  # with whole_team: one person only
+    team_view: bool = False  # BR-37: also give everybody's day, to every member
 
 
 class BoardSummaryDTO(BaseDTO):
@@ -108,6 +109,7 @@ class AddNoteRequest(BaseRequestDTO):
 
 class GetTaskRequest(BaseRequestDTO):
     task_id: str
+    team_view: bool = False  # BR-37: opened from a screen of the whole team, to look only
 
 
 class NoteDTO(BaseDTO):
@@ -140,6 +142,7 @@ class TaskDetailResponse(BaseResponseDTO):
     options: FormOptionsDTO
     task: TaskRowDTO
     can_add_link: bool
+    can_add_note: bool = True
     notes: list[NoteDTO]
     history: list[DateChangeDTO]
     links: list[LinkDTO]
