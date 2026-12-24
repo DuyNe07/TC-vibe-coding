@@ -13,6 +13,7 @@ from backend.features.woven_costing.dto.costsheet_dto import (
     QuotePickDTO,
     TcdnDyeingInputDTO,
 )
+from backend.features.woven_costing.models.approval import GpConfirmation
 from backend.features.woven_costing.models.enums import CostsheetAction, CostsheetStatus, DyePlant
 
 ZERO = Decimal(0)
@@ -94,6 +95,7 @@ class DyeingJobActionRequest(BaseRequestDTO):
     job_id: str
     reason: str = ""
     input: DyeingJobInputDTO | None = None  # submit: the typed cells are saved first
+    gp_warned: bool | None = None  # BR-220 (2026-12-24): the approver saw the low GP window; None = not told
 
 
 class GetDyeingJobRequest(BaseRequestDTO):
@@ -116,6 +118,7 @@ class DyeingJobResponse(BaseResponseDTO):
     team: str = ""
     approved_by_name: str = ""
     approved_at: datetime | None = None
+    gp_confirmation: GpConfirmation | None = None  # BR-221 (2026-12-24)
     return_reason: str = ""
     cancel_reason: str = ""
     copied_from: str = ""
@@ -124,6 +127,7 @@ class DyeingJobResponse(BaseResponseDTO):
     total_quantity: Decimal = ZERO
     total_cost: Decimal = ZERO
     total_revenue: Decimal = ZERO
+    revenue_per_m_usd: Decimal | None = None  # low GP window (2026-12-24)
     gp: Decimal = ZERO
     gp_pct: Decimal = ZERO
     gp_threshold: Decimal = ZERO

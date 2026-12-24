@@ -6,6 +6,7 @@ from decimal import Decimal
 from pydantic import Field
 
 from backend.core.base import BaseEntity, BaseValueObject
+from backend.features.woven_costing.models.approval import GpConfirmation
 from backend.features.woven_costing.models.cost_items import CostItems
 from backend.features.woven_costing.models.costsheet import EDITABLE_STATUSES
 from backend.features.woven_costing.models.costsheet_input import HcmDyeingInput, QuotePick, TcdnDyeingInput
@@ -96,6 +97,7 @@ class DyeingJob(BaseEntity):
     approved_by: str = ""
     approved_by_name: str = ""
     approved_at: datetime | None = None
+    gp_confirmation: GpConfirmation | None = None  # 4.19a (2026-12-24)
     return_reason: str = ""
     cancel_reason: str = ""
     lines: list[DyeingJobLine] = Field(default_factory=list)

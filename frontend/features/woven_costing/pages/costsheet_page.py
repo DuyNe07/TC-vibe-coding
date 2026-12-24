@@ -23,6 +23,7 @@ from backend.features.woven_costing.dto.list_dto import (
     ListCostsheetsRequest,
     StandardProcessRequest,
 )
+from frontend.features.woven_costing.components.approval_table import confirmation_line
 from frontend.features.woven_costing.components.costsheet_chain import (
     demand_chain_tab,
     section_warnings,
@@ -215,6 +216,7 @@ class CostsheetPage(WovenPage):
         if w.copied_from:
             parts.append(f"Sao chép từ {w.copied_from}")
         st.caption(" · ".join(parts))
+        confirmation_line(w)  # BR-221 (2026-12-24)
         status = text(w.status)
         if w.oc_notice:  # BR-170 c (2026-12-09)
             st.warning(w.oc_notice, icon=":material/tag:")

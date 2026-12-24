@@ -95,10 +95,14 @@ from backend.features.woven_costing.dto.language_dto import (
 from backend.features.woven_costing.dto.list_dto import (
     AddCustomerRequest,
     AddCustomerResponse,
+    AverageApprovalsRequest,
+    AverageApprovalsResponse,
     BulkApproveRequest,
     BulkApproveResponse,
     CostsheetListResponse,
     CostsheetOptionsResponse,
+    FilterApprovalsRequest,
+    FilterApprovalsResponse,
     ListCostsheetsRequest,
     MyTasksResponse,
     StandardProcessRequest,
@@ -182,6 +186,7 @@ from backend.features.woven_costing.services.approve_costsheet_service import Ap
 from backend.features.woven_costing.services.approve_costsheets_service import ApproveCostsheetsService
 from backend.features.woven_costing.services.approve_dyeing_job_service import ApproveDyeingJobService
 from backend.features.woven_costing.services.approve_dyeing_jobs_service import ApproveDyeingJobsService
+from backend.features.woven_costing.services.average_approvals_service import AverageApprovalsService
 from backend.features.woven_costing.services.bulk_review_items_service import BulkReviewItemsService
 from backend.features.woven_costing.services.bulk_review_oc_file_service import BulkReviewOcFileService
 from backend.features.woven_costing.services.calculate_chemical_quote_service import CalculateChemicalQuoteService
@@ -222,6 +227,7 @@ from backend.features.woven_costing.services.export_item_quote_service import Ex
 from backend.features.woven_costing.services.export_revenue_compare_service import ExportRevenueCompareService
 from backend.features.woven_costing.services.export_revenue_report_service import ExportRevenueReportService
 from backend.features.woven_costing.services.export_sales_quote_service import ExportSalesQuoteService
+from backend.features.woven_costing.services.filter_approvals_service import FilterApprovalsService
 from backend.features.woven_costing.services.get_chemical_price_list_service import GetChemicalPriceListService
 from backend.features.woven_costing.services.get_chemical_quote_service import GetChemicalQuoteService
 from backend.features.woven_costing.services.get_costsheet_import_service import GetCostsheetImportService
@@ -457,6 +463,14 @@ class WovenCostingController(BaseController):
     def list_my_tasks(self, request: EmptyRequest) -> MyTasksResponse:
         """UC-30 Việc chờ tôi."""
         return ListMyTasksService().handle(request)
+
+    def filter_approvals(self, request: FilterApprovalsRequest) -> FilterApprovalsResponse:
+        """UC-109 Lọc bảng chờ duyệt (BR-218)."""
+        return FilterApprovalsService().handle(request)
+
+    def average_approvals(self, request: AverageApprovalsRequest) -> AverageApprovalsResponse:
+        """UC-109 Số trung bình của các phiếu đang tick (BR-219)."""
+        return AverageApprovalsService().handle(request)
 
     @cached_query
     def list_exchange_rates(self, request: EmptyRequest) -> ExchangeRateListResponse:

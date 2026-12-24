@@ -25,6 +25,7 @@ from backend.features.woven_costing.dto.dyeing_job_dto import (
 )
 from backend.features.woven_costing.dto.email_dto import SendManualEmailRequest
 from backend.features.woven_costing.dto.list_dto import CostsheetOptionsResponse, StandardProcessRequest
+from frontend.features.woven_costing.components.approval_table import confirmation_line, job_row, low_gp_dialog
 from frontend.features.woven_costing.components.costsheet_dyeing import job_line_dyeing
 from frontend.features.woven_costing.components.department_box import department_box
 from frontend.features.woven_costing.components.dialogs import confirm_dialog
@@ -260,6 +261,7 @@ class DyeingJobPage(WovenPage):
         st.caption(f"Người lập: {w.sales_name} ({w.team}) · Người duyệt: {w.approved_by_name or '-'} · Tỷ giá "
                    f"{format_number(w.exchange_rate)} · Bộ định mức {w.norm_set_code or '-'} · Bộ tham số "
                    f"{w.parameter_set_date:%d/%m/%Y}" if w.parameter_set_date else "")  # fmt: skip
+        confirmation_line(w)  # BR-221 (2026-12-24)
         if w.return_reason and w.status == CostsheetStatus.TRA_LAI:
             st.warning(f"Lý do trả lại: {w.return_reason}", icon="↩️")
         if w.copied_from:
@@ -523,13 +525,24 @@ class DyeingJobPage(WovenPage):
 
             confirm_dialog(self.state, self.key(f"recall.{w.id}"), "Rút lại phiếu gia công",
                            f"Rút phiếu gia công {w.job_no} về Nháp để sửa?", "Rút lại", run_recall)  # fmt: skip
+        if approve and w.gp_below:  # BR-220 (2026-12-24)
+
+            def run_low(typed: str | None) -> tuple[str, list[str]]:
+                response = feature.approve_dyeing_job(
+                    DyeingJobActionRequest(job_id=w.id, reason=typed or "", gp_warned=True)
+                )
+                self._replace(response)
+                return with_mail(response)
+
+            low_gp_dialog(self.state, self.key(f"approve_low.{w.id}"), [job_row(w)], 1, run_low, jobs=True)
+            approve = False
         done: DyeingJobResponse | None = None
         if save and typed is not None:
             done = attempt(lambda: feature.save_dyeing_job(DyeingJobInputRequest(job_id=w.id, **typed.model_dump())))
         elif submit:
             done = attempt(lambda: feature.submit_dyeing_job(DyeingJobActionRequest(job_id=w.id, input=typed)))
         elif approve:
-            done = attempt(lambda: feature.approve_dyeing_job(DyeingJobActionRequest(job_id=w.id)))
+            done = attempt(lambda: feature.approve_dyeing_job(DyeingJobActionRequest(job_id=w.id, gp_warned=False)))
         elif copy:
             done = attempt(lambda: feature.copy_dyeing_job(DyeingJobActionRequest(job_id=w.id)))
         elif cancelled:

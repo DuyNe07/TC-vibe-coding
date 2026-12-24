@@ -37,10 +37,12 @@ class ApproveDyeingJobsService(BaseService[BulkApproveRequest, BulkApproveRespon
                 workflow.ensure_pending(job)
                 access.ensure_approve(user, job)
                 workflow.ensure_transition(job, CostsheetStatus.DA_DUYET)
+                warned = None if request.warned_ids is None else job.id in request.warned_ids
+                confirmation = approval.confirm_low_gp(job, warned, who, name, request.reason)  # BR-220, BR-221
             except AppError as exc:
                 failed.append(failed_text(job.job_no, exc.message))
                 continue
-            done = self.repository.update(approval.approved_job(job, who, name))
+            done = self.repository.update(approval.approved_job(job, who, name, confirmation))
             approved.append(job.job_no)
             emails = EmailBusiness()  # BR-148 E-04, one e-mail per order
             outcomes.append(notify(self._mailer or self.mailer, emails.resolve, emails.job_decided(done, True, name),

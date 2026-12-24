@@ -19,6 +19,12 @@ from backend.features.woven_costing.dto.quote_dto import (
     ReviewQuotesRequest,
     UpdateQuoteRequestRequest,
 )
+from frontend.features.woven_costing.components.approval_table import (
+    NO_MATCH,
+    average_tiles,
+    filtered_rows,
+    low_gp_dialog,
+)
 from frontend.features.woven_costing.components.dialogs import confirm_dialog
 from frontend.features.woven_costing.components.email_settings import my_email_box
 from frontend.features.woven_costing.components.flash import show_flash, with_mail
@@ -256,15 +262,18 @@ class MyTasksPage(WovenPage):
 
     # ---- 2026-11-27: approve from the table (UC-47, UC-48, UC-22) ------------------------------------------------
     def _approve_costsheets(self, feature: WovenCostingController, group: TaskGroupDTO) -> None:
-        rows = {r.costsheet_id: r for r in group.rows}
+        left, grid_key = filtered_rows(self, feature, group.code, group.rows, "Tên vải")  # UC-109 (2026-12-24)
+        rows = {r.costsheet_id: r for r in left}
         picked = data_table(
-            [_approval_row(r) for r in group.rows],
+            [_approval_row(r) for r in left],
             column_config=APPROVAL_CONFIG,
             column_order=APPROVAL_COLUMNS,
             selection="multi",
-            key=self.key(f"grid.{group.code}"),
+            key=grid_key,
+            empty_message=NO_MATCH,
         )
         chosen = [rows[str(p["costsheet_id"])] for p in picked]
+        average_tiles(feature, chosen, jobs=False)
         st.caption(
             f"{RED_FLAG} GP% / OP% dưới ngưỡng. Tick nhiều phiếu để duyệt một lần; tick 1 phiếu để trả lại hoặc mở."
         )
@@ -280,7 +289,7 @@ class MyTasksPage(WovenPage):
                 open_costsheet(self, str(one.costsheet_id) if one else "")
         if approve:
             self._confirm_many(
-                "costsheets", "Duyệt costsheet", chosen, lambda: feature.approve_costsheets(_ids(chosen)),
+                "costsheets", "Duyệt costsheet", chosen, feature.approve_costsheets,
                 [f"{r.costsheet_no} v{r.version}: GP% {_pct(r.gp_pct)}, OP% {_pct(r.op_pct)}" for r in chosen],
             )  # fmt: skip
         if give_back and one is not None:
@@ -296,15 +305,18 @@ class MyTasksPage(WovenPage):
                 )  # fmt: skip
 
     def _approve_jobs(self, feature: WovenCostingController, group: TaskGroupDTO) -> None:
-        rows = {r.costsheet_id: r for r in group.rows}
+        left, grid_key = filtered_rows(self, feature, group.code, group.rows, "Tên hàng")  # UC-109 (2026-12-24)
+        rows = {r.costsheet_id: r for r in left}
         picked = data_table(
-            [_job_approval_row(r) for r in group.rows],
+            [_job_approval_row(r) for r in left],
             column_config=JOB_CONFIG,
             column_order=JOB_COLUMNS,
             selection="multi",
-            key=self.key(f"grid.{group.code}"),
+            key=grid_key,
+            empty_message=NO_MATCH,
         )
         chosen = [rows[str(p["id"])] for p in picked]
+        average_tiles(feature, chosen, jobs=True)
         with st.container(horizontal=True, gap="small"):
             approve = st.button(
                 f"Duyệt các phiếu đã chọn ({len(chosen)})" if chosen else "Duyệt các phiếu đã chọn",
@@ -315,12 +327,14 @@ class MyTasksPage(WovenPage):
                 open_job(self, str(one.costsheet_id) if one else "")
         if approve:
             self._confirm_many(
-                "jobs", "Duyệt phiếu gia công", chosen, lambda: feature.approve_dyeing_jobs(_ids(chosen)),
+                "jobs", "Duyệt phiếu gia công", chosen, feature.approve_dyeing_jobs,
                 [f"{r.costsheet_no}: %GP {_pct(r.gp_pct)}" for r in chosen],
             )  # fmt: skip
 
     def _confirm_many(self, what: str, title: str, chosen: list[TaskRowDTO], call: Any, lines: list[str]) -> None:
-        """Hộp xác nhận: the ticked orders with their margins; those with "Cần chú ý" listed apart (BR-102)."""
+        """Hộp xác nhận: the ticked orders with their margins; those with "Cần chú ý" listed apart (BR-102). With a GP%
+        below its threshold: the low GP window instead (BR-220)."""
+        low = [r for r in chosen if r.gp_below]
         notes = [
             f"{r.costsheet_no}{f' v{r.version}' if r.version else ''}: {r.attention}" for r in chosen if r.attention
         ]
@@ -328,15 +342,20 @@ class MyTasksPage(WovenPage):
         if notes:
             question += "\n\nCác phiếu cần chú ý (vẫn duyệt được):"
 
-        def action(_: str | None) -> tuple[str, list[str]]:
-            result = call()
+        def action(reason: str | None) -> tuple[str, list[str]]:
+            result = call(_request(chosen, low, reason))
             return with_mail(result, list(result.failed))
 
+        if low:
+            low_gp_dialog(self.state, self.key(f"approve_low.{what}"), low, len(chosen), action, jobs=what == "jobs",
+                          notes=notes)  # fmt: skip
+            return
         confirm_dialog(self.state, self.key(f"approve_dialog.{what}"), title, question, "Duyệt", action, notes=notes)
 
 
-def _ids(rows: list[TaskRowDTO]) -> BulkApproveRequest:
-    return BulkApproveRequest(ids=[str(r.costsheet_id) for r in rows])
+def _request(rows: list[TaskRowDTO], warned: list[TaskRowDTO], reason: str | None) -> BulkApproveRequest:
+    return BulkApproveRequest(ids=[str(r.costsheet_id) for r in rows],
+                              warned_ids=[str(r.costsheet_id) for r in warned], reason=reason or "")  # fmt: skip
 
 
 def _pct(value: Decimal | None) -> str:
@@ -368,6 +387,7 @@ def _approval_row(r: TaskRowDTO) -> dict[str, Any]:
         "Team": team_text(r.team),
         "Sales": r.sales_name,
         "Khách hàng": r.customer_name,
+        "Số OC": r.oc_no or "",
         "Mã vải": r.tcfno,
         "Tên vải": r.fabric_name,
         "Thị trường": r.market,
@@ -402,7 +422,10 @@ def _job_approval_row(r: TaskRowDTO) -> dict[str, Any]:
         "Số phiếu": r.costsheet_no,
         "Khách hàng": r.customer_name,
         "Số hợp đồng": r.contract_no,
+        "Số OC": r.oc_no or "",
+        "Tên hàng": r.fabric_name or "",
         "Đơn vị gia công": r.dye_plant,
+        "Team": team_text(r.team),
         "Sales": r.sales_name,
         "Ngày tính giá": r.costing_date,
         "Tổng số lượng (m)": r.total_quantity,

@@ -24,17 +24,21 @@ def confirm_dialog(
     reason_label: str | None = None,
     notes: Sequence[str] = (),
     on_done: Callable[[], None] | None = None,
+    table: Callable[[], None] | None = None,
 ) -> None:
     """Open the dialog; on confirm run ``action(reason)`` -> (message, warnings), flash them and reload the page.
+    ``table`` draws a table under the question (the window is then wide).
 
     Business errors stay inside the dialog so the user can fix and retry.
     """
     user = get_current_user()  # the dialog reruns on its own: keep who clicked (permissions, history)
 
-    @st.dialog(title, width="medium")
+    @st.dialog(title, width="large" if table is not None else "medium")
     def _dialog() -> None:
         set_current_user(user)
         st.write(question)
+        if table is not None:
+            table()
         for note in notes:
             st.warning(note, icon="⚠️")
         reason = st.text_area(reason_label, max_chars=500, key=f"{key}.reason") if reason_label else None

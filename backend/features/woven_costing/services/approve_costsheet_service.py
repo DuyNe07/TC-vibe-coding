@@ -3,14 +3,15 @@
 from typing import Any
 
 from backend.core.base import BaseService
+from backend.core.exceptions import AppError
 from backend.features.woven_costing.builders.costsheet_response_builder import CostsheetResponseBuilder
 from backend.features.woven_costing.business.access_business import AccessBusiness
-from backend.features.woven_costing.business.approval_business import ApprovalBusiness
+from backend.features.woven_costing.business.approval_business import ApprovalBusiness, failed_text
 from backend.features.woven_costing.business.costsheet_business import CostsheetBusiness
 from backend.features.woven_costing.business.email_business import EmailBusiness
 from backend.features.woven_costing.business.workflow_business import WorkflowBusiness
 from backend.features.woven_costing.dto.costsheet_dto import CostsheetActionRequest, CostsheetResponse
-from backend.features.woven_costing.exceptions import CostsheetNotFoundError
+from backend.features.woven_costing.exceptions import CostsheetNotFoundError, CostsheetValidationError
 from backend.features.woven_costing.models.enums import CostsheetStatus
 from backend.features.woven_costing.repositories.costing_data import load_costsheet_view
 from backend.features.woven_costing.repositories.costsheet_repository import (
@@ -38,13 +39,18 @@ class ApproveCostsheetService(BaseService[CostsheetActionRequest, CostsheetRespo
         workflow.ensure_transition(sheet, CostsheetStatus.DA_DUYET)
         who, name = access.username(user), access.display_name(user)
         approval = ApprovalBusiness()  # 2026-11-27: shared with UC-47 (approving many)
-        sheet = approval.approved_sheet(sheet, who, name)
+        try:
+            confirmation = approval.confirm_low_gp(sheet, request.gp_warned, who, name, request.reason)  # BR-220
+        except AppError as exc:
+            raise CostsheetValidationError(failed_text(sheet.label, exc.message)) from exc
+        sheet = approval.approved_sheet(sheet, who, name, confirmation)
         approved = sheet
         sheet, closing = approval.close_on_approval(sheet, self.repository.list_all(), who, name)  # BR-170 b
         business = CostsheetBusiness()
         self.repository.save_many([sheet, *business.superseded(sheet, self.repository.versions(sheet.costsheet_no))])
         history = CostsheetHistoryRepository()
-        history.add(approval.approve_history(approved, who, name, request.reason or ""))
+        comment = approval.confirmation_comment(confirmation) if confirmation else request.reason or ""  # BR-221
+        history.add(approval.approve_history(approved, who, name, comment))
         if closing is not None:
             history.add(closing)
         self.logger.info("UC-21 %s approved by %s (closed=%s)", sheet.label, who, closing is not None)

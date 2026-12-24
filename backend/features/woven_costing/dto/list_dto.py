@@ -6,6 +6,7 @@ from decimal import Decimal
 from pydantic import Field
 
 from backend.core.base import BaseDTO, BaseRequestDTO, BaseResponseDTO
+from backend.features.woven_costing.models.approval import ApprovalFilter, GroupAverage
 from backend.features.woven_costing.models.enums import (
     CostsheetStatus,
     DyePlant,
@@ -116,6 +117,14 @@ class TaskRowDTO(BaseDTO):
     contract_no: str | None = None
     total_quantity: Decimal | None = None
     total_revenue: Decimal | None = None
+    # 2026-12-24 filters, averages and low GP window of the approval tables (BR-218..BR-220)
+    exchange_rate: Decimal | None = None
+    sell_vnd: Decimal | None = None  # sell price / average job revenue, đ per metre
+    sell_usd: Decimal | None = None
+    op_vnd: Decimal | None = None
+    gp_threshold: Decimal | None = None
+    oc_nos: list[str] = Field(default_factory=list)
+    item_names: list[str] = Field(default_factory=list)  # fabric code + name / item codes of the job order
     # 2026-12-02 group "Ngành yêu cầu" (BR-113, BR-115)
     department: str | None = None
     request_kind: str | None = None
@@ -146,6 +155,30 @@ class BulkApproveRequest(BaseRequestDTO):
     """UC-47 / UC-48 (2026-11-27): ids of the costsheets / dyeing job orders ticked in "Việc chờ tôi"."""
 
     ids: list[str] = Field(default_factory=list, max_length=200)
+    warned_ids: list[str] | None = None  # BR-220 (2026-12-24): shown in the low GP window; None = not told
+    reason: str = ""  # BR-221: one reason for every low GP document of this approval
+
+
+class FilterApprovalsRequest(BaseRequestDTO):
+    """UC-109 (2026-12-24, BR-218)."""
+
+    rows: list[TaskRowDTO] = Field(default_factory=list)
+    wanted: ApprovalFilter = Field(default_factory=ApprovalFilter)
+
+
+class FilterApprovalsResponse(BaseResponseDTO):
+    rows: list[TaskRowDTO] = Field(default_factory=list)
+
+
+class AverageApprovalsRequest(BaseRequestDTO):
+    """UC-109 (2026-12-24, BR-219): the ticked rows."""
+
+    rows: list[TaskRowDTO] = Field(default_factory=list)
+
+
+class AverageApprovalsResponse(BaseResponseDTO):
+    average: GroupAverage = Field(default_factory=GroupAverage)
+    left_out_text: str = ""
 
 
 class BulkApproveResponse(BaseResponseDTO):

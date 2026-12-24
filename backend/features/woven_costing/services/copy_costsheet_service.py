@@ -52,7 +52,7 @@ class CopyCostsheetService(BaseService[CostsheetActionRequest, CostsheetResponse
                 "copied_from": source.label, "sales_username": access.username(user),
                 "sales_name": access.display_name(user), "team": team, "costing_date": self.today, "oc_no": "",
                 "return_reason": "", "cancel_reason": "", "approved_by": "", "approved_by_name": "",
-                "approved_at": None, "created_by": access.username(user), "created_at": now, "updated_at": now,
+                "approved_at": None, "gp_confirmation": None, "created_by": access.username(user), "created_at": now, "updated_at": now,
             }
         )  # fmt: skip
         business = CostsheetBusiness()

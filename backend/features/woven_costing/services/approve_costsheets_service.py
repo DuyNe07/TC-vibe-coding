@@ -41,15 +41,18 @@ class ApproveCostsheetsService(BaseService[BulkApproveRequest, BulkApproveRespon
                 workflow.ensure_pending(sheet)
                 access.ensure_approve(user, sheet)
                 workflow.ensure_transition(sheet, CostsheetStatus.DA_DUYET)
+                warned = None if request.warned_ids is None else sheet.id in request.warned_ids
+                confirmation = approval.confirm_low_gp(sheet, warned, who, name, request.reason)  # BR-220
             except AppError as exc:
                 failed.append(failed_text(sheet.label, exc.message))
                 continue
-            done = approval.approved_sheet(sheet, who, name)
+            done = approval.approved_sheet(sheet, who, name, confirmation)
             done, closing = approval.close_on_approval(done, self.repository.list_all(), who, name)  # BR-170 b
             versions = self.repository.versions(done.costsheet_no)
             self.repository.save_many([done, *CostsheetBusiness().superseded(done, versions)])
             history = CostsheetHistoryRepository()
-            history.add(approval.approve_history(done, who, name))
+            comment = approval.confirmation_comment(confirmation) if confirmation else ""  # BR-221
+            history.add(approval.approve_history(done, who, name, comment))
             if closing is not None:
                 history.add(closing)
             approved.append(done.label)
