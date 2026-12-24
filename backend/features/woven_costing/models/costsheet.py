@@ -6,6 +6,7 @@ from decimal import Decimal
 from pydantic import Field
 
 from backend.core.base import BaseEntity, BaseValueObject
+from backend.features.woven_costing.models.approval import GpConfirmation
 from backend.features.woven_costing.models.costsheet_input import (
     ConeLine,
     HcmDyeingInput,
@@ -84,6 +85,7 @@ class Costsheet(BaseEntity):
     approved_by: str = ""
     approved_by_name: str = ""
     approved_at: datetime | None = None
+    gp_confirmation: GpConfirmation | None = None  # 4.19a (2026-12-24)
     created_by: str = ""
     yarn_lines: list[YarnLine] = Field(default_factory=list)
     twist_lines: list[TwistLine] = Field(default_factory=list)

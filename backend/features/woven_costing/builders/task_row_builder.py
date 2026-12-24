@@ -5,7 +5,9 @@ from decimal import Decimal
 
 from backend.core.base import BaseBuilder
 from backend.features.woven_costing.builders.demand_chain_builder import DemandChainBuilder
+from backend.features.woven_costing.builders.dyeing_job_builders import revenue_per_m_usd
 from backend.features.woven_costing.dto.list_dto import TaskRowDTO
+from backend.features.woven_costing.models.approval import ApprovalItem
 from backend.features.woven_costing.models.costsheet import Costsheet
 from backend.features.woven_costing.models.dyeing_job import DyeingJob
 
@@ -70,6 +72,14 @@ class TaskRowBuilder(BaseBuilder[TaskRowDTO]):
                 "gp_below": r.gp_below,
                 "op_below": r.op_below,
                 "note": s.note or None,
+                "oc_no": s.oc_no or None,
+                "oc_nos": [s.oc_no] if s.oc_no else [],
+                "item_names": [n for n in (s.tcfno, s.fabric_snapshot.fabric_name) if n],
+                "exchange_rate": s.exchange_rate,
+                "sell_vnd": r.sell_price_vnd if r.calculated else None,
+                "sell_usd": r.sell_price_vnd / s.exchange_rate if r.calculated and s.exchange_rate else None,
+                "op_vnd": r.op if r.calculated else None,
+                "gp_threshold": r.gp_threshold,
             }
         )
 
@@ -84,9 +94,31 @@ class JobTaskRowBuilder(BaseBuilder[TaskRowDTO]):
 
     def build(self) -> TaskRowDTO:
         j, r = self.job, self.job.result
+        oc_nos = list(dict.fromkeys(line.oc_no for line in j.lines if line.oc_no))
+        names = list(dict.fromkeys(line.item_code for line in j.lines if line.item_code))
+        per_m = r.calculated and r.total_quantity > 0
         return TaskRowDTO(
             costsheet_id=j.id, costsheet_no=j.job_no, customer_name=j.customer_name, sales_name=j.sales_name,
             costing_date=j.costing_date, gp_pct=r.gp_pct, reason=self.reason or None, contract_no=j.contract_no or None,
             dye_plant=_text(j.dye_plant), total_quantity=r.total_quantity if r.calculated else None,
             total_revenue=r.total_revenue if r.calculated else None, attention=self.attention, gp_below=r.gp_below,
+            team=j.team, oc_no=", ".join(oc_nos) or None, fabric_name=", ".join(names) or None, oc_nos=oc_nos,
+            item_names=names, order_meters=r.total_quantity if r.calculated else None, exchange_rate=j.exchange_rate,
+            sell_vnd=r.total_revenue / r.total_quantity if per_m else None, sell_usd=revenue_per_m_usd(j),
+            gp_vnd=r.gp / r.total_quantity if per_m else None, gp_threshold=r.gp_threshold,
+        )  # fmt: skip
+
+
+class ApprovalItemBuilder(BaseBuilder[ApprovalItem]):
+    """2026-12-24: a row of an approval table -> what BR-218 / BR-219 work on."""
+
+    def __init__(self, row: TaskRowDTO) -> None:
+        self.row = row
+
+    def build(self) -> ApprovalItem:
+        r = self.row
+        return ApprovalItem(
+            id=r.costsheet_id or "", label=f"{r.costsheet_no} v{r.version}" if r.version else r.costsheet_no or "",
+            sales=r.sales_name or "", team=r.team or "", oc_nos=r.oc_nos, names=r.item_names, meters=r.order_meters,
+            rate=r.exchange_rate, sell=r.sell_vnd, cogs=r.cogs_vnd, gp=r.gp_vnd, op=r.op_vnd,
         )  # fmt: skip

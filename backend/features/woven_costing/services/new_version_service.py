@@ -39,7 +39,7 @@ class NewVersionService(BaseService[CostsheetActionRequest, CostsheetResponse]):
         sheet = latest.model_copy(
             update={
                 "id": uuid4().hex, "version": latest.version + 1, "status": CostsheetStatus.NHAP, "approved_by": "",
-                "approved_by_name": "", "approved_at": None, "return_reason": "", "cancel_reason": "",
+                "approved_by_name": "", "approved_at": None, "gp_confirmation": None, "return_reason": "", "cancel_reason": "",
                 "created_at": now, "updated_at": now,
             }
         )  # fmt: skip

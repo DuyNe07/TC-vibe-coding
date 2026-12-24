@@ -9,6 +9,7 @@ from backend.core.base import BaseDTO, BaseRequestDTO, BaseResponseDTO
 from backend.features.woven_costing.dto.common_dto import WarningDTO
 from backend.features.woven_costing.dto.fabric_dto import FabricSpecsDTO, FabricYarnDTO
 from backend.features.woven_costing.dto.master_dto import ParameterValueDTO
+from backend.features.woven_costing.models.approval import GpConfirmation
 from backend.features.woven_costing.models.enums import (
     CostsheetAction,
     CostsheetStatus,
@@ -255,6 +256,7 @@ class CostsheetActionRequest(BaseRequestDTO):
     costsheet_id: str
     reason: str | None = None
     input: CostsheetInputRequest | None = None
+    gp_warned: bool | None = None  # BR-220 (2026-12-24): the approver saw the low GP window; None = not told
 
 
 class SaveOcRequest(BaseRequestDTO):
@@ -474,6 +476,7 @@ class CostsheetResponse(BaseResponseDTO):
     team: str = ""
     approved_by_name: str = ""
     approved_at: datetime | None = None
+    gp_confirmation: GpConfirmation | None = None  # BR-221 (2026-12-24)
     return_reason: str = ""
     cancel_reason: str = ""
     copied_from: str = ""

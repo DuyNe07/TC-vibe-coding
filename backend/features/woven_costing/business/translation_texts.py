@@ -5,6 +5,23 @@ re-generate, never by hand. ``{...}`` marks a value filled in at run time (same 
 from typing import Final
 
 EN_TEXTS: Final[dict[str, str]] = {
+    'Có phiếu GP dưới ngưỡng': 'Documents with GP below threshold',
+    '⚠️ Có phiếu GP dưới ngưỡng': '⚠️ Documents with GP below threshold',
+    '{k} trong {n} phiếu có GP dưới ngưỡng.': '{k} of {n} documents have GP below threshold.',
+    'Xác nhận duyệt': 'Confirm approval',
+    'Ngưỡng GP%': 'GP% threshold',
+    'Lý do (không bắt buộc)': 'Reason (optional)',
+    'Doanh thu TB (USD/m)': 'Avg revenue (USD/m)',
+    'Avg doanh thu (USD/m)': 'Avg revenue (USD/m)',
+    'Tổng số mét': 'Total meters',
+    'Tên hàng': 'Item name',
+    'Gõ một phần': 'Type part of it',
+    'Không có phiếu nào khớp bộ lọc.': 'No document matches the filter.',
+    '{n} phiếu chưa đủ số để tính trung bình: {labels}.': '{n} documents do not have enough figures for the average: {labels}.',
+    'Không duyệt được {label}: GP% ({gp}) thấp hơn ngưỡng {limit}, cần xác nhận duyệt.': 'Could not approve {label}: GP% ({gp}) is below the threshold {limit}, approval must be confirmed.',
+    'Đã xác nhận duyệt GP dưới ngưỡng: {who}, {at}, GP% {gp} (ngưỡng {limit}).': 'Approval below the GP threshold confirmed: {who}, {at}, GP% {gp} (threshold {limit}).',
+    'Xác nhận duyệt GP dưới ngưỡng: GP% {gp} < {limit}.': 'Approval below the GP threshold confirmed: GP% {gp} < {limit}.',
+    'Xác nhận duyệt GP dưới ngưỡng: GP% {gp} < {limit}. Lý do: {reason}': 'Approval below the GP threshold confirmed: GP% {gp} < {limit}. Reason: {reason}',
     'Chi phí từng ngành': 'Cost breakdown by department',
     'Chi tiết sợi': 'Yarn details',
     'Cả đơn (USD)': 'Whole order (USD)',

@@ -26,6 +26,14 @@ ONE = Decimal(1)
 JOB_KIND = "NHẬN GIA CÔNG"
 
 
+def revenue_per_m_usd(job: DyeingJob) -> Decimal | None:
+    """BR-219 / BR-220: average revenue of the job order, USD per metre at its own rate."""
+    r = job.result
+    if not (r.calculated and r.total_quantity and job.exchange_rate):
+        return None
+    return r.total_revenue / r.total_quantity / job.exchange_rate
+
+
 def _rate(value: Decimal | None) -> Decimal:
     """A % typed in 0..1; anything outside is kept for BR-97 to report."""
     return value if value is not None else ZERO
@@ -143,6 +151,7 @@ class DyeingJobResponseBuilder(BaseBuilder[DyeingJobResponse]):
             team=j.team,
             approved_by_name=j.approved_by_name,
             approved_at=j.approved_at,
+            gp_confirmation=j.gp_confirmation,
             return_reason=j.return_reason,
             cancel_reason=j.cancel_reason,
             copied_from=j.copied_from,
@@ -151,6 +160,7 @@ class DyeingJobResponseBuilder(BaseBuilder[DyeingJobResponse]):
             total_quantity=r.total_quantity,
             total_cost=r.total_cost,
             total_revenue=r.total_revenue,
+            revenue_per_m_usd=revenue_per_m_usd(j),
             gp=r.gp,
             gp_pct=r.gp_pct,
             gp_threshold=r.gp_threshold,

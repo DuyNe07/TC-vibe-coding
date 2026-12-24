@@ -254,6 +254,7 @@ class CostsheetResponseBuilder(BaseBuilder[CostsheetResponse]):
             team=s.team,
             approved_by_name=s.approved_by_name,
             approved_at=s.approved_at,
+            gp_confirmation=s.gp_confirmation,
             return_reason=s.return_reason,
             cancel_reason=s.cancel_reason,
             copied_from=s.copied_from,

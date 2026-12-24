@@ -7,7 +7,7 @@
 | Owner (Người phụ trách) | Phòng SO (sửa 2026-11-25: trước đây ghi Sales Woven (team FS)) |
 | Status (Trạng thái) | Implemented |
 | Run mode (Chạy ở đâu) | Server |
-| Last updated | 2026-12-22 |
+| Last updated | 2026-12-24 |
 
 > Phạm vi tài liệu này: **đợt 1** của ứng dụng "Tính giá vải dệt" (dữ liệu gốc + costsheet sales HCM / TCDN + duyệt +
 > danh sách tổng hợp + in nhãn). Đợt 2 (báo giá ngành Nhuộm TCDN), đợt 3 (NGC), đợt 4 (ngành xác nhận chi phí theo OC)
@@ -605,6 +605,16 @@ Danh sách các dòng gợi ý sales đã xóa được nhớ để không tạo
 | action | list: Tạo / Lưu / Gửi duyệt / Duyệt / Duyệt tự động / Trả lại / Tạo phiên bản mới / Chốt đơn / Sửa OC / Hủy / Sao chép / Rút lại (thêm 2026-11-30, UC-49) | | Duyệt |
 | by, at | text, datetime | | truong.fs1, 2026-08-08 10:02 |
 | comment | text | Lý do / ghi chú | |
+
+### 4.19a Xác nhận duyệt GP dưới ngưỡng (thêm 2026-12-24, BR-221)
+Lưu cùng costsheet (4.11) và cùng phiếu gia công nhuộm (4.21), chỉ có ở phiếu duyệt qua bảng cảnh báo BR-220. Phiếu đã
+duyệt trước 2026-12-24 và phiếu duyệt khi GP đạt ngưỡng: để trống.
+| Field | Type | Required | Validation | Description | Example |
+|---|---|---|---|---|---|
+| confirmed_by, confirmed_by_name, confirmed_at | text, text, datetime | Yes | tự ghi | Người và lúc bấm "Xác nhận duyệt" | truong.fs1, 2026-12-24 10:02 |
+| gp_pct | decimal | Yes | chỉ đọc | GP% của phiếu lúc xác nhận | 12,50% |
+| gp_threshold | decimal | Yes | chỉ đọc | Ngưỡng GP% của phiếu lúc xác nhận | 15% |
+| reason | text | No | ≤ 500 ký tự | Lý do người duyệt ghi | Khách chiến lược, đơn mở màu |
 
 ### 4.20 Kết quả tính (lưu cùng mỗi phiên bản, chỉ đọc)
 Các trường tính ra ở BR-10..BR-29, lưu lại để costsheet cũ giữ nguyên số:
@@ -1453,7 +1463,8 @@ như hiện nay, ở cả hai ngôn ngữ. Nhãn F-07 giữ nguyên.
   1. App hiện hộp xác nhận: số phiếu, từng phiếu với GP%, OP%; các phiếu có "Cần chú ý" (BR-101) được liệt kê riêng ở
      đầu hộp.
   2. Người duyệt bấm "Duyệt"; mỗi phiếu được duyệt như UC-21 (kiểm tra BR-53, trạng thái Chờ duyệt; ghi người, lúc
-     duyệt, lịch sử "Duyệt"; phiên bản cũ chuyển Đã thay thế theo BR-37).
+     duyệt, lịch sử "Duyệt"; phiên bản cũ chuyển Đã thay thế theo BR-37). (sửa 2026-12-24: có phiếu GP dưới ngưỡng thì
+     hộp ở bước 1 là cửa sổ cảnh báo của UC-110)
   3. Phiếu không duyệt được thì bỏ qua, các phiếu khác vẫn được duyệt (BR-102).
 - **Output:** "Đã duyệt N costsheet." và, nếu có, từng dòng "Không duyệt được <số> v<n>: <lý do>."
 - **Rules applied:** BR-37, BR-53, BR-101, BR-102
@@ -1463,7 +1474,7 @@ như hiện nay, ở cả hai ngôn ngữ. Nhãn F-07 giữ nguyên.
 - **Trigger:** ở Màn hình 3, bảng "Phiếu gia công chờ tôi duyệt", tick một hoặc nhiều phiếu rồi bấm "Duyệt các phiếu đã
   chọn".
 - **Main flow:** như UC-47; mỗi phiếu được duyệt như UC-43 (duyệt); hộp xác nhận ghi %GP từng phiếu, liệt kê riêng phiếu
-  có "Cần chú ý".
+  có "Cần chú ý". (sửa 2026-12-24: có phiếu %GP dưới ngưỡng thì theo UC-110)
 - **Output:** "Đã duyệt N phiếu gia công." và, nếu có, từng dòng "Không duyệt được <số phiếu>: <lý do>."
 - **Rules applied:** BR-99, BR-101, BR-102
 
@@ -1968,6 +1979,26 @@ như hiện nay, ở cả hai ngôn ngữ. Nhãn F-07 giữ nguyên.
 - **Errors:** "Chọn 2 bản khác nhau để so sánh." / "Tháng <MM>/<YYYY> chỉ có 1 bản báo cáo, chưa có gì để so sánh."
 - **Rules applied:** BR-204
 
+### UC-109: Lọc bảng chờ duyệt và xem số trung bình của nhóm phiếu (thêm 2026-12-24)
+- **Actor:** người duyệt (BR-53, BR-99, BR-217)
+- **Trigger:** Màn hình 3, bảng "Chờ tôi duyệt" hoặc "Phiếu gia công chờ tôi duyệt".
+- **Main flow:**
+  1. Người duyệt chọn / gõ ở các ô lọc -> bảng chỉ còn phiếu khớp (BR-218).
+  2. Tick một hoặc nhiều phiếu -> dòng số của nhóm phiếu đang tick hiện dưới bảng (BR-219); tick thêm / bỏ tick thì số đổi.
+- **Errors:** không có phiếu khớp: "Không có phiếu nào khớp bộ lọc."
+- **Rules applied:** BR-218, BR-219
+
+### UC-110: Xác nhận duyệt phiếu có GP dưới ngưỡng (thêm 2026-12-24)
+- **Actor:** người có quyền duyệt phiếu (BR-53, BR-99, BR-217)
+- **Trigger:** bấm "Duyệt" ở Màn hình 2 (một costsheet), ở Màn hình 8 (một phiếu gia công nhuộm), hoặc "Duyệt các phiếu đã
+  chọn" ở Màn hình 3 (UC-47, UC-48).
+- **Main flow:**
+  1. App kiểm GP% từng phiếu (BR-220). Không phiếu nào dưới ngưỡng -> hộp xác nhận như trước.
+  2. Có phiếu dưới ngưỡng -> cửa sổ cảnh báo có bảng các phiếu dưới ngưỡng và ô "Lý do (không bắt buộc)".
+  3. "Xác nhận duyệt" -> duyệt như UC-21 / UC-43 / UC-47 / UC-48 và ghi nhận (BR-221). "Không" -> không phiếu nào được duyệt.
+- **Errors:** BR-220.
+- **Rules applied:** BR-53, BR-99, BR-102, BR-217, BR-220, BR-221
+
 ## 7. Business rules (Quy tắc nghiệp vụ)
 | ID | Rule | Error message shown to user (VI) |
 |---|---|---|
@@ -2168,6 +2199,10 @@ như hiện nay, ở cả hai ngôn ngữ. Nhãn F-07 giữ nguyên.
 | BR-215 | **Chỗ lệch và quy trình báo cáo Dệt HCM** (thêm 2026-12-22 (d), người dùng chọn 5a; sửa BR-198): dòng ghép được costsheet: cột "Chỗ lệch" ghi như màn hình Duyệt giá ngành Dệt (BR-126): (a) khi file có Quy trình: so các bước Se, Hồ, Cone, Gia công của Quy trình với phiếu -> "Thiếu: <bước>" / "Dư: <bước>"; (b) luôn so thông số vải trên phiếu với dữ liệu mã vải hiện tại -> "Thông số vải khác dữ liệu mã vải: …". File để trống Quy trình -> cột Quy trình ghi quy trình ngắn theo phiếu: "Se" (phiếu có dòng Se), rồi "Hồ" (có Hồ) hoặc "Mắc" (không có Hồ), "Cone" (có dòng cone), "Dệt", "Kiểm", thêm "Gia công" khi phiếu có giá gia công; nối bằng " - ", ví dụ "Se - Mắc - Cone - Dệt - Kiểm"; khi đó không so (a). Chỗ lệch không đổi số tiền; dòng không có phiếu -> trống | - |
 | BR-216 | **File Excel báo cáo Dệt HCM** (thêm 2026-12-22 (d), người dùng chọn 6a; sửa BR-201 cho ngành Dệt): như file mẫu `BCDT Ngành Dệt HCM -T.10.2026.xlsx`: sheet `Details_T<MM>.<YY>` dòng 1 "BÁO CÁO DOANH THU NGÀNH DỆT HCM", dòng 2 "THÁNG <MM> NĂM <YYYY>", dòng 4–5 tiêu đề 2 tầng: STT, Loại hàng, Số PO, Mặt hàng, Quy trình, Khách hàng, Sản lượng, ĐVT, "Chi phí sản xuất" (8 khoản + Tổng cộng, đ/ĐVT), "Tổng doanh thu" (8 khoản + Tổng cộng, đồng), Chênh lệch nhận gia công (GP amount, công thức = (Giá nhận GC − Tổng đ/ĐVT) × Sản lượng), Giá nhận GC; sau đó các cột của app: Số kg, Nguồn đơn giá, Trạng thái phiếu, Ngành kiểm, Chỗ lệch, Ghi chú. Không có các cột Nhuộm?, Nguyên liệu, Cấp màu, GC?. Sheet `BCDT_SO`: Sản lượng dệt (mét), Sản lượng GC công đoạn (kg), Doanh thu hàng công ty, Doanh thu hàng nhận gia công, Chênh lệch DT nhận gia công, Tổng doanh thu, 7 khoản, GC ngoài; cột VND là công thức trên sheet chi tiết, cột USD = VND / tỷ giá báo cáo ngành (BR-200), ghi rõ tỷ giá. Báo cáo Nhuộm giữ bố cục BR-201 | - |
 | BR-217 | **Trưởng team Gia công nhuộm duyệt mọi phiếu gia công nhuộm** (thêm 2026-12-22 (e), người dùng "Đồng ý, sửa"): người có Trưởng team + Team Gia công nhuộm xem và duyệt / trả lại mọi phiếu gia công nhuộm (mọi team, kể cả phiếu cũ do Sales FS1 / FS2 lập); các phiếu này hiện trong "Việc chờ tôi" và email chờ duyệt. Không thấy, không duyệt costsheet vải dệt (trừ khi có thêm vai trò khác). Trưởng team FS1 / FS2, Trưởng đơn vị, SO vẫn duyệt như BR-53 | - |
+| BR-218 | **Bộ lọc bảng chờ duyệt** (thêm 2026-12-24): bảng "Chờ tôi duyệt" có 4 ô lọc: Sales (chọn nhiều), Team (chọn nhiều), Số OC (gõ một phần), Tên vải (gõ một phần; tìm trong cả mã vải và tên vải). Bảng "Phiếu gia công chờ tôi duyệt": Sales, Team (chọn nhiều), Số OC và Tên hàng (gõ một phần; phiếu khớp khi có ít nhất 1 dòng mã hàng khớp). Không phân biệt hoa thường, bỏ khoảng trắng đầu cuối; các ô khác nhau phải cùng khớp; ô trống = không lọc; danh sách Sales, Team chỉ gồm người / team có trong bảng. Đổi bộ lọc hoặc danh sách phiếu trong bảng thay đổi (vừa duyệt xong, có phiếu mới) thì bỏ hết tick, nên chỉ duyệt đúng phiếu người dùng đã tick | Không có phiếu nào khớp bộ lọc. |
+| BR-219 | **Số trung bình của nhóm phiếu đang tick** (thêm 2026-12-24, người dùng chọn 1a, 2a, 3c, 6a): chỉ hiện khi tick ≥ 1 phiếu, tiền là USD/m. Mỗi phiếu đổi đồng sang USD theo tỷ giá của chính phiếu đó. Costsheet, m = Số lượng đặt (m): Avg FOB = Σ(Giá bán chưa VAT × m) ÷ Σm (giữ nguyên giá bán, không trừ phí vận chuyển và bảo hiểm, mọi Loại giá); Avg COGS = Σ(Giá vốn × m) ÷ Σm; Avg GP = Σ(GP × m) ÷ Σm; Avg OP = Σ(OP × m) ÷ Σm; GP% nhóm = Σ(GP × m) ÷ Σ(Giá bán × m); OP% nhóm = Σ(OP × m) ÷ Σ(Giá bán × m). Hiện thêm số phiếu và tổng số mét. Phiếu gia công nhuộm: số phiếu, tổng số mét, Doanh thu trung bình = Σdoanh thu ÷ Σm, GP trung bình = ΣGP ÷ Σm, GP% nhóm = ΣGP ÷ Σdoanh thu. Tiền 4 số lẻ, % 2 số lẻ. Phiếu chưa có kết quả tính, không có tỷ giá hoặc số mét = 0 thì không cộng và được nêu dưới dòng số | <n> phiếu chưa đủ số để tính trung bình: <số phiếu>. |
+| BR-220 | **Kiểm GP trước khi duyệt** (thêm 2026-12-24, người dùng chọn 4a, 6a; sửa BR-28, BR-102): áp dụng cho duyệt một phiếu và nhiều phiếu, costsheet và phiếu gia công nhuộm. Phiếu dưới ngưỡng khi GP% < ngưỡng GP% của chính phiếu (bằng ngưỡng là đạt); phiếu gia công xét %GP cả phiếu. Có ≥ 1 phiếu dưới ngưỡng thì phải bấm "Xác nhận duyệt" trong cửa sổ cảnh báo mới duyệt; bất kỳ ai có quyền duyệt phiếu đều xác nhận được. Phiếu dưới ngưỡng mà người duyệt chưa được cảnh báo (số của phiếu vừa đổi) thì không duyệt, các phiếu khác vẫn duyệt. Chỉ OP% dưới ngưỡng thì không hiện cửa sổ này, vẫn nhắc như trước. Duyệt tự động (BR-35) không đổi | Không duyệt được <số>: GP% (<x>%) thấp hơn ngưỡng <y>%, cần xác nhận duyệt. |
+| BR-221 | **Ghi nhận xác nhận duyệt GP dưới ngưỡng** (thêm 2026-12-24, người dùng chọn 5a): mỗi phiếu dưới ngưỡng được duyệt lưu 4.19a (lý do ghi 1 lần dùng cho mọi phiếu dưới ngưỡng của lần duyệt đó). Lịch sử costsheet, dòng "Duyệt", cột ghi chú: "Xác nhận duyệt GP dưới ngưỡng: GP% <x>% < <y>%." và thêm " Lý do: <lý do>" khi có. Costsheet và phiếu gia công đã duyệt hiện dòng "Đã xác nhận duyệt GP dưới ngưỡng: <người>, <lúc>, GP% <x>% (ngưỡng <y>%)." kèm lý do; ai xem được phiếu thì thấy dòng này. Phiên bản mới, phiếu sao chép không mang theo ghi nhận | - |
 
 ## 8. Screens (Màn hình)
 
@@ -2350,6 +2385,17 @@ Màn hình 3 – Việc chờ tôi (nhóm Sales):
 - (sửa 2026-11-27) Bảng **Chờ tôi duyệt** và **Phiếu gia công chờ tôi duyệt**: tick nhiều dòng, nút "Duyệt các phiếu đã
   chọn" (hộp xác nhận liệt kê riêng phiếu có "Cần chú ý"); costsheet tick 1 dòng thì có ô "Lý do trả lại" + nút "Trả
   lại" ngay dưới bảng; nút "Mở" giữ nguyên. Cột như mục Screen 3. Không có khung xem nhanh (muốn xem kỹ thì bấm "Mở").
+- (sửa 2026-12-24, BR-218..BR-221) Cả 2 bảng chờ duyệt, từ trên xuống: hàng 4 ô lọc (Sales, Team, Số OC, Tên vải; bảng gia
+  công ghi "Tên hàng"); bảng; hàng ô số của nhóm đang tick; hàng nút như cũ.
+  - Bảng "Chờ tôi duyệt" thêm cột "Số OC" sau "Khách hàng"; bảng gia công thêm cột "Team", "Số OC", "Tên hàng".
+  - Ô số costsheet, 2 hàng: "Số phiếu", "Tổng số mét", "GP%", "OP%"; "Avg FOB (USD/m)", "Avg COGS (USD/m)",
+    "Avg GP (USD/m)", "Avg OP (USD/m)". Ô số phiếu gia công: "Số phiếu", "Tổng số mét", "GP%", "Avg doanh thu (USD/m)",
+    "Avg GP (USD/m)".
+  - Cửa sổ "⚠️ Có phiếu GP dưới ngưỡng" (cả ở Màn hình 2 và Màn hình 8 khi bấm "Duyệt"): câu "<k> trong <n> phiếu có GP dưới
+    ngưỡng."; bảng Số phiếu, Khách hàng, Mã vải / Tên hàng, Sales, Giá bán (USD/m), GP%, Ngưỡng GP%, OP% (phiếu gia công:
+    không có OP%, cột giá là doanh thu trung bình USD/m); các ghi chú "Cần chú ý" như trước; ô "Lý do (không bắt buộc)"; nút
+    "Xác nhận duyệt" / "Không".
+  - Màn hình 2 và Màn hình 8: phiếu đã duyệt có ghi nhận thì hiện dòng của BR-221 ở đầu phiếu.
 
 Màn hình 4 – Dữ liệu mã vải (nhóm Phòng SO), 2 thẻ:
 - **Tải Peace/WFX**: ô chọn 1-4 file; "Kiểm tra"; ô tổng hợp (mới / thay đổi / không đổi / thiếu sợi / lỗi); bảng kết
@@ -3509,6 +3555,14 @@ Email (2026-12-03, người dùng "ok" toàn bộ đề xuất): nhóm menu "Ph�
 - [ ] AC-282 (BR-216): Xuất Excel báo cáo Dệt -> sheet chi tiết tiêu đề "BÁO CÁO DOANH THU NGÀNH DỆT HCM", có cột ĐVT và Giá nhận GC, không có cột Nhuộm?, Nguyên liệu, Cấp màu, GC?; ô Chênh lệch là công thức; sheet BCDT_SO có 2 dòng Sản lượng dệt (mét) và Sản lượng GC công đoạn (kg).
 - [ ] AC-283 (hồi quy BR-199, BR-201, BR-214): báo cáo Nhuộm TCDN cùng tháng -> vẫn 1 ô Sản lượng, cột Nhuộm?, GC?, file Excel bố cục cũ; ĐVT mọi dòng "mét".
 - [ ] AC-284 (BR-217): phiếu gia công nhuộm team FS1 chờ duyệt -> người có Trưởng team + GCN thấy trong "Việc chờ tôi" và duyệt được; costsheet vải dệt team FS1 chờ duyệt -> người này không thấy, không duyệt được.
+- [x] AC-285 (UC-109, BR-218): bảng chờ duyệt có phiếu của 2 Sales, 2 team -> chọn 1 Sales thì chỉ còn phiếu của người đó; gõ một phần số OC, một phần mã vải hoặc tên vải (chữ thường) -> còn đúng phiếu khớp; chọn 2 ô cùng lúc -> phiếu phải khớp cả hai; không phiếu nào khớp -> "Không có phiếu nào khớp bộ lọc."; đổi bộ lọc -> hết tick.
+- [x] AC-286 (BR-219): phiếu A 10.000 m, giá bán 2,50, giá vốn 2,00, OP 0,30 USD/m; phiếu B 2.000 m, giá bán 3,00, giá vốn 2,70, OP 0,05 USD/m; tick cả hai -> Số phiếu 2, Tổng số mét 12.000, Avg FOB 2,5833, Avg COGS 2,1167, Avg GP 0,4667, GP% 18,06%, Avg OP 0,2583, OP% 10,00%; bỏ tick B -> 2,5000 / 2,0000 / 0,5000 / 20,00% / 0,3000 / 12,00%.
+- [x] AC-287 (BR-219): phiếu giá CIF có phí vận chuyển và bảo hiểm -> Avg FOB vẫn bằng giá bán trên phiếu; phiếu giá bán nhập đồng -> đổi USD theo tỷ giá của phiếu đó; phiếu không có tỷ giá -> không cộng, có câu "1 phiếu chưa đủ số để tính trung bình: <số phiếu>."
+- [x] AC-288 (UC-110, BR-220, BR-221): duyệt 1 costsheet GP% 12,50%, ngưỡng 15% ở Màn hình 2 -> hiện cửa sổ cảnh báo; "Không" -> phiếu vẫn Chờ duyệt; "Xác nhận duyệt" có lý do -> Đã duyệt, lịch sử "Duyệt" có "Xác nhận duyệt GP dưới ngưỡng: GP% 12,5% < 15%. Lý do: ...", đầu phiếu có dòng ghi nhận.
+- [x] AC-289 (BR-102, BR-220, BR-221): tick 3 costsheet, 1 phiếu GP dưới ngưỡng, bấm "Duyệt các phiếu đã chọn" -> bảng cảnh báo có đúng 1 phiếu, câu "1 trong 3 phiếu có GP dưới ngưỡng."; "Xác nhận duyệt" -> cả 3 Đã duyệt, chỉ phiếu dưới ngưỡng có ghi nhận.
+- [x] AC-290 (BR-220): số của phiếu đổi thành dưới ngưỡng sau khi người duyệt mở bảng -> phiếu đó không được duyệt với câu BR-220, các phiếu khác vẫn duyệt.
+- [x] AC-291 (BR-218..BR-221, phiếu gia công nhuộm): lọc theo Sales, Team, Số OC, Tên hàng; ô số theo doanh thu và GP; duyệt phiếu %GP dưới ngưỡng ở Màn hình 3 và Màn hình 8 đều hiện cửa sổ cảnh báo, xác nhận xong phiếu có dòng ghi nhận.
+- [x] AC-292 (hồi quy BR-28, BR-35, BR-53, BR-102): phiếu GP% bằng hoặc trên ngưỡng duyệt như trước, không có ghi nhận; phiếu chỉ OP% dưới ngưỡng không hiện cửa sổ GP; Trưởng team vẫn duyệt được phiếu GP dưới ngưỡng của team mình; duyệt tự động vẫn chạy; phiếu đã duyệt trước đây mở được, không có dòng ghi nhận.
 
 ## 10. Open questions (Câu hỏi mở)
 - Giả định: Tham số chung: sales sửa được trên từng phiếu mọi tham số trừ độ co tối thiểu, ngưỡng GP / OP và số ngày
@@ -3935,6 +3989,13 @@ Email (2026-12-03, người dùng "ok" toàn bộ đề xuất): nhóm menu "Ph�
   - Giả định (triển khai): sợi carbon là một sợi riêng của mã vải vẫn ghép với sợi chính khớp chiều dài nhất như trước,
     ưu tiên sợi chính chưa có carbon.
 
+- Mở rộng 2026-12-24 (bảng chờ duyệt: bộ lọc, số trung bình của nhóm, xác nhận GP dưới ngưỡng): UC-109, UC-110,
+  BR-218..BR-221, 4.19a mới; Màn hình 2, 3, 8, UC-47, UC-48 sửa; AC-285..AC-292. Người dùng chọn 1a, 2a, 3c, 4a, 5a, 6a.
+  Kế hoạch: `docs/plans/woven_costing-extension-20261224-gpconfirm.md`.
+  - Giả định: chỉ GP dưới ngưỡng mới bật cửa sổ cảnh báo; OP dưới ngưỡng vẫn nhắc như trước.
+  - Giả định: phiếu gia công nhuộm xét %GP cả phiếu; dòng lẻ dưới ngưỡng vẫn chỉ nêu ở "Cần chú ý".
+  - Giả định: phiếu gia công có Số OC ở từng dòng mã hàng nên lọc được theo Số OC.
+
 ## 11. Implementation map (filled by the AI)
 | Spec item | Code |
 |---|---|
@@ -3997,6 +4058,7 @@ Email (2026-12-03, người dùng "ok" toàn bộ đề xuất): nhóm menu "Ph�
 | Mở rộng 2026-12-22 (c) (Team Gia công nhuộm): BR-209..BR-211; BR-51, BR-52, BR-53, BR-190, 4.11, UC-40, UC-45, Screen 8 sửa; AC-272..AC-275 | `models/enums.py` (`RoleCode.GCN`), `models/access.py` (nhãn "Team Gia công nhuộm", `TEAM_ROLES`), `business/access_business.py` (`JobTeamRule` BR-210, `JobOnlyTeamRule` BR-211, `ensure_team`, `job_refusal`, `can_make_jobs`, `ensure_job_team(gcn_in_use)`), `repositories/email_data.py` (`role_in_use`), services `create_dyeing_job`, `copy_dyeing_job`, `preview_dyeing_job_import`, `create_dyeing_job_from_excel` (BR-210), `list_dyeing_jobs` + `dto/dyeing_job_dto.py` (`can_create`), `business/translation_texts.py`; `frontend/.../pages/dyeing_job_page.py` (ẩn Tạo / Sao chép / tải file khi không lập được); kiểm tra: `tests/test_gcn_team_20261222.py`; không đổi dữ liệu đã lưu |
 | Mở rộng 2026-12-22 (d) (báo cáo doanh thu ngành – Dệt HCM): BR-212..BR-216; 4.30a, F-13, F-14, UC-65, UC-66, UC-68, BR-121 / BR-198 / BR-199, Screen 11 sửa; AC-276..AC-283 | `models/revenue_report.py` (VolumeRow.unit_name / job_price, RevenueLine.unit_name, RevenueTotals.kg_volume), `constants.py` (COL_VOL_JOB_PRICE, NGC_SE_KIND), `builders/file_readers.py` (`is_ngc_se`, dòng NGC se không OC, lỗi thiếu Mặt hàng), `business/revenue_report_business.py` (BR-212 `kind`, BR-213 `ngc_se_line`, BR-214 `totals` / `compare_totals`, BR-215 `short_process` + `weaving_gaps`, `file_only`), `dto/revenue_dto.py`, `builders/revenue_builders.py` (BR-216 WEAVING_LEFT / WEAVING_RIGHT, công thức GP, BCDT_SO Dệt, file mẫu có Giá nhận GC), `business/translation_texts.py`; `frontend/.../pages/revenue_report_page.py` (2 ô sản lượng, dấu 🟦, cột ĐVT / Giá nhận GC); kiểm tra: `tests/test_revenue_det_20261222.py`; không đổi dữ liệu đã lưu. Giả định (triển khai): bảng không tô màu từng dòng được nên dòng NGC se đánh dấu 🟦 ở cột Loại hàng; trang BCDT_SO ghi số (không ghi công thức), giống báo cáo Nhuộm. |
 | Mở rộng 2026-12-22 (e) (Trưởng team GCN duyệt mọi phiếu gia công): BR-217, BR-53 sửa; AC-284 | `business/access_business.py` (`leads_jobs`, `can_view`, `can_approve`); kiểm tra: `tests/test_gcn_lead_20261222.py`; không đổi màn hình, không đổi dữ liệu đã lưu |
+| Mở rộng 2026-12-24 (bảng chờ duyệt: bộ lọc, số trung bình, xác nhận GP dưới ngưỡng): 4.19a, UC-109, UC-110, BR-218..BR-221; UC-47, UC-48, Screen 2 / 3 / 8 sửa; AC-285..AC-292 | `models/approval.py`, `models/costsheet.py` + `models/dyeing_job.py` (`gp_confirmation`), `business/approval_table_business.py` (BR-218, BR-219), `business/approval_business.py` (`GpConfirmedRule`, `confirm_low_gp`, `confirmation_comment`), `services/filter_approvals_service.py`, `services/average_approvals_service.py`, 4 service duyệt, `builders/task_row_builder.py` (`ApprovalItemBuilder`); màn hình: `components/approval_table.py`, `components/dialogs.py`, `components/costsheet_toolbar.py`, `pages/my_tasks_page.py`, `pages/costsheet_page.py`, `pages/dyeing_job_page.py`; kiểm tra: `tests/test_gp_confirm_20261224.py`; dữ liệu cũ giữ nguyên |
 | Screen 1 | `frontend/features/woven_costing/pages/costsheet_list_page.py` |
 | Screen 2 | `pages/costsheet_page.py` + `components/costsheet_*.py` |
 | Screen 3 | `pages/my_tasks_page.py` |

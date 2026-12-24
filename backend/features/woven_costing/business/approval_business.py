@@ -4,7 +4,8 @@ The approval of ONE costsheet / job order (UC-21 / UC-43) is also built here so 
 from collections.abc import Sequence
 from decimal import Decimal
 
-from backend.core.base import BaseBusiness, utc_now
+from backend.core.base import BaseBusiness, BaseBusinessRule, utc_now
+from backend.features.woven_costing.models.approval import GP_REASON_MAX, GpCheck, GpConfirmation
 from backend.features.woven_costing.models.costsheet import Costsheet, CostsheetHistory
 from backend.features.woven_costing.models.dyeing_job import DyeingJob
 from backend.features.woven_costing.models.enums import CostsheetStatus, DyePlant, HistoryAction, ShrinkageException
@@ -23,6 +24,23 @@ def pct_text(rate: Decimal) -> str:
 def failed_text(label: str, reason: str) -> str:
     """BR-102 message of one costsheet / job order that could not be approved."""
     return f"Không duyệt được {label}: {reason}"
+
+
+def low_gp_text(check: GpCheck) -> str:
+    return f"GP% ({pct_text(check.gp_pct)}) thấp hơn ngưỡng {pct_text(check.threshold)}, cần xác nhận duyệt."
+
+
+class GpConfirmedRule(BaseBusinessRule[GpCheck]):
+    """BR-220: GP% below the threshold is approved only by somebody who saw the warning window."""
+
+    code = "BR-220"
+    message = "GP% thấp hơn ngưỡng, cần xác nhận duyệt."
+
+    def is_satisfied_by(self, target: GpCheck) -> bool:
+        return not target.below or target.warned is not False
+
+    def describe_violation(self, target: GpCheck) -> str:
+        return low_gp_text(target)
 
 
 class ApprovalBusiness(BaseBusiness[Costsheet]):
@@ -67,10 +85,13 @@ class ApprovalBusiness(BaseBusiness[Costsheet]):
         return max(earlier, key=lambda v: v.version) if earlier else None
 
     # ---- UC-21 / UC-43 (one) and BR-102 (many) -------------------------------------------------------------------
-    def approved_sheet(self, sheet: Costsheet, who: str, name: str) -> Costsheet:
+    def approved_sheet(
+        self, sheet: Costsheet, who: str, name: str, confirmation: GpConfirmation | None = None
+    ) -> Costsheet:
         return sheet.model_copy(
-            update={"status": S.DA_DUYET, "approved_by": who, "approved_by_name": name, "approved_at": utc_now()}
-        )
+            update={"status": S.DA_DUYET, "approved_by": who, "approved_by_name": name, "approved_at": utc_now(),
+                    "gp_confirmation": confirmation}
+        )  # fmt: skip
 
     def close_on_approval(
         self, sheet: Costsheet, every: Sequence[Costsheet], who: str, name: str
@@ -94,10 +115,35 @@ class ApprovalBusiness(BaseBusiness[Costsheet]):
             return f"Đã duyệt và chốt đơn costsheet {sheet.costsheet_no} v{sheet.version} với OC {sheet.oc_no}."
         return f"Đã duyệt costsheet {sheet.costsheet_no} v{sheet.version}."
 
-    def approved_job(self, job: DyeingJob, who: str, name: str) -> DyeingJob:
+    def approved_job(
+        self, job: DyeingJob, who: str, name: str, confirmation: GpConfirmation | None = None
+    ) -> DyeingJob:
         return job.model_copy(
-            update={"status": S.DA_DUYET, "approved_by": who, "approved_by_name": name, "approved_at": utc_now()}
+            update={"status": S.DA_DUYET, "approved_by": who, "approved_by_name": name, "approved_at": utc_now(),
+                    "gp_confirmation": confirmation}
+        )  # fmt: skip
+
+    # ---- BR-220 / BR-221 (2026-12-24) ----------------------------------------------------------------------------
+    def confirm_low_gp(
+        self, document: Costsheet | DyeingJob, warned: bool | None, who: str, name: str, reason: str | None
+    ) -> GpConfirmation | None:
+        """Refuses a low-GP document the approver was not warned about; returns the record to keep (4.19a), None when
+        the GP% reaches the threshold or the caller does not use the warning window."""
+        r = document.result
+        GpConfirmedRule().check(GpCheck(label=document.label, below=r.gp_below, warned=warned, gp_pct=r.gp_pct,
+                                        threshold=r.gp_threshold))  # fmt: skip
+        if not r.gp_below or not warned:
+            return None
+        return GpConfirmation(confirmed_by=who, confirmed_by_name=name, confirmed_at=utc_now(), gp_pct=r.gp_pct,
+                              gp_threshold=r.gp_threshold, reason=(reason or "").strip()[:GP_REASON_MAX])  # fmt: skip
+
+    def confirmation_comment(self, confirmation: GpConfirmation) -> str:
+        """BR-221: note of the "Duyệt" history line."""
+        text = (
+            f"Xác nhận duyệt GP dưới ngưỡng: GP% {pct_text(confirmation.gp_pct)} < "
+            f"{pct_text(confirmation.gp_threshold)}."
         )
+        return f"{text} Lý do: {confirmation.reason}" if confirmation.reason else text
 
     def approve_history(self, sheet: Costsheet, who: str, name: str, comment: str = "") -> CostsheetHistory:
         return CostsheetHistory(

@@ -12,6 +12,7 @@ from backend.features.woven_costing.dto.costsheet_dto import (
     SaveOcRequest,
 )
 from frontend.core.base_page import BasePage
+from frontend.features.woven_costing.components.approval_table import costsheet_row, low_gp_dialog
 from frontend.features.woven_costing.components.costsheet_order import order_missing
 from frontend.features.woven_costing.components.costsheet_request import build_input_request
 from frontend.features.woven_costing.components.dialogs import ActionResult, confirm_dialog
@@ -129,11 +130,17 @@ def toolbar(page: BasePage, feature: WovenCostingController, w: CostsheetRespons
         )  # fmt: skip
     if clicked.get(A.APPROVE):
         notes = [x.message for x in w.warnings if not x.blocking]
-        confirm_dialog(
-            state, f"{key}.approve", "Duyệt costsheet",
-            f"Duyệt costsheet {label}? GP% {pct_text(w.result.gp_pct)}, OP% {pct_text(w.result.op_pct)}.", "Duyệt",
-            act(lambda _: feature.approve_costsheet(CostsheetActionRequest(costsheet_id=w.id))), notes=notes,
-        )  # fmt: skip
+        low = w.result.gp_below  # BR-220 (2026-12-24)
+        approve = act(lambda reason: feature.approve_costsheet(
+            CostsheetActionRequest(costsheet_id=w.id, reason=reason, gp_warned=low)))  # fmt: skip
+        if low:
+            low_gp_dialog(state, f"{key}.approve_low", [costsheet_row(w)], 1, approve, jobs=False, notes=notes)
+        else:
+            confirm_dialog(
+                state, f"{key}.approve", "Duyệt costsheet",
+                f"Duyệt costsheet {label}? GP% {pct_text(w.result.gp_pct)}, OP% {pct_text(w.result.op_pct)}.", "Duyệt",
+                approve, notes=notes,
+            )  # fmt: skip
     if clicked.get(A.RETURN):
         confirm_dialog(
             state, f"{key}.return", "Trả lại costsheet", f"Trả lại costsheet {label} cho người lập?", "Trả lại",
