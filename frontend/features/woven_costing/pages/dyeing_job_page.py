@@ -191,7 +191,9 @@ class DyeingJobPage(WovenPage):
             )
             if st.button("Mở phiếu đã chọn", icon=":material/folder_open:", key=self.key("open"), disabled=not picked):
                 self._open(str(picked[0]["id"]))
-        if not self.can_create:  # BR-210 (2026-12-22)
+        if listed.team_problem:  # BR-223 (2026-12-24)
+            st.warning(listed.team_problem)
+        elif not self.can_create:  # BR-210 (2026-12-22)
             st.caption(
                 "Phiếu gia công nhuộm mới do team Gia công nhuộm lập. Bạn vẫn xem và làm tiếp phiếu cũ của mình."
             )

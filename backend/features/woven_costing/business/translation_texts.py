@@ -5,6 +5,9 @@ re-generate, never by hand. ``{...}`` marks a value filled in at run time (same 
 from typing import Final
 
 EN_TEXTS: Final[dict[str, str]] = {
+    'Kiêm gia công nhuộm': 'Also dyeing jobs',
+    'Lý do: {reason}': 'Reason: {reason}',
+    'Tài khoản đang được tick {n} team cùng lúc ({teams}) nên app coi như chưa có team. Tài khoản của bạn chưa được gán team FS1 / FS2 / Dệt. Liên hệ quản trị viên. Cách sửa: chỉ giữ 1 team; người làm cả costsheet và gia công nhuộm thì giữ Team FS1 hoặc FS2 và tick thêm "Kiêm gia công nhuộm".': 'This account has {n} teams at the same time ({teams}), so the app treats it as having no team. Your account is not assigned to team FS1 / FS2 / Weaving. Contact the administrator. How to fix: keep only 1 team; a person who makes both costsheets and dyeing job orders keeps Team FS1 or FS2 and also gets "Kiêm gia công nhuộm" (Also dyeing jobs).',
     'Có phiếu GP dưới ngưỡng': 'Documents with GP below threshold',
     '⚠️ Có phiếu GP dưới ngưỡng': '⚠️ Documents with GP below threshold',
     '{k} trong {n} phiếu có GP dưới ngưỡng.': '{k} of {n} documents have GP below threshold.',

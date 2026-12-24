@@ -22,7 +22,7 @@ from backend.features.woven_costing import WovenCostingController
 from backend.features.woven_costing.dto.language_dto import AppLanguage
 from frontend.core import components as _core
 from frontend.core import formatting as _fmt
-from frontend.features.woven_costing.components.i18n_text import Translator, build_catalog, english_number
+from frontend.features.woven_costing.components.i18n_text import DONE, Translator, build_catalog, done_number
 
 LANGUAGE_KEY = "woven_costing.language"
 _translator: Translator | None = None
@@ -56,6 +56,12 @@ def tr(text: Any) -> Any:
     return _get_translator().english(text)
 
 
+def _drawn(text: Any) -> Any:
+    """``tr`` for a text given to the screen now: without the marks of ``format_number``."""
+    shown = tr(text)
+    return shown.replace(DONE, "") if isinstance(shown, str) else shown
+
+
 def bilingual(title: str, english: bool | None = None) -> str:
     """BR-181 "Việc chờ tôi · My tasks" -> the part of the viewer's language."""
     vi, _, en = title.partition(" · ")
@@ -79,7 +85,7 @@ def tr_error(exc: AppError) -> AppError:
 # ---- numbers (BR-178) -----------------------------------------------------------------------------------------------
 def format_number(value: Any, decimals: int = 0) -> str:
     text = _fmt.format_number(value, decimals)
-    return english_number(text) if is_english() else text
+    return done_number(text) if is_english() and value is not None else text
 
 
 def format_currency(value: Any, suffix: str = " ₫") -> str:
@@ -161,22 +167,22 @@ def _translated_call(name: str, function: Callable[..., Any]) -> Callable[..., A
     def call(*args: Any, **kwargs: Any) -> Any:
         if not is_english():
             return function(*args, **kwargs)
-        args = tuple(tr(a) if i in positions else a for i, a in enumerate(args))
+        args = tuple(_drawn(a) if i in positions else a for i, a in enumerate(args))
         for word in keywords:
             if word in kwargs:
-                kwargs[word] = tr(kwargs[word])
+                kwargs[word] = _drawn(kwargs[word])
         if name == "multiselect" and kwargs.get("key"):  # it keeps the shown names: one box per language
             kwargs["key"] = f"{kwargs['key']}.en"
         if name in _OPTION_WIDGETS:
             shown = kwargs.get("format_func")
-            kwargs["format_func"] = (lambda v, f=shown: tr(f(v))) if shown else (lambda v: tr(str(v)))
+            kwargs["format_func"] = (lambda v, f=shown: _drawn(f(v))) if shown else (lambda v: _drawn(str(v)))
             if "captions" in kwargs and kwargs["captions"]:
-                kwargs["captions"] = [tr(c) for c in kwargs["captions"]]
+                kwargs["captions"] = [_drawn(c) for c in kwargs["captions"]]
         if name == "metric":
-            args = tuple(tr(a) if i == 1 and isinstance(a, str) else a for i, a in enumerate(args))
+            args = tuple(_drawn(a) if i == 1 and isinstance(a, str) else a for i, a in enumerate(args))
             for word in ("value", "delta"):
                 if isinstance(kwargs.get(word), str):
-                    kwargs[word] = tr(kwargs[word])
+                    kwargs[word] = _drawn(kwargs[word])
         return function(*args, **kwargs)
 
     return call
@@ -230,9 +236,9 @@ class _Area:
         if not callable(attribute) or isinstance(attribute, type):
             return attribute
         if name == "write":
-            return lambda *a, **k: _area(attribute(*(tr(x) for x in a), **k))
+            return lambda *a, **k: _area(attribute(*(_drawn(x) for x in a), **k))
         if name == "tabs":
-            return lambda tabs, *a, **k: _area(attribute([tr(t) for t in tabs], *a, **k))
+            return lambda tabs, *a, **k: _area(attribute([_drawn(t) for t in tabs], *a, **k))
         function = _translated_call(name, attribute) if name in _TEXT_ARGS else attribute
         return wraps(attribute)(lambda *a, **k: _area(function(*a, **k)))
 
@@ -249,23 +255,30 @@ st: Any = _Area(_st)
 
 # ---- shared components with translated texts ------------------------------------------------------------------------
 def panel(title: str | None = None, *, icon: str = "", description: str = "", key: str | None = None) -> Any:
-    return _core.panel(tr(title), icon=icon, description=tr(description), key=key)
+    return _core.panel(_drawn(title), icon=icon, description=_drawn(description), key=key)
+
+
+TILE_LABELS = {"Số phiếu": "Documents"}  # on a tile it counts documents; as a column / label it is "Document no."
+
+
+def _tile_label(label: Any) -> Any:
+    return TILE_LABELS[label] if is_english() and label in TILE_LABELS else _drawn(label)
 
 
 def stat_row(items: Iterable[tuple[Any, ...]]) -> None:
-    _core.stat_row([(tr(item[0]), _shown_value(item[1]), *(tr(x) for x in item[2:])) for item in items])
+    _core.stat_row([(_tile_label(i[0]), _shown_value(i[1]), *(_drawn(x) for x in i[2:])) for i in items])
 
 
 def empty_state(message: str, hint: str = "", icon: str = "📭") -> None:
-    _core.empty_state(tr(message), tr(hint), icon)
+    _core.empty_state(_drawn(message), _drawn(hint), icon)
 
 
 def section_title(text: str, icon: str = "") -> None:
-    _core.section_title(tr(text), icon)
+    _core.section_title(_drawn(text), icon)
 
 
 def show_success(message: str) -> None:
-    _core.show_success(tr(message))
+    _core.show_success(_drawn(message))
 
 
 def show_error(exc: AppError) -> None:
@@ -281,7 +294,7 @@ def file_upload(label: str, *, types: Any, key: str, help: str | None = None) ->
 
 
 def _shown_value(value: Any) -> Any:
-    return tr(value) if isinstance(value, str) else value
+    return _drawn(value) if isinstance(value, str) else value
 
 
 def _labels(columns: Iterable[str], config: Mapping[str, Any] | None, *, options: bool = False) -> dict[str, Any]:
@@ -322,9 +335,9 @@ def _english_setting(setting: dict[str, Any], options: bool) -> dict[str, Any]:
 
 def _cell(value: Any) -> Any:
     if isinstance(value, str):
-        return tr(value)
+        return _drawn(value)
     if isinstance(value, list):  # tag columns: ["Đã duyệt"]
-        return [tr(v) if isinstance(v, str) else v for v in value]
+        return [_drawn(v) if isinstance(v, str) else v for v in value]
     return value
 
 
@@ -384,6 +397,8 @@ def editable_table(rows: Any, *, key: str, columns: Iterable[str] | None = None,
     """Edited cells are data: only the headers change language (the rows come back with their own column names)."""
     if is_english():
         column_config = _labels(_columns_of(rows, columns), column_config)
+        if not isinstance(rows, pd.DataFrame):  # numbers written by ``format_number``: without its mark
+            rows = [{k: v.replace(DONE, "") if isinstance(v, str) else v for k, v in r.items()} for r in rows or ()]
     return _core.editable_table(rows, key=key, columns=columns, column_config=column_config, **kwargs)
 
 

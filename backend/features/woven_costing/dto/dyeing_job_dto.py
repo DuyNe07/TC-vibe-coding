@@ -165,3 +165,4 @@ class DyeingJobRowDTO(BaseDTO):
 class DyeingJobListResponse(BaseResponseDTO):
     rows: list[DyeingJobRowDTO] = Field(default_factory=list)
     can_create: bool = True  # BR-209 / BR-210 (2026-12-22): "Tạo phiếu gia công", "Sao chép", file upload shown
+    team_problem: str = ""  # BR-223 (2026-12-24): the account has several teams
