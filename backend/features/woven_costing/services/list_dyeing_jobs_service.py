@@ -20,7 +20,8 @@ class ListDyeingJobsService(BaseService[ListDyeingJobsRequest, DyeingJobListResp
         jobs = [j for j in self.repository.list_all() if access.can_view(user, j) and self._matches(j, request)]
         jobs.sort(key=lambda j: (j.costing_date, j.job_no), reverse=True)
         can_create = access.can_make_jobs(user, role_in_use(RoleCode.GCN.value))  # BR-209, BR-210
-        return DyeingJobListResponse(rows=DyeingJobRowsBuilder(jobs).build(), can_create=can_create)
+        return DyeingJobListResponse(rows=DyeingJobRowsBuilder(jobs).build(), can_create=can_create,
+                                     team_problem=access.team_problem(user))  # fmt: skip
 
     def _matches(self, job: DyeingJob, request: ListDyeingJobsRequest) -> bool:
         if request.statuses and job.status not in request.statuses:

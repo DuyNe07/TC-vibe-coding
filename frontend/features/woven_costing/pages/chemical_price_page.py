@@ -23,6 +23,7 @@ from frontend.features.woven_costing.components.i18n import (
     empty_state,
     file_upload,
     format_number,
+    is_english,
     panel,
     st,
     stat_row,
@@ -153,11 +154,12 @@ class ChemicalPricePage(WovenPage):
 
     @staticmethod
     def _parts(text: str) -> list[BlendPartDTO]:
+        """Read back in the viewer's language: 1.074,5 in Vietnamese, 1,074.5 in English (fix 2026-12-24)."""
+        thousands, decimal = (",", ".") if is_english() else (".", ",")
         parts = []
         for piece in text.split(";"):
             name, _, amount = piece.partition("=")
             if name.strip():
-                parts.append(
-                    BlendPartDTO(chemical=name.strip(), parts=dec(amount.strip().replace(".", "").replace(",", ".")))
-                )
+                number = amount.strip().replace(thousands, "").replace(decimal, ".")
+                parts.append(BlendPartDTO(chemical=name.strip(), parts=dec(number)))
         return parts

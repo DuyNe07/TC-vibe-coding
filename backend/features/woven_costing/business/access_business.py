@@ -7,6 +7,7 @@ from backend.core.current_user import CurrentUser
 from backend.features.woven_costing.constants import FEATURE_KEY, SYSTEM_NAME, SYSTEM_USERNAME
 from backend.features.woven_costing.models.access import (
     CREATORS,
+    ROLE_LABELS,
     SO_TEAM,
     TEAM_ROLES,
     USE_CASE_NAMES,
@@ -22,6 +23,7 @@ DEPARTMENT_PLANTS = {"HCM": RoleCode.NGANH_NHUOM_HCM.value, "TCDN": RoleCode.NGA
 WEAVING_FORMS = (SaleForm.GREIGE, SaleForm.FINISHED, SaleForm.WEAVING_JOB)
 ADMIN_ROLES = frozenset({RoleCode.SO.value, RoleCode.TRUONG_DON_VI.value})
 SYSTEM_TEAM = RoleCode.FS1.value
+FS_TEAMS = (RoleCode.FS1.value, RoleCode.FS2.value)
 QUOTE_PLANT_ROLES = frozenset(
     {RoleCode.TCDN_BAO_GIA_HC.value, RoleCode.TCDN_BAO_GIA_QT.value, RoleCode.TRUONG_NGANH_TCDN.value}
 )
@@ -41,13 +43,23 @@ class RoleRule(BaseBusinessRule[Check]):
 
 
 class TeamRule(BaseBusinessRule[Check]):
-    """BR-51: a user with SALES or TRUONG_TEAM needs exactly one team to create a costsheet."""
+    """BR-51: a user with SALES or TRUONG_TEAM needs exactly one team to create a costsheet. BR-223: the target
+    text names the teams of an account that has several."""
 
     code = "BR-51"
     message = "Tài khoản của bạn chưa được gán team FS1 / FS2 / Dệt. Liên hệ quản trị viên."  # 2026-12-14: + Dệt
 
     def is_satisfied_by(self, target: Check) -> bool:
         return target.ok
+
+    def describe_violation(self, target: Check) -> str:
+        if not target.text:
+            return self.message
+        return (
+            f"Tài khoản đang được tick {target.text} nên app coi như chưa có team. {self.message} "
+            "Cách sửa: chỉ giữ 1 team; người làm cả costsheet và gia công nhuộm thì giữ Team FS1 hoặc FS2 và tick "
+            'thêm "Kiêm gia công nhuộm".'
+        )
 
 
 class WeavingTeamJobRule(BaseBusinessRule[Check]):
@@ -131,11 +143,34 @@ class AccessBusiness(BaseBusiness[Check]):
         None when none (or both) and no SO role."""
         if user is None:
             return SYSTEM_TEAM
-        roles = self.roles(user)
-        teams = [t for t in TEAM_ROLES if t in roles]
+        teams = self._teams(user)
         if len(teams) == 1:
             return teams[0]
         return SO_TEAM if self.is_so(user) else None
+
+    def _teams(self, user: CurrentUser | None) -> list[str]:
+        roles = self.roles(user)
+        return [t for t in TEAM_ROLES if t in roles]
+
+    def _team_check(self, user: CurrentUser | None, ok: bool) -> Check:
+        """BR-223: names the teams when the account has several."""
+        teams = self._teams(user)
+        names = ", ".join(ROLE_LABELS[RoleCode(t)] for t in teams)
+        return Check(ok=ok, text=f"{len(teams)} team cùng lúc ({names})" if len(teams) > 1 else "")
+
+    def team_problem(self, user: CurrentUser | None) -> str:
+        """BR-223: the message for a creator whose account has several teams, "" otherwise."""
+        if self.team(user) is not None or not self._teams(user) or not self.has_any(user, CREATORS):
+            return ""
+        return TeamRule().describe_violation(self._team_check(user, False))
+
+    def makes_jobs_too(self, user: CurrentUser | None) -> bool:
+        """BR-222 (2026-12-24 (b)): an account of the single team FS1 / FS2 with "Kiêm gia công nhuộm"."""
+        return user is not None and RoleCode.KIEM_GCN.value in self.roles(user) and self.team(user) in FS_TEAMS
+
+    def job_team(self, user: CurrentUser | None) -> str | None:
+        """The team of the dyeing job orders of the user: his team, GCN with "Kiêm gia công nhuộm" (BR-222)."""
+        return RoleCode.GCN.value if self.makes_jobs_too(user) else self.team(user)
 
     def is_so(self, user: CurrentUser | None) -> bool:
         """BR-85: the user has the SO role (system code counts as SO)."""
@@ -151,7 +186,7 @@ class AccessBusiness(BaseBusiness[Check]):
 
     def _any_team(self, user: CurrentUser | None) -> str:
         team = self.team(user)
-        TeamRule().check(Check(ok=team is not None))
+        TeamRule().check(self._team_check(user, team is not None))
         return team or ""
 
     def ensure_team(self, user: CurrentUser | None) -> str:
@@ -165,13 +200,14 @@ class AccessBusiness(BaseBusiness[Check]):
 
     def job_refusal(self, user: CurrentUser | None, gcn_in_use: bool) -> BaseBusinessRule[Check] | None:
         """The rule that stops the user from starting a dyeing job order, None when allowed: BR-51 (no team),
-        BR-190 (team Dệt), BR-210 (FS1 / FS2 once an account has the GCN role; the SO role always may)."""
-        team = self.team(user)
+        BR-190 (team Dệt), BR-210 (FS1 / FS2 once an account has the GCN role; the SO role and,
+        BR-222, "Kiêm gia công nhuộm" always may)."""
+        team = self.job_team(user)
         if team is None:
             return TeamRule()
         if team == RoleCode.DET.value:
             return WeavingTeamJobRule()
-        if gcn_in_use and team in (RoleCode.FS1.value, RoleCode.FS2.value) and not self.is_so(user):
+        if gcn_in_use and team in FS_TEAMS and not self.is_so(user):
             return JobTeamRule()
         return None
 
@@ -181,11 +217,11 @@ class AccessBusiness(BaseBusiness[Check]):
 
     def ensure_job_team(self, user: CurrentUser | None, gcn_in_use: bool = False) -> str:
         """The team of a new dyeing job order (BR-51), refused to the team Dệt (BR-190) and, once the team Gia công
-        nhuộm has a member, to FS1 / FS2 (BR-210)."""
+        nhuộm has a member, to FS1 / FS2 (BR-210) without "Kiêm gia công nhuộm" (BR-222: team GCN)."""
         refusal = self.job_refusal(user, gcn_in_use)
         if refusal is not None:
-            refusal.check(Check(ok=False))
-        return self._any_team(user)
+            refusal.check(self._team_check(user, False))
+        return self.job_team(user) or self._any_team(user)
 
     def can_view(self, user: CurrentUser | None, sheet: Costsheet | DyeingJob) -> bool:
         """BR-52: SALES / TRUONG_TEAM see their team (never team "SO"); TRUONG_DON_VI and SO see everything (team
@@ -206,7 +242,9 @@ class AccessBusiness(BaseBusiness[Check]):
             return True
         if roles & set(CREATORS):
             own_team = sheet.team in TEAM_ROLES and sheet.team in roles
-            return own_team or sheet.sales_username == self.username(user)
+            # BR-222: "Kiêm gia công nhuộm" also reads the dyeing job orders of the team GCN
+            shared = isinstance(sheet, DyeingJob) and sheet.team == RoleCode.GCN.value and self.makes_jobs_too(user)
+            return own_team or shared or sheet.sales_username == self.username(user)
         return False
 
     def ensure_view(self, user: CurrentUser | None, sheet: Costsheet | DyeingJob) -> None:

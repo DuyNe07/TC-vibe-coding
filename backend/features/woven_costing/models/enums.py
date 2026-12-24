@@ -13,6 +13,7 @@ class RoleCode(StrEnum):
     FS2 = "FS2"
     DET = "DET"  # 2026-12-14 team Dệt (BR-188)
     GCN = "GCN"  # 2026-12-22 team Gia công nhuộm (BR-209)
+    KIEM_GCN = "KIEM_GCN"  # 2026-12-24 an FS account that makes dyeing job orders too (BR-222), not a team
     NGANH_NHUOM_HCM = "NGANH_NHUOM_HCM"  # 2026-12-02 department review (BR-110)
     NGANH_NHUOM_TCDN = "NGANH_NHUOM_TCDN"
     NGANH_DET_HCM = "NGANH_DET_HCM"  # 2026-12-02 revenue report of the HCM weaving department (BR-119)

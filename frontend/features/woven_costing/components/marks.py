@@ -9,7 +9,7 @@
 
 from typing import Any
 
-from frontend.features.woven_costing.components.i18n import editable_table, st
+from frontend.features.woven_costing.components.i18n import editable_table, st, tr
 
 APPLY = "Áp dụng & tính"
 INPUT_BADGE = "Nhập liệu"
@@ -21,9 +21,10 @@ GUIDE = "① Điền Thông tin đơn → ② Nhập ở các thẻ ✏️ → �
 def heading_text(title: str, *, editable: bool, icon: str = "", extra: str = "") -> str:
     """Markdown of the title strip: blue for an input block, grey for a read-only one."""
     color, badge = ("blue", INPUT_BADGE) if editable else ("gray", VIEW_BADGE)
-    label = f"{icon} {title}".strip()
-    tail = f" {extra}" if extra else ""
-    return f"#### :{color}-background[{label}] :{color}-badge[{badge}]{tail}"
+    # each part on its own: the whole line with its colour marks is in no dictionary (fix 2026-12-24)
+    label = f"{icon} {tr(title)}".strip()
+    tail = f" {tr(extra)}" if extra else ""
+    return f"#### :{color}-background[{label}] :{color}-badge[{tr(badge)}]{tail}"
 
 
 def heading(title: str, *, editable: bool, icon: str = "", extra: str = "") -> None:

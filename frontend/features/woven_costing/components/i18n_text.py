@@ -6,7 +6,12 @@ import re
 from dataclasses import dataclass
 from functools import lru_cache
 
-VN_NUMBER = re.compile(r"(?<![\w.,/-])-?\d{1,3}(?:\.\d{3})+(?:,\d+)?(?![\w/-])|(?<![\w.,/-])-?\d+,\d+(?![\w/-]|,\d)")
+# invisible mark in front of a number already written the English way, so "17,000" is never read again as the
+# Vietnamese 17,000 (= 17.000); taken off just before the text is drawn
+DONE = "\u2060"
+VN_NUMBER = re.compile(
+    r"(?<![\w.,/\u2060-])-?\d{1,3}(?:\.\d{3})+(?:,\d+)?(?![\w/-])|(?<![\w.,/\u2060-])-?\d+,\d+(?![\w/-]|,\d)"
+)
 VIETNAMESE = re.compile("[àáạảãâầấậẩẫăằắặẳẵèéẹẻẽêềếệểễìíịỉĩòóọỏõôồốộổỗơờớợởỡùúụủũưừứựửữỳýỵỷỹđ]", re.IGNORECASE)
 MIN_LITERAL = 3
 # marks around a label: "**…**", "Khách hàng :red[\*]", "↩️ Bị trả lại (3)", "Tổng: 12"
@@ -14,8 +19,8 @@ DECORATIONS = (
     re.compile(r"(?P<pre>\*\*)(?P<core>.+?)(?P<post>\*\*)", re.DOTALL),
     re.compile(r"(?P<pre>)(?P<core>.+?)(?P<post> :red\[\\\*\])"),
     re.compile(r"(?P<pre>[^\w\s(\[\"'*:]+\s+)(?P<core>.+)(?P<post>)", re.DOTALL),
-    re.compile(r"(?P<pre>)(?P<core>.+?)(?P<post>\s*\([\d.,/ ]+\))"),
-    re.compile(r"(?P<pre>)(?P<core>.+?)(?P<post>:\s*[\d.,%]*)"),
+    re.compile(r"(?P<pre>)(?P<core>.+?)(?P<post>\s*\([\d.,/ \u2060]+\))"),
+    re.compile(r"(?P<pre>)(?P<core>.+?)(?P<post>:\s*[\d.,%\u2060]*)"),
 )
 
 
@@ -118,6 +123,12 @@ def build_catalog(texts: dict[str, str]) -> Catalog:
 def english_number(text: str) -> str:
     """BR-178: 25.860,50 -> 25,860.50 inside a text."""
     return VN_NUMBER.sub(lambda m: m.group(0).replace(".", "_").replace(",", ".").replace("_", ","), text)
+
+
+def done_number(text: str) -> str:
+    """The number in the English way, marked as done ("17.000" -> DONE + "17,000", the mark after a minus sign)."""
+    number = english_number(text)
+    return f"-{DONE}{number[1:]}" if number.startswith("-") and len(number) > 1 else f"{DONE}{number}"
 
 
 class Translator:

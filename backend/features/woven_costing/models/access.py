@@ -14,6 +14,7 @@ ROLE_LABELS: Final = {
     RoleCode.FS2: "Team FS2",
     RoleCode.DET: "Team Dệt",  # 2026-12-14 (BR-188)
     RoleCode.GCN: "Team Gia công nhuộm",  # 2026-12-22 (BR-209)
+    RoleCode.KIEM_GCN: "Kiêm gia công nhuộm",  # 2026-12-24 (BR-222)
     RoleCode.NGANH_NHUOM_HCM: "Ngành Nhuộm HCM",
     RoleCode.NGANH_NHUOM_TCDN: "Ngành Nhuộm TCDN",
     RoleCode.NGANH_DET_HCM: "Ngành Dệt HCM",
