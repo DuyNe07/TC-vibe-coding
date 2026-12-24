@@ -12,6 +12,7 @@ class OverviewRequest(BaseRequestDTO):
     date_to: dt.date | None = None  # None = last day of this month
     member_id: str | None = None
     category: TaskCategory | None = None
+    team_view: bool = False  # BR-37: ask to look only, open to every member; never for the Excel file
 
 
 class CategoryCountDTO(BaseDTO):

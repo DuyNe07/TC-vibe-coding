@@ -1,4 +1,4 @@
-"""UC-16: the numbers of the team for a period (BR-04, BR-10, BR-20, BR-21)."""
+"""UC-16: the numbers of the team for a period (BR-10, BR-20, BR-21, BR-37)."""
 
 import datetime as dt
 
@@ -16,7 +16,7 @@ class GetOverviewService(BaseService[OverviewRequest, OverviewResponse]):
 
     def execute(self, request: OverviewRequest) -> OverviewResponse:
         board = BoardBusiness(load_workspace(), self.current_user, self.today)
-        board.ensure_manager()
+        board.ensure_reader(team_view=request.team_view)
         overview = OverviewBusiness(board).overview(
             request.date_from, request.date_to, request.member_id, request.category
         )

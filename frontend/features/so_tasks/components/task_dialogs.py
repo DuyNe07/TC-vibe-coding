@@ -78,7 +78,10 @@ def _add_window(window: Window, feature: SoTasksController, options: FormOptions
 
 @st.dialog("Chi tiết việc", width="large", icon=":material/task:", on_dismiss="rerun")
 def _detail_window(window: Window, feature: SoTasksController, options: FormOptionsDTO) -> None:
-    detail = guarded(lambda: feature.get_task(GetTaskRequest(task_id=window.data["task_id"])))
+    # BR-37: a page of the whole team says so, its windows then open every task to look at
+    team_view = getattr(window.page, "team_view", False)
+    request = GetTaskRequest(task_id=window.data["task_id"], team_view=team_view)
+    detail = guarded(lambda: feature.get_task(request))
     if detail is None:
         return
     _detail_head(detail.task)

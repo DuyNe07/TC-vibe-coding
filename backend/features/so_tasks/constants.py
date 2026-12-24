@@ -40,6 +40,7 @@ LINKS_PER_TASK: Final = 20
 HOURS_MAX: Final = Decimal(200)
 
 DONE_WINDOW_DAYS: Final = 30  # BR-11: finished tasks stay listed this long after their deadline
-RECURRING_LEAD_DAYS: Final = 15  # BR-19: a recurring task appears this many days before its deadline
+RECURRING_LEAD_DAYS: Final = 15  # BR-19: a monthly task appears this many days before its deadline
+WEEKLY_LEAD_DAYS: Final = 6  # BR-38: a weekly one, so that one task a week is on the board
 OVERLOAD_HOURS: Final = Decimal(8)  # BR-23
 PROGRESS_WEEKS: Final = 6  # BR-36

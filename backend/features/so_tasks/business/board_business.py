@@ -10,6 +10,7 @@ from backend.features.so_tasks.business.access_business import (
     AccessBusiness,
     CancelTaskRule,
     EditTaskRule,
+    TeamViewRule,
     ViewTaskRule,
 )
 from backend.features.so_tasks.business.calendar_business import CalendarBusiness
@@ -47,6 +48,13 @@ class BoardBusiness(BaseBusiness[Task]):
         """BR-04."""
         self.access.ensure_valid(self.viewer)
 
+    def ensure_reader(self, *, team_view: bool) -> None:
+        """BR-37 every member when the screen only looks, else BR-04."""
+        if team_view:
+            TeamViewRule().check(self.viewer)
+        else:
+            self.ensure_manager()
+
     def task_or_raise(self, task_id: str) -> Task:
         task = self.tasks.get(task_id)
         if task is None:
@@ -56,8 +64,19 @@ class BoardBusiness(BaseBusiness[Task]):
     def visible_task(self, task_id: str) -> Task:
         """BR-07 the task, when this person may see it."""
         task = self.task_or_raise(task_id)
-        ViewTaskRule().check(TaskAccess(viewer=self.viewer, task=task, joined_projects=self.joined))
+        ViewTaskRule().check(self._access(task))
         return task
+
+    def readable_task(self, task_id: str) -> Task:
+        """BR-37 any task of the team, to look only."""
+        TeamViewRule().check(self.viewer)
+        return self.task_or_raise(task_id)
+
+    def may_write_note(self, task: Task) -> bool:
+        return ViewTaskRule().is_satisfied_by(self._access(task))
+
+    def _access(self, task: Task) -> TaskAccess:
+        return TaskAccess(viewer=self.viewer, task=task, joined_projects=self.joined)
 
     def selected(self, task_ids: Iterable[str]) -> list[Task]:
         """The ticked tasks, each once."""

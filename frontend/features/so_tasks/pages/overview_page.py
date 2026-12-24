@@ -1,4 +1,4 @@
-"""Screen 5: "Tổng quan" (managers)."""
+"""Screen 5: "Tổng quan", members only look (BR-37)."""
 
 import calendar
 from typing import Any
@@ -35,6 +35,7 @@ class OverviewPage(BasePage):
     slug = "tong-quan"
     description = "Tình hình công việc của cả team."
     menu_group = "Quản lý"
+    team_view = True  # BR-37
 
     def render(self) -> None:
         show_flash(self.state)
@@ -48,7 +49,8 @@ class OverviewPage(BasePage):
         data = feature.get_overview(request)
         with columns[3]:
             member_filter(self, data.options)
-        self._export(feature, request, data)
+        if data.options.is_manager:
+            self._export(feature, request, data)
         stat_row(
             [
                 ("Tổng số việc", data.total),
@@ -80,7 +82,9 @@ class OverviewPage(BasePage):
         )
         with columns[2]:
             category = category_filter(self)
-        return OverviewRequest(date_from=date_from, date_to=date_to, member_id=chosen_member(self), category=category)
+        return OverviewRequest(
+            date_from=date_from, date_to=date_to, member_id=chosen_member(self), category=category, team_view=True
+        )
 
     def _export(self, feature: SoTasksController, request: OverviewRequest, data: OverviewResponse) -> None:
         if data.total:

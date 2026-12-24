@@ -161,6 +161,7 @@ class TaskDetailBuilder(BaseBuilder[TaskDetailResponse]):
         links: list[TaskLink],
         *,
         can_add_link: bool,
+        can_add_note: bool,
         removable: set[str],
         web: set[str],
     ) -> None:
@@ -170,6 +171,7 @@ class TaskDetailBuilder(BaseBuilder[TaskDetailResponse]):
         self.history = history
         self.links = links
         self.can_add_link = can_add_link
+        self.can_add_note = can_add_note
         self.removable = removable
         self.web = web
 
@@ -178,6 +180,7 @@ class TaskDetailBuilder(BaseBuilder[TaskDetailResponse]):
             options=FormOptionsBuilder(self.options).build(),
             task=TaskRowBuilder(self.task).build(),
             can_add_link=self.can_add_link,
+            can_add_note=self.can_add_note,
             notes=[NoteDTO(author=n.author, written_at=n.written_at, content=n.content) for n in self.notes],
             history=[
                 DateChangeDTO(

@@ -1,4 +1,4 @@
-"""Screen 7: "Cả team" (managers): everybody's day on one screen (BR-34)."""
+"""Screen 7: "Cả team": everybody's day on one screen (BR-34), members only look (BR-37)."""
 
 import streamlit as st
 
@@ -22,14 +22,13 @@ class TeamPage(BasePage):
     slug = "ca-team"
     description = "Hôm nay ai làm gì, ai quá tải, ai đang trễ."
     menu_group = "Quản lý"
+    team_view = True  # BR-37
 
     def render(self) -> None:
         show_flash(self.state)
         feature = gateway.open(SoTasksController)
-        data = feature.list_my_tasks(ListMyTasksRequest(whole_team=True))
-        if not data.options.is_manager:
-            st.info("Màn hình này dành cho sếp và trưởng team.")
-        elif not data.people:
+        data = feature.list_my_tasks(ListMyTasksRequest(whole_team=True, team_view=True))
+        if not data.people:
             empty_state("Chưa có thành viên nào.", "Hãy thêm thành viên ở màn hình Cài đặt.")
         else:
             st.markdown(f"**Hôm nay {date_text(data.options.today)}**")

@@ -4,7 +4,7 @@ import streamlit as st
 
 from backend.features.so_tasks import SoTasksController
 from backend.features.so_tasks.dto.common_dto import FormOptionsDTO, Priority
-from backend.features.so_tasks.dto.recurring_dto import RecurringRowDTO, SaveRecurringRequest
+from backend.features.so_tasks.dto.recurring_dto import RecurringRowDTO, RepeatKind, SaveRecurringRequest, Weekday
 from frontend.features.so_tasks.components.dialog_state import Window
 from frontend.features.so_tasks.components.display import member_labels
 from frontend.features.so_tasks.components.feedback import finish, guarded
@@ -32,14 +32,7 @@ def recurring_window(window: Window, feature: SoTasksController, options: FormOp
         assignee_id = person_input(people, item.assignee_id if item else None, key=window.key("assignee"))
         priority = priority_input(item.priority if item else Priority.MEDIUM, key=window.key("priority"))
     with right:
-        due_day = st.number_input(
-            "Ngày hạn hằng tháng",
-            min_value=1,
-            max_value=31,
-            value=item.due_day if item else 1,
-            step=1,
-            key=window.key("due_day"),
-        )
+        repeat, due_day, due_weekday = _repeat(window, item)
         hours = hours_input(item.estimated_hours if item else None, key=window.key("hours"))
     description = st.text_area(
         "Mô tả", item.description if item else "", max_chars=DESCRIPTION_MAX, key=window.key("description")
@@ -56,7 +49,9 @@ def recurring_window(window: Window, feature: SoTasksController, options: FormOp
         title=title,
         description=description,
         assignee_id=assignee_id,
+        repeat=repeat,
         due_day=due_day,
+        due_weekday=due_weekday,
         priority=priority,
         estimated_hours=hours,
         is_active=is_active,
@@ -64,3 +59,35 @@ def recurring_window(window: Window, feature: SoTasksController, options: FormOp
     result = guarded(lambda: feature.save_recurring(request))
     if result is not None:
         finish(window.page, result.message)
+
+
+def _repeat(window: Window, item: RecurringRowDTO | None) -> tuple[RepeatKind, int | None, Weekday | None]:
+    """Every month on a day, or every week on a weekday."""
+    kind = st.segmented_control(
+        "Lặp lại",
+        [k.value for k in RepeatKind],
+        default=(item.repeat if item else RepeatKind.MONTHLY).value,
+        required=True,
+        key=window.key("repeat"),
+    )
+    if kind == RepeatKind.WEEKLY.value:
+        days = list(Weekday)
+        stored = item.due_weekday if item else None
+        weekday = st.selectbox(
+            "Hạn mỗi tuần",
+            days,
+            index=days.index(stored) if stored else None,
+            format_func=lambda day: day.value,
+            placeholder="Chọn thứ",
+            key=window.key("due_weekday"),
+        )
+        return RepeatKind.WEEKLY, None, weekday
+    due_day = st.number_input(
+        "Ngày hạn hằng tháng",
+        min_value=1,
+        max_value=31,
+        value=item.due_day if item else 1,
+        step=1,
+        key=window.key("due_day"),
+    )
+    return RepeatKind.MONTHLY, due_day, None

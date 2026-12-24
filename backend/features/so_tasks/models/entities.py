@@ -6,7 +6,15 @@ from decimal import Decimal
 from pydantic import Field
 
 from backend.core.base import BaseEntity
-from backend.features.so_tasks.models.enums import DateKind, Priority, ProjectStatus, TaskCategory, TaskStatus
+from backend.features.so_tasks.models.enums import (
+    DateKind,
+    Priority,
+    ProjectStatus,
+    RepeatKind,
+    TaskCategory,
+    TaskStatus,
+    Weekday,
+)
 
 
 class Member(BaseEntity):
@@ -38,7 +46,7 @@ class Task(BaseEntity):
     category: TaskCategory
     project_id: str | None = None
     recurring_id: str | None = None
-    period: str = ""  # "YYYY-MM" of a recurring task
+    period: str = ""  # "YYYY-MM" (monthly) or "YYYY-Www" (weekly) of a recurring task
     assignee_id: str
     created_by: str = ""  # username; empty = created by the app (recurring) or by system code
     created_by_name: str = ""
@@ -84,7 +92,9 @@ class RecurringTask(BaseEntity):
     title: str = Field(min_length=3, max_length=180)
     description: str = Field(default="", max_length=2000)
     assignee_id: str
-    due_day: int = Field(ge=1, le=31)
+    repeat: RepeatKind = RepeatKind.MONTHLY
+    due_day: int = Field(ge=1, le=31)  # monthly; a weekly one keeps a valid number for older versions of the app
+    due_weekday: Weekday | None = None  # weekly
     priority: Priority = Priority.MEDIUM
     estimated_hours: Decimal | None = Field(default=None, gt=0, le=200)
     is_active: bool = True

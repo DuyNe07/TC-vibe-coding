@@ -1,6 +1,6 @@
 """Top layer of feature "Công việc phòng SO". Pages call it through gateway.open(...).
 
-No ``@cached_query`` anywhere: every read depends on who is logged in (BR-07) and on today's date (BR-10, BR-11).
+No ``@cached_query`` anywhere: every read depends on who is logged in (BR-07, BR-37) and on today's date (BR-10, BR-11).
 """
 
 from backend.core.base import BaseController, EmptyRequest, FileDownloadDTO
@@ -14,7 +14,11 @@ from backend.features.so_tasks.dto.project_dto import (
     SaveProjectRequest,
     SaveProjectResponse,
 )
-from backend.features.so_tasks.dto.recurring_dto import RecurringListResponse, SaveRecurringRequest
+from backend.features.so_tasks.dto.recurring_dto import (
+    ListRecurringRequest,
+    RecurringListResponse,
+    SaveRecurringRequest,
+)
 from backend.features.so_tasks.dto.settings_dto import SaveHolidaysRequest, SaveMembersRequest, SettingsResponse
 from backend.features.so_tasks.dto.task_dto import (
     AddLinkRequest,
@@ -58,7 +62,7 @@ from backend.features.so_tasks.services.update_task_service import UpdateTaskSer
 
 class SoTasksController(BaseController):
     def list_my_tasks(self, request: ListMyTasksRequest) -> MyTasksResponse:
-        """UC-01 Xem việc của tôi."""
+        """UC-01 Xem việc."""
         return ListMyTasksService().handle(request)
 
     def add_task(self, request: AddTaskRequest) -> MessageResponse:
@@ -90,7 +94,7 @@ class SoTasksController(BaseController):
         return GetTaskService().handle(request)
 
     def get_week(self, request: GetWeekRequest) -> WeekResponse:
-        """UC-09 Xem lịch tuần."""
+        """UC-09 Xem lịch."""
         return GetWeekService().handle(request)
 
     def get_projects(self, request: GetProjectsRequest) -> ProjectsResponse:
@@ -105,7 +109,7 @@ class SoTasksController(BaseController):
         """UC-12 Lập kế hoạch và phân bổ việc trong dự án."""
         return SaveProjectPlanService().handle(request)
 
-    def list_recurring(self, request: EmptyRequest) -> RecurringListResponse:
+    def list_recurring(self, request: ListRecurringRequest) -> RecurringListResponse:
         """UC-13 Xem việc định kỳ."""
         return ListRecurringService().handle(request)
 

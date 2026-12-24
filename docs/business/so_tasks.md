@@ -15,14 +15,14 @@
 ## 1. Goal (Mục tiêu)
 Phòng SO có 5 người và hiện chưa có công cụ theo dõi công việc. Ứng dụng cho sếp và trưởng team lập kế hoạch theo dự án,
 giao việc và nhìn thấy danh sách việc hằng ngày của từng người. Mỗi thành viên có danh sách việc của mình, tự đổi trạng
-thái và dời ngày làm. Việc định kỳ hằng tháng tự xuất hiện trước hạn; mỗi sáng ứng dụng gửi email nhắc việc hôm nay và
+thái và dời ngày làm. Việc định kỳ hằng tuần, hằng tháng tự xuất hiện trước hạn; mỗi sáng ứng dụng gửi email nhắc việc hôm nay và
 việc trễ hạn.
 
 ## 2. Actors (Người dùng)
 | Actor | Description |
 |---|---|
 | Quản lý (vai trò `QUAN_LY`, nhãn "Sếp / Trưởng team") | 1 sếp và 1 trưởng team, quyền như nhau. Xem và sửa việc của mọi người; lập dự án, giao việc; khai báo việc định kỳ; xem tổng quan; quản lý thành viên và ngày nghỉ. Cũng có việc riêng như thành viên |
-| Thành viên | Xem việc của mình và việc của dự án mình tham gia; tự thêm việc cho mình; đổi trạng thái, dời ngày, ghi chú việc của mình |
+| Thành viên | Xem việc của mình và việc của dự án mình tham gia; xem, không sửa, 3 màn hình Cả team, Việc định kỳ, Tổng quan (sửa 2026-12-24: trước đây chỉ Quản lý) (BR-37); tự thêm việc cho mình; đổi trạng thái, dời ngày, ghi chú việc của mình |
 | Quản trị viên | Tạo tài khoản, cấp màn hình và vai trò `QUAN_LY` trên trang phân quyền có sẵn; điền hộp thư của ứng dụng; bật 2 việc tự chạy (UC-15, UC-18). Trong ứng dụng có quyền như Quản lý |
 | Ứng dụng | Tự tạo việc định kỳ (UC-15) và gửi email buổi sáng (UC-18) |
 
@@ -30,7 +30,7 @@ việc trễ hạn.
 | Term | Meaning |
 |---|---|
 | Phát sinh | Việc ngoài kế hoạch (ad hoc) |
-| Định kỳ | Việc lặp lại hằng tháng, sinh ra từ một khai báo việc định kỳ |
+| Định kỳ | Việc lặp lại hằng tháng hoặc hằng tuần, sinh ra từ một khai báo việc định kỳ |
 | Dự án | Việc thuộc một dự án |
 | Ngày kế hoạch | Ngày người làm dự định làm việc đó |
 | Deadline | Hạn cuối phải xong |
@@ -73,7 +73,7 @@ việc trễ hạn.
 | category | list of values: Phát sinh / Định kỳ / Dự án | Yes | Phân loại (BR-02) | Định kỳ |
 | project | Dự án (4.2) | Khi category = Dự án | Dự án của việc | Báo cáo giá 2027 |
 | recurring | Việc định kỳ (4.6) | Khi category = Định kỳ | Khai báo sinh ra việc này | Báo cáo doanh thu |
-| period | text YYYY-MM | Khi category = Định kỳ | Tháng của việc định kỳ | 2027-01 |
+| period | text YYYY-MM hoặc YYYY-Www (sửa 2026-12-24: thêm tuần) | Khi category = Định kỳ | Tháng hoặc tuần của việc định kỳ | 2027-01, 2026-W53 |
 | assignee | Thành viên (4.1) đang làm | Yes | Người làm | Nguyễn Văn A |
 | created_by | text | Yes (tự ghi) | Người tạo; việc định kỳ do ứng dụng tạo | trưởng team |
 | planned_date | date, ngày làm việc | Yes | Ngày kế hoạch | 2027-01-05 |
@@ -114,7 +114,9 @@ việc trễ hạn.
 | title | text 3-180 | Yes | Tên việc | Báo cáo doanh thu |
 | description | text ≤ 2000 | No | Mô tả | Gồm Dệt và Nhuộm |
 | assignee | Thành viên (4.1) đang làm | Yes | Người làm | Nguyễn Văn A |
-| due_day | integer 1-31 | Yes | Ngày hạn hằng tháng (BR-19) | 5 |
+| repeat | list of values: Hằng tháng / Hằng tuần | Yes (mặc định Hằng tháng) | Lặp lại theo tháng hay tuần (thêm 2026-12-24; khai báo đã lưu là Hằng tháng) | Hằng tuần |
+| due_day | integer 1-31 | Khi repeat = Hằng tháng | Ngày hạn hằng tháng (BR-19) | 5 |
+| due_weekday | list of values: Thứ 2 / Thứ 3 / Thứ 4 / Thứ 5 / Thứ 6 | Khi repeat = Hằng tuần | Thứ là hạn mỗi tuần (BR-38) (thêm 2026-12-24) | Thứ 6 |
 | priority | list of values: Cao / Trung bình / Thấp | Yes (mặc định Trung bình) | Mức ưu tiên | Cao |
 | estimated_hours | decimal > 0 và ≤ 200, 2 số lẻ | No | Số giờ dự kiến | 4 |
 | is_active | yes-no | Yes (mặc định yes) | Còn áp dụng; no = không sinh việc mới | yes |
@@ -156,7 +158,7 @@ Nguồn cột: các cột của `Cong viec` lấy từ mục 4.3; `Tong hop` tí
   3. Tính số tóm tắt theo BR-32 và tình hình hôm nay của từng người theo BR-34.
 - **Output:** số việc của mỗi nhóm; danh sách việc từng nhóm; số tóm tắt; Quản lý có thêm tình hình hôm nay của từng người.
 - **Errors / alternative flows:** Thành viên đăng nhập chưa có trong danh sách thành viên: hiện "Bạn chưa có trong danh sách thành viên. Hãy nhờ trưởng team thêm ở màn hình Cài đặt." và không hiện danh sách. Quản lý chưa có trong danh sách vẫn xem được việc của cả team.
-- **Rules applied:** BR-07, BR-10, BR-11, BR-23, BR-30, BR-32, BR-34, BR-35
+- **Rules applied:** BR-07, BR-10, BR-11, BR-23, BR-30, BR-32, BR-34, BR-35, BR-37
 
 ### UC-02: Thêm việc
 - **Actor:** Thành viên, Quản lý
@@ -226,7 +228,7 @@ Nguồn cột: các cột của `Cong viec` lấy từ mục 4.3; `Tong hop` tí
 - **Trigger:** chọn một việc ở bất kỳ danh sách nào
 - **Output:** toàn bộ thông tin ở mục 4.3, các ghi chú (mới nhất trước), lịch sử đổi ngày (mới nhất trước: lúc đổi, người đổi, loại ngày, ngày cũ, ngày mới, lý do, đã hoàn tác hay chưa).
 - **Errors / alternative flows:** không có quyền xem: thông báo BR-07.
-- **Rules applied:** BR-07, BR-10, BR-15
+- **Rules applied:** BR-07, BR-10, BR-15, BR-37
 
 ### UC-09: Xem lịch
 (sửa 2026-12-24: trước đây tên là "Xem lịch tuần" và chỉ xem theo tuần)
@@ -267,10 +269,10 @@ Nguồn cột: các cột của `Cong viec` lấy từ mục 4.3; `Tong hop` tí
 - **Rules applied:** BR-01, BR-03, BR-04, BR-05, BR-13, BR-15, BR-22
 
 ### UC-13: Xem việc định kỳ
-- **Actor:** Quản lý
+- **Actor:** Quản lý, Thành viên (chỉ xem) (sửa 2026-12-24: trước đây chỉ Quản lý)
 - **Trigger:** mở màn hình Việc định kỳ
-- **Output:** danh sách khai báo (tên việc, người làm, ngày hạn hằng tháng, ưu tiên, số giờ dự kiến, còn áp dụng), hạn kế tiếp của từng khai báo theo BR-19.
-- **Rules applied:** BR-04, BR-19
+- **Output:** danh sách khai báo (tên việc, người làm, lặp lại hằng tháng hay hằng tuần, ngày hạn hoặc thứ hạn, ưu tiên, số giờ dự kiến, còn áp dụng), hạn kế tiếp của từng khai báo theo BR-19 hoặc BR-38.
+- **Rules applied:** BR-19, BR-37, BR-38
 
 ### UC-14: Thêm / sửa việc định kỳ
 - **Actor:** Quản lý
@@ -278,24 +280,24 @@ Nguồn cột: các cột của `Cong viec` lấy từ mục 4.3; `Tong hop` tí
 - **Input:** các thông tin ở mục 4.6
 - **Main flow:**
   1. Kiểm tra và lưu khai báo.
-  2. Tạo ngay các việc đã đến lúc hiện của khai báo đó, theo BR-19.
+  2. Tạo ngay các việc đã đến lúc hiện của khai báo đó, theo BR-19 hoặc BR-38.
 - **Output:** "Đã lưu việc định kỳ." và, nếu có, "Đã tạo <N> việc."
 - **Errors / alternative flows:** sai quy tắc thì hiện thông báo và không lưu. Thay đổi chỉ áp dụng cho việc sinh ra sau đó; việc đã sinh giữ nguyên.
-- **Rules applied:** BR-01, BR-04, BR-19, BR-22
+- **Rules applied:** BR-01, BR-04, BR-19, BR-22, BR-38
 
 ### UC-15: Tạo việc định kỳ
 - **Actor:** Ứng dụng (hằng ngày lúc 06:00); Quản lý (bấm "Tạo việc đến hạn ngay")
-- **Main flow:** với mỗi khai báo còn áp dụng, tạo việc còn thiếu theo BR-19.
+- **Main flow:** với mỗi khai báo còn áp dụng, tạo việc còn thiếu theo BR-19 hoặc BR-38.
 - **Output:** "Đã tạo <N> việc định kỳ." hoặc "Chưa có việc định kỳ nào đến lúc tạo."
-- **Rules applied:** BR-04 (khi bấm nút), BR-19
+- **Rules applied:** BR-04 (khi bấm nút), BR-19, BR-38
 
 ### UC-16: Xem tổng quan
-- **Actor:** Quản lý
+- **Actor:** Quản lý, Thành viên (chỉ xem) (sửa 2026-12-24: trước đây chỉ Quản lý)
 - **Trigger:** mở màn hình Tổng quan, đổi bộ lọc
 - **Input:** từ ngày, đến ngày theo deadline (mặc định ngày đầu và ngày cuối của tháng này), người làm, phân loại
 - **Output:** tổng số việc, hoàn thành, đang mở, trễ hạn, tỷ lệ đúng hạn; số việc theo phân loại; số việc theo người và trạng thái; bảng tổng hợp từng người; danh sách việc trễ hạn (người làm, tên việc, deadline, số ngày trễ, trạng thái, đang chờ, số lần dời).
 - **Errors / alternative flows:** từ ngày sau đến ngày: "Từ ngày phải trước hoặc bằng Đến ngày."
-- **Rules applied:** BR-04, BR-10, BR-20, BR-21
+- **Rules applied:** BR-10, BR-20, BR-21, BR-37
 
 ### UC-17: Xuất Excel
 - **Actor:** Quản lý
@@ -356,10 +358,10 @@ Nguồn cột: các cột của `Cong viec` lấy từ mục 4.3; `Tong hop` tí
 | BR-01 | Tên việc bắt buộc, 3-200 ký tự (khai báo việc định kỳ: 3-180 ký tự) | Tên việc phải có từ 3 đến 200 ký tự (việc định kỳ tối đa 180 ký tự). |
 | BR-02 | Phân loại bắt buộc. Loại Dự án phải chọn dự án đang ở trạng thái Đang làm; loại Phát sinh không có dự án. Loại Định kỳ chỉ do UC-14, UC-15 tạo ra, không chọn tay và không đổi sang loại khác | Hãy chọn dự án đang làm cho việc loại Dự án. |
 | BR-03 | Thành viên chỉ thêm việc cho chính mình, và chỉ thêm vào dự án mình tham gia. Quản lý giao cho mọi thành viên đang làm. Người làm phải là thành viên đang làm | Bạn chỉ được thêm việc cho mình, trong dự án mình tham gia. |
-| BR-04 | Chỉ Quản lý và Quản trị viên được: lập dự án, lập kế hoạch dự án, khai báo việc định kỳ, xem tổng quan, xuất Excel, sửa cài đặt | Chỉ sếp hoặc trưởng team được làm việc này. |
+| BR-04 | Chỉ Quản lý và Quản trị viên được: lập dự án, lập kế hoạch dự án, khai báo việc định kỳ, xuất Excel, sửa cài đặt (sửa 2026-12-24: xem tổng quan chuyển sang BR-37) | Chỉ sếp hoặc trưởng team được làm việc này. |
 | BR-05 | Ngày làm việc là thứ 2 đến thứ 6 và không nằm trong danh sách ngày nghỉ. Ngày kế hoạch mới nhập hoặc mới đổi phải là ngày làm việc | Ngày <dd/mm/yyyy> không phải ngày làm việc. Hãy chọn ngày khác. |
 | BR-06 | Khi thêm việc, deadline phải bằng hoặc sau ngày kế hoạch | Deadline phải bằng hoặc sau ngày kế hoạch. |
-| BR-07 | Quyền xem: Quản lý xem mọi việc; Thành viên xem việc của mình và mọi việc của dự án mình tham gia | Bạn không có quyền xem việc này. |
+| BR-07 | Bảng việc, Lịch, Dự án: Quản lý xem mọi việc; Thành viên xem việc của mình và mọi việc của dự án mình tham gia. Ghi chú: chỉ viết được ở những việc này. Chi tiết của việc khác: xem theo BR-37 (sửa 2026-12-24) | Bạn không có quyền xem việc này. |
 | BR-08 | Quyền sửa: Quản lý sửa mọi thông tin của mọi việc. Thành viên với việc tự thêm: sửa mọi thông tin trừ người làm. Thành viên với việc được giao: chỉ đổi ngày kế hoạch, trạng thái, đang chờ ai. Thành viên không sửa việc của người khác | Bạn không được sửa thông tin này. Hãy nhờ sếp hoặc trưởng team. |
 | BR-09 | Người làm tự chuyển sang Hoàn thành, không cần xác nhận. Chuyển sang Hủy: Quản lý với mọi việc, Thành viên chỉ với việc tự thêm. Mở lại việc Đã Hủy: cùng quyền như khi Hủy | Việc được giao chỉ sếp hoặc trưởng team được hủy hoặc mở lại sau khi hủy. |
 | BR-10 | Trễ hạn khi việc đang mở và deadline < hôm nay. Số ngày trễ = hôm nay − deadline, tính theo ngày lịch | - |
@@ -405,7 +407,7 @@ Sửa ngày 2026-12-24 theo bản mẫu người dùng đã xem ("giao diện th
 - **Tổng quan:** bộ lọc và "Xuất Excel"; 5 ô số; biểu đồ tròn tỷ trọng theo phân loại, biểu đồ cột chồng số việc theo người và trạng thái; bảng từng người; bảng việc trễ hạn.
 - **Cài đặt:** bảng thành viên và bảng ngày nghỉ sửa trong ô, mỗi bảng một nút Lưu.
 
-Quyền mở màn hình: Screen 1, 2, 3 cấp cho cả 5 người; Screen 4, 5, 6, 7 chỉ cấp cho sếp và trưởng team.
+Quyền mở màn hình: Screen 1, 2, 3, 4, 5, 7 cấp cho cả 5 người; Screen 6 chỉ cấp cho sếp và trưởng team (sửa 2026-12-24: trước đây Screen 4, 5, 7 cũng chỉ cho sếp và trưởng team).
 
 ### Screen 1: Bảng việc (landing page)
 (sửa 2026-12-24: trước đây là màn hình "Việc của tôi", chỉ có bảng dòng)
@@ -444,13 +446,13 @@ Quyền mở màn hình: Screen 1, 2, 3 cấp cho cả 5 người; Screen 4, 5, 
     - Dời nhiều việc: bảng tick chọn việc và hàng nút dời ngày, đổi trạng thái như trước; Thành viên chỉ đổi được việc của mình.
 - **Actions:** mở, chọn dự án -> UC-10; "Thêm dự án", "Sửa dự án" -> UC-11; "Lưu kế hoạch" -> UC-12; "Giao việc trong dự án" -> UC-02; "−", "+", các nút dời ngày -> UC-05; "Hoàn tác" -> UC-06; nút trạng thái trên thẻ, "Đổi trạng thái" -> UC-04; bấm tên việc -> UC-08, "Gửi ghi chú" -> UC-07.
 
-### Screen 4: Việc định kỳ (chỉ Quản lý)
-- **Purpose:** khai báo một lần, mỗi tháng tự có việc.
-- **Blocks / widgets:** danh sách khai báo, mỗi khai báo một dòng (sửa 2026-12-24: trước đây là bảng): Tên việc, Người làm, Ngày hạn hằng tháng, Hạn kế tiếp, Ưu tiên, Số giờ dự kiến, "Ngừng áp dụng" khi không còn áp dụng, nút "Sửa"; ô nhập khai báo. Khi trống: "Chưa có việc định kỳ nào. Hãy thêm việc đầu tiên."
+### Screen 4: Việc định kỳ (Thành viên chỉ xem) (sửa 2026-12-24: trước đây chỉ Quản lý)
+- **Purpose:** khai báo một lần, mỗi tuần hoặc mỗi tháng tự có việc.
+- **Blocks / widgets:** danh sách khai báo, mỗi khai báo một dòng (sửa 2026-12-24: trước đây là bảng): Tên việc, Người làm, Lặp lại ("Ngày 5 hằng tháng" hoặc "Thứ 6 hằng tuần") (sửa 2026-12-24), Hạn kế tiếp, Ưu tiên, Số giờ dự kiến, "Ngừng áp dụng" khi không còn áp dụng, nút "Sửa"; ô nhập khai báo: chọn Hằng tháng thì nhập ngày 1-31, chọn Hằng tuần thì chọn thứ 2 đến thứ 6. Thành viên không có nút "Thêm việc định kỳ", "Tạo việc đến hạn ngay", "Sửa". Khi trống: "Chưa có việc định kỳ nào. Hãy thêm việc đầu tiên."
 - **Actions:** mở -> UC-13; "Lưu" -> UC-14; "Tạo việc đến hạn ngay" -> UC-15.
 
-### Screen 5: Tổng quan (chỉ Quản lý)
-- **Purpose:** sếp nhìn nhanh tình hình cả team.
+### Screen 5: Tổng quan (Thành viên chỉ xem) (sửa 2026-12-24: trước đây chỉ Quản lý)
+- **Purpose:** nhìn nhanh tình hình cả team. Thành viên không có nút "Xuất Excel".
 - **Blocks / widgets:**
   - Bộ lọc: Từ ngày, Đến ngày (mặc định tháng này), Người làm, Phân loại.
   - Số tổng: Tổng số việc, Hoàn thành, Đang mở, Trễ hạn, Tỷ lệ đúng hạn.
@@ -463,9 +465,9 @@ Quyền mở màn hình: Screen 1, 2, 3 cấp cho cả 5 người; Screen 4, 5, 
 - **Blocks / widgets:** bảng thành viên (các cột mục 4.1); bảng ngày nghỉ (Ngày, Tên ngày nghỉ); dòng ghi chú "Email nhắc việc gửi lúc 07:30, thứ 2 đến thứ 6, trừ ngày nghỉ." (UC-18).
 - **Actions:** mở -> UC-19; "Lưu thành viên" -> UC-20; "Lưu ngày nghỉ" -> UC-21.
 
-### Screen 7: Cả team (chỉ Quản lý) (thêm 2026-12-24)
+### Screen 7: Cả team (thêm 2026-12-24) (Thành viên chỉ xem) (sửa 2026-12-24: trước đây chỉ Quản lý)
 - **Purpose:** sáng mở ra biết hôm nay ai làm gì, ai quá tải, ai đang trễ.
-- **Blocks / widgets:** mỗi thành viên đang làm một dòng, theo thứ tự ở Cài đặt: họ tên; việc hôm nay (bấm tên việc để xem chi tiết, việc trễ hạn chữ đỏ); thanh "<số giờ>/8 giờ" và dấu "Quá tải"; số việc trễ hạn; số việc đang mở (BR-34). Người không có việc: "Hôm nay chưa có việc". Chưa có thành viên: "Chưa có thành viên nào."
+- **Blocks / widgets:** mỗi thành viên đang làm một dòng, theo thứ tự ở Cài đặt: họ tên; việc hôm nay (bấm tên việc để xem chi tiết, việc trễ hạn chữ đỏ); thanh "<số giờ>/8 giờ" và dấu "Quá tải"; số việc trễ hạn; số việc đang mở (BR-34). Người không có việc: "Hôm nay chưa có việc". Chưa có thành viên: "Chưa có thành viên nào." Thành viên bấm tên việc của người khác thì xem được chi tiết, ghi chú, đường dẫn, lịch sử, không có nút sửa hay ô viết ghi chú.
 - **Actions:** mở -> UC-01; bấm tên việc -> UC-08.
 
 ## 9. Acceptance criteria (Tiêu chí nghiệm thu)
@@ -521,9 +523,19 @@ Thêm 2026-12-24 (giao diện theo bản mẫu):
 - [x] AC-46 (UC-09, BR-33): Given tháng 12/2026, When mở Lịch, Then lưới bắt đầu thứ 2, 30/11/2026 và kết thúc thứ 6, 01/01/2027, ngày 24/12 được đánh dấu, ngày 01/01/2027 ghi "Tết Dương lịch" nếu đã khai báo.
 - [x] AC-47 (UC-09, BR-07, BR-33): Given một ngày có 6 việc của nhiều người, When Quản lý xem tháng, Then ngày đó hiện 4 việc có tên người và nút "+2 việc nữa"; When Thành viên xem, Then chỉ có việc của mình.
 - [x] AC-48 (UC-10, BR-17, BR-36): Given dự án có 5 việc, 1 Hủy, 3 Hoàn thành, Then thẻ dự án ghi "3/4 việc xong", 75%, và tiến độ theo tuần có 4 dòng, tuần này được đánh dấu; việc kế hoạch 24/12 deadline 28/12 được tô ở tuần 21/12 và tuần 28/12; bấm tên việc thì mở chi tiết.
-- [x] AC-49 (UC-01, BR-34): Given hôm nay Bình có 1 việc 9 giờ và 1 việc trễ hạn, When Quản lý mở Cả team, Then dòng của Bình ghi 9/8 giờ, "Quá tải", 1 việc trễ hạn; Thành viên không có màn hình này.
+- [x] AC-49 (UC-01, BR-34): Given hôm nay Bình có 1 việc 9 giờ và 1 việc trễ hạn, When Quản lý mở Cả team, Then dòng của Bình ghi 9/8 giờ, "Quá tải", 1 việc trễ hạn (sửa 2026-12-24: Thành viên cũng xem được, xem AC-52).
 - [x] AC-50 (UC-13, UC-14): Given một khai báo định kỳ, When bấm "Sửa", đổi ngày hạn rồi "Lưu", Then danh sách ghi ngày hạn mới và hạn kế tiếp mới.
 - [x] AC-51 (giữ cách làm cũ; UC-04, UC-05, UC-09, UC-12): Given Dạng bảng, When tick 3 việc rồi bấm "Lùi 1 ngày", Then cả 3 việc dời; sửa ngày trong bảng, đổi trạng thái sang Hủy, lịch kiểu Tuần có dấu "Quá tải" và bảng kế hoạch dự án vẫn dùng được như trước.
+
+Thêm 2026-12-24 (Thành viên được xem 3 màn hình, việc định kỳ hằng tuần):
+- [x] AC-52 (UC-01, UC-08, BR-37): Given Thành viên An, When mở Cả team, Then thấy đủ 5 người như Quản lý; When bấm tên việc của Bình, Then xem được chi tiết, không có nút sửa, không viết được ghi chú; Bảng việc và Lịch của An vẫn chỉ có việc của An.
+- [x] AC-53 (UC-13, BR-04, BR-37): Given Thành viên An, When mở Việc định kỳ, Then thấy mọi khai báo, không có nút thêm, sửa, tạo việc; gọi lưu hoặc tạo việc thì báo lỗi BR-04.
+- [x] AC-54 (UC-16, UC-17, BR-37): Given Thành viên An, When mở Tổng quan, Then số liệu giống Quản lý cùng bộ lọc và không có nút "Xuất Excel".
+- [x] AC-55 (BR-37): Given người chưa có trong danh sách thành viên, When mở 3 màn hình trên, Then báo lỗi BR-37 và không thấy số liệu.
+- [x] AC-56 (UC-14, BR-38): Given hôm nay thứ 5, 24/12/2026, 25/12 là ngày làm việc, When khai báo "Báo cáo tồn kho" thứ 6 hằng tuần, Then tạo ngay việc "Báo cáo tồn kho tuần 21/12/2026" hạn 25/12/2026; việc của tuần 28/12 chưa có.
+- [x] AC-57 (UC-15, BR-38): Given khai báo trên, Then việc của tuần 04/01/2027 hạn 08/01/2027 được tạo từ 02/01/2027, ngày 01/01/2027 chưa có; chạy 2 lần trong một ngày vẫn chỉ có một việc.
+- [x] AC-58 (UC-15, BR-38): Given 01/01/2027 là ngày nghỉ, Then việc của tuần 28/12/2026 có hạn thứ 5, 31/12/2026; khai báo thứ 2 mà thứ 2 nghỉ thì hạn là thứ 3; cả tuần nghỉ thì tuần đó không có việc.
+- [x] AC-59 (UC-13, UC-14, giữ cách cũ): Given khai báo hằng tháng đã lưu từ trước, Then vẫn là Hằng tháng, giữ ngày hạn và tạo việc như BR-19; đổi sang Hằng tuần thì chỉ áp dụng cho việc sinh ra sau đó.
 
 ## 10. Open questions (Câu hỏi mở)
 Không còn câu hỏi mở. Các giả định đã được người dùng xác nhận ngày 2026-12-24:
@@ -534,7 +546,7 @@ Không còn câu hỏi mở. Các giả định đã được người dùng xá
 - Giả định: Dự án còn việc chưa xong thì chưa đóng được.
 - Giả định: Người không có việc hôm nay và việc trễ thì không nhận email nhắc việc.
 - Giả định: Hai người sửa cùng một việc thì lần lưu sau cùng được giữ.
-- Giả định: Đợt này chỉ có việc định kỳ theo tháng, chưa có theo tuần hoặc quý. Kéo thả bổ sung sau.
+- Giả định: Việc định kỳ theo tháng và theo tuần, chưa có theo quý (sửa 2026-12-24: trước đây chỉ theo tháng). Kéo thả bổ sung sau.
 - Bổ sung theo yêu cầu người dùng (2026-12-24): mỗi việc có danh sách đường dẫn (4.8, UC-22, UC-23, BR-28, BR-29). Hình ảnh và email để trên SharePoint rồi dán link; ứng dụng không lưu file.
 - Giả định (triển khai): Trong bảng, việc trễ hạn hoặc có ngày kế hoạch sau deadline có nhãn đỏ ở cột Cảnh báo ghi rõ lý do; trong lịch tuần thì tên việc hiện chữ đỏ.
 - Giả định (triển khai): Đổi ngày kế hoạch trong cửa sổ chi tiết hoặc bảng kế hoạch dự án cũng tính là một lần dời và hoàn tác được.
@@ -550,6 +562,10 @@ Không còn câu hỏi mở. Các giả định đã được người dùng xá
 - Giả định (triển khai): Tên việc dài quá một dòng trên thẻ và trong lịch được canh giữa, vì tên việc là nút bấm.
 - Giả định (triển khai): Khi bảng kế hoạch dự án có thay đổi chưa lưu, các nút trên thẻ việc của dự án tạm khóa để không mất phần đang gõ.
 - Giả định (triển khai): Trong bảng tiến độ theo tuần, trạng thái Chờ người khác ghi gọn là "Đang chờ".
+- Mở rộng 2026-12-24 (lần 2): Thành viên xem được Cả team, Việc định kỳ, Tổng quan; thêm việc định kỳ hằng tuần. Chi tiết: `docs/plans/so_tasks-extension-20261224-tuan.md`.
+- Giả định (người dùng xác nhận 2026-12-24): Mỗi khai báo hằng tuần có một thứ; việc 2 lần mỗi tuần thì khai báo 2 dòng.
+- Giả định (người dùng xác nhận 2026-12-24): Việc hằng tuần hiện trước hạn 6 ngày, nên mỗi khai báo thường chỉ có một việc sắp tới.
+- Giả định (triển khai): Khai báo hằng tuần không có ngày hạn trong tháng; bản ứng dụng cũ vẫn đọc được nhưng hiểu là hằng tháng, nên chỉ khai báo hằng tuần sau khi server có bản mới.
 
 ## 11. Implementation map (filled by the AI)
 | Spec item | Code |
@@ -616,7 +632,11 @@ Không còn câu hỏi mở. Các giả định đã được người dùng xá
 | Screen 6 | `frontend/features/so_tasks/pages/settings_page.py` |
 | Screen 7 | `frontend/features/so_tasks/pages/team_page.py` |
 | BR-30, BR-32, BR-34 | `business/team_business.py::TeamBusiness` |
+| BR-37 | `business/access_business.py::TeamViewRule`, `BoardBusiness.ensure_reader`, `readable_task`; màn hình Cả team, Việc định kỳ, Tổng quan gửi `team_view=True` |
+| BR-38 | `business/recurring_business.py::RecurringBusiness.deadlines`, `CalendarBusiness.weekly_deadline` |
 | BR-31 | `frontend/features/so_tasks/components/task_card.py::NEXT_STEPS` |
 | BR-33 | `business/week_business.py::WeekBusiness.month`, `components/month_grid.py` |
 | BR-35 | `business/task_business.py::TaskBusiness.ordered`, `components/board.py` |
 | BR-36 | `business/project_business.py::ProjectBusiness.timeline`, `components/week_progress.py` |
+| BR-37 | (thêm 2026-12-24) Mọi thành viên đang làm xem được, không sửa được: Cả team, danh sách Việc định kỳ, Tổng quan của cả team, và chi tiết mọi việc mở từ các màn hình này. Người chưa có trong danh sách thành viên thì không xem được | Bạn chưa có trong danh sách thành viên. Hãy nhờ trưởng team thêm ở màn hình Cài đặt. |
+| BR-38 | (thêm 2026-12-24) Việc định kỳ hằng tuần: hạn gốc = thứ đã chọn của tuần; hạn gốc không phải ngày làm việc thì deadline là ngày làm việc liền trước trong cùng tuần; trước đó trong tuần không còn ngày làm việc thì lấy ngày làm việc đầu tiên sau đó trong tuần; cả tuần nghỉ thì tuần đó không có việc. Việc được tạo khi hôm nay từ (deadline − 6 ngày lịch) đến deadline. Mỗi khai báo chỉ có một việc cho mỗi tuần, kể cả khi việc đó đã Hủy. Tên việc = tên khai báo + " tuần dd/mm/yyyy" (ngày thứ 2 của tuần). Ngày kế hoạch = deadline. Phân loại, người làm, ưu tiên, số giờ như BR-19 | Hãy chọn thứ là hạn mỗi tuần, từ thứ 2 đến thứ 6. |

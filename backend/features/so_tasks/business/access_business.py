@@ -1,10 +1,10 @@
-"""Who may see and change what: BR-04, BR-07, BR-08, BR-09, BR-29."""
+"""Who may see and change what: BR-04, BR-07, BR-08, BR-09, BR-29, BR-37."""
 
 from collections.abc import Iterable
 
 from backend.core.base import BaseBusiness, BaseBusinessRule
 from backend.core.current_user import CurrentUser
-from backend.features.so_tasks.constants import APP_AUTHOR, FEATURE_KEY
+from backend.features.so_tasks.constants import APP_AUTHOR, FEATURE_KEY, NOT_A_MEMBER
 from backend.features.so_tasks.models.checks import LinkAccess, StatusChange, TaskAccess, Viewer
 from backend.features.so_tasks.models.entities import Member, Task
 from backend.features.so_tasks.models.enums import RoleCode, TaskCategory, TaskStatus
@@ -43,6 +43,16 @@ class ViewTaskRule(BaseBusinessRule[TaskAccess]):
         if viewer.member_id is None:
             return False
         return task.assignee_id == viewer.member_id or task.project_id in target.joined_projects
+
+
+class TeamViewRule(BaseBusinessRule[Viewer]):
+    """Looking at the whole team is for every member; changing anything stays with BR-04 and BR-08."""
+
+    code = "BR-37"
+    message = NOT_A_MEMBER
+
+    def is_satisfied_by(self, target: Viewer) -> bool:
+        return target.is_manager or target.member_id is not None
 
 
 class EditTaskRule(BaseBusinessRule[TaskAccess]):
