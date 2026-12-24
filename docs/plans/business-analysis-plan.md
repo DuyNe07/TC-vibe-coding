@@ -340,3 +340,93 @@ Người dùng trả lời "ok hết" ngày 2026-11-05: đồng ý toàn bộ đ
 - Mọi cột của file đều có trường dữ liệu tương ứng; mọi trường đều được dùng trong UC, màn hình hoặc file.
 - Mọi UC đều có AC, kể cả luồng lỗi.
 - Số trong AC-20 đến AC-22, AC-25, AC-26, AC-33 và AC-34 đã được tính thử từ các file mẫu.
+
+---
+
+# Kế hoạch phân tích nghiệp vụ: Công việc phòng SO
+
+| Ngày | 2026-12-24 |
+|---|---|
+| Nguồn chính | `docs/business/_sources/so-team-tasks-discovery.md` (đã xác nhận với người dùng) |
+| Loại việc | TẠO MỚI tài liệu `docs/business/so_tasks.md` |
+
+## 1. Chia chức năng
+| Mục | Nội dung |
+|---|---|
+| feature_key | `so_tasks` |
+| Tên hiển thị | Công việc phòng SO |
+| Nhóm Trang chủ | Phòng SO |
+| Biểu tượng | ✅ |
+| Người phụ trách | Phòng SO |
+| Mục tiêu | Sếp / trưởng team lập kế hoạch, giao việc và theo dõi việc hằng ngày của từng người |
+| Người dùng | Sếp, Trưởng team, Thành viên (5 người, 1 team) |
+| Lưu lại | việc, dự án, việc định kỳ, ghi chú, lịch sử dời ngày, thành viên và email, ngày nghỉ (nếu chốt) |
+
+Nghiệp vụ dự kiến: xem việc của tôi; thêm / sửa việc; đổi trạng thái; dời ngày một hoặc nhiều việc; hoàn tác; ghi chú;
+xem lịch tuần; lập / sửa dự án; giao việc; khai báo việc định kỳ; tự tạo việc định kỳ; xem tổng quan; xuất Excel; gửi
+email nhắc việc; quản lý thành viên.
+
+Màn hình dự kiến: Việc của tôi, Lịch tuần của team, Dự án, Việc định kỳ, Tổng quan, Cài đặt (thành viên, email).
+
+File: xuất Excel danh sách việc. Không có file nhập.
+
+## 2. Bảng nguồn
+Nguồn của mọi dòng: ghi chép tìm hiểu, mục ghi trong ngoặc.
+
+| S-xx | Nội dung |
+|---|---|
+| S-01 | 5 người, 1 team, làm thứ 2 đến thứ 6 (mục 1) |
+| S-02 | Hiện chưa có công cụ theo dõi (mục 1) |
+| S-03 | Sếp / trưởng team xem việc hằng ngày từng người (mục 2) |
+| S-04 | Phân loại: phát sinh, định kỳ, dự án (mục 2) |
+| S-05 | Mỗi việc có ngày kế hoạch, deadline, trạng thái (mục 2) |
+| S-06 | Lập kế hoạch theo dự án, phân bổ việc cho thành viên (mục 2) |
+| S-07 | Dời ngày bằng nút hoặc sửa trong bảng; có hoàn tác; kéo thả để sau (mục 5, 10) |
+| S-08 | Quyền xem theo vai trò (mục 5) |
+| S-09 | Thành viên đổi ngày kế hoạch; deadline việc được giao do sếp / trưởng team đổi (mục 5) |
+| S-10 | Dời quá deadline vẫn được, báo đỏ (mục 5) |
+| S-11 | 5 trạng thái; "Trễ hạn" tự hiện (mục 5) |
+| S-12 | Thành viên tự bấm Hoàn thành, không cần xác nhận (mục 5) |
+| S-13 | Mức ưu tiên, số giờ dự kiến, ghi chú, lịch sử dời ngày có lý do (mục 5) |
+| S-14 | Việc định kỳ theo tháng; ví dụ doanh thu ngày 5, pre/post ngày 12 (mục 5) |
+| S-15 | Ngày định kỳ rơi cuối tuần: đưa lên thứ 6 liền trước (mục 5) |
+| S-16 | Ngày định kỳ là deadline; ngày kế hoạch ban đầu bằng deadline (mục 5) |
+| S-17 | Email buổi sáng nhắc việc hôm nay và việc trễ (mục 4) |
+| S-18 | Tổng quan: việc trễ, tỷ lệ đúng hạn, tỷ trọng theo loại, xuất Excel (mục 7) |
+
+## 3. Câu hỏi vòng 1
+1. Ứng dụng chạy ở đâu: máy của bạn hay server công ty (đề xuất server).
+2. 5 người đã gồm sếp và trưởng team chưa; sếp và trưởng team có cùng quyền không; họ có việc riêng không.
+3. Trong một dự án, thành viên thấy việc của mình hay thấy cả dự án (đề xuất thấy cả dự án, chỉ xem).
+4. Thành viên tự thêm việc: chỉ cho mình; việc tự thêm thì tự đổi deadline (đề xuất).
+5. Việc định kỳ hiện ra trước hạn bao nhiêu ngày (đề xuất 15 ngày).
+6. Email: giờ gửi, ngày gửi, bản tổng hợp cho trưởng team (đề xuất 7:30, thứ 2 đến thứ 6, có tổng hợp).
+7. Ngày lễ: có khai báo để tránh như cuối tuần không (đề xuất có).
+8. Lý do dời ngày: khi nào bắt buộc (đề xuất chỉ khi dời quá deadline).
+
+## 4. Trả lời (2026-12-24)
+Người dùng: "ok hết, 5 người đã gồm 1 sếp và 1 trưởng team". Theo đề xuất ở mọi câu; câu 1 = server công ty (người dùng
+muốn mở như một trang web; đã giải thích không lưu được vào SharePoint, không chạy trên GitHub).
+
+## 5. Bảng đối chiếu nguồn
+| S-xx | Nội dung | Covered by |
+|---|---|---|
+| S-01 | 5 người, thứ 2 đến thứ 6 | Mục 2, BR-05, UC-09 |
+| S-02 | Chưa có công cụ | Mục 1 |
+| S-03 | Xem việc từng người | UC-09, UC-16, BR-07 |
+| S-04 | Phân loại | 4.3, BR-02 |
+| S-05 | Ngày kế hoạch, deadline, trạng thái | 4.3, UC-02, UC-03 |
+| S-06 | Kế hoạch dự án, phân bổ | UC-10, UC-11, UC-12 |
+| S-07 | Dời ngày, hoàn tác | UC-05, UC-06, BR-12, BR-16 |
+| S-08 | Quyền xem | BR-07, BR-04 |
+| S-09 | Quyền đổi ngày, deadline | BR-08 |
+| S-10 | Dời quá deadline | BR-13, Screen 1, 2 |
+| S-11 | Trạng thái, trễ hạn | 4.3, BR-09, BR-10 |
+| S-12 | Tự bấm Hoàn thành | BR-09 |
+| S-13 | Ưu tiên, giờ, ghi chú, lịch sử | 4.3, 4.4, 4.5, UC-07, UC-08, BR-15 |
+| S-14 | Định kỳ theo tháng | 4.6, UC-13, UC-14, UC-15 |
+| S-15 | Rơi cuối tuần | BR-19 |
+| S-16 | Ngày định kỳ là deadline | BR-19 |
+| S-17 | Email buổi sáng | UC-18, BR-24 |
+| S-18 | Tổng quan, Excel | UC-16, UC-17, BR-20, BR-21 |
+| Trả lời 1-8 | Server; vai trò; xem dự án; tự thêm việc; 15 ngày; 7:30; ngày nghỉ; lý do | Run mode; mục 2; BR-07; BR-03, BR-08; BR-19; UC-18; UC-21; BR-13 |

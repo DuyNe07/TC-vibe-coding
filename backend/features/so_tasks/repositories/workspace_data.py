@@ -1,0 +1,32 @@
+"""The data nearly every use case needs, and the clock of the app (Việt Nam time, never the server's zone)."""
+
+import datetime as dt
+
+from backend.core.jobs import local_now
+from backend.features.so_tasks.models.views import Workspace
+from backend.features.so_tasks.repositories.master_repositories import (
+    HolidayRepository,
+    MemberRepository,
+    ProjectRepository,
+)
+from backend.features.so_tasks.repositories.task_repositories import DateChangeRepository, TaskRepository
+
+
+def load_workspace() -> Workspace:
+    return Workspace(
+        members=MemberRepository().list_all(),
+        projects=ProjectRepository().list_all(),
+        tasks=TaskRepository().list_all(),
+        changes=DateChangeRepository().list_all(),
+        holidays=HolidayRepository().list_all(),
+    )
+
+
+def vietnam_today() -> dt.date:
+    return local_now().date()
+
+
+def moment_on(day: dt.date) -> dt.datetime:
+    """The current Việt Nam time, on ``day`` (= now, except when a test chose another day)."""
+    now = local_now()
+    return dt.datetime.combine(day, now.time(), tzinfo=now.tzinfo)
