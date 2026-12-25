@@ -16,6 +16,7 @@ from backend.features.so_tasks.dto.task_dto import (
     LinkDTO,
     MyTasksResponse,
     NoteDTO,
+    StepDTO,
     TaskDetailResponse,
     TaskGroupDTO,
     UpdateTaskRequest,
@@ -37,6 +38,7 @@ from backend.features.so_tasks.models.views import (
     GroupView,
     MonthView,
     PersonToday,
+    StepView,
     TaskView,
     WeekView,
 )
@@ -144,6 +146,7 @@ class PlanRowBuilder(BaseBuilder[PlanRow]):
                 category=TaskCategory.PROJECT,
                 project_id=self.project_id,
                 assignee_id=row.assignee_id,
+                co_worker_ids=row.co_worker_ids,
                 planned_date=row.planned_date,
                 due_date=row.due_date,
                 priority=row.priority or (self.stored.priority if self.stored else Priority.MEDIUM),
@@ -165,6 +168,8 @@ class TaskDetailBuilder(BaseBuilder[TaskDetailResponse]):
         *,
         can_add_link: bool,
         can_add_note: bool,
+        can_edit_steps: bool,
+        steps: list[StepView],
         removable: set[str],
         web: set[str],
     ) -> None:
@@ -175,6 +180,8 @@ class TaskDetailBuilder(BaseBuilder[TaskDetailResponse]):
         self.links = links
         self.can_add_link = can_add_link
         self.can_add_note = can_add_note
+        self.can_edit_steps = can_edit_steps
+        self.steps = steps
         self.removable = removable
         self.web = web
 
@@ -184,7 +191,12 @@ class TaskDetailBuilder(BaseBuilder[TaskDetailResponse]):
             task=TaskRowBuilder(self.task).build(),
             can_add_link=self.can_add_link,
             can_add_note=self.can_add_note,
-            notes=[NoteDTO(author=n.author, written_at=n.written_at, content=n.content) for n in self.notes],
+            can_edit_steps=self.can_edit_steps,
+            steps=[StepDTO(**s.model_dump()) for s in self.steps],
+            notes=[
+                NoteDTO(author=n.author, written_at=n.written_at, content=n.content, is_auto=n.is_auto)
+                for n in self.notes
+            ],
             history=[
                 DateChangeDTO(
                     changed_by=c.changed_by_name,

@@ -19,6 +19,7 @@ class TaskFields:
     category: TaskCategory = TaskCategory.AD_HOC
     project_id: str | None = None
     assignee_id: str | None = None
+    co_worker_ids: Sequence[str] = ()
     planned_date: dt.date | None = None
     due_date: dt.date | None = None
     priority: Priority = Priority.MEDIUM
@@ -54,10 +55,12 @@ def priority_input(value: Priority, *, key: str, disabled: bool = False) -> Prio
     )
 
 
-def person_input(labels: dict[str, str], value: str | None, *, key: str, disabled: bool = False) -> str | None:
+def person_input(
+    labels: dict[str, str], value: str | None, *, key: str, disabled: bool = False, label: str = "Người làm"
+) -> str | None:
     ids = list(labels)
     return st.selectbox(
-        "Người làm",
+        label,
         ids,
         index=ids.index(value) if value in labels else None,
         format_func=lambda member_id: labels.get(member_id, ""),
@@ -121,13 +124,17 @@ def task_fields(
     with columns[0]:
         # another key when it is locked: a person picked for a project is not kept outside it
         person_key = key("assignee" if choosing else "assignee_locked")
-        assignee_id = person_input(people, start.assignee_id, disabled=not choosing, key=person_key)
+        name = "Người làm chính" if category == TaskCategory.PROJECT else "Người làm"
+        assignee_id = person_input(people, start.assignee_id, disabled=not choosing, key=person_key, label=name)
     planned_date = columns[1].date_input(
         "Ngày kế hoạch", start.planned_date, format=DATE_FORMAT, disabled=off("planned_date"), key=key("planned")
     )
     due_date = columns[2].date_input(
         "Deadline", start.due_date, format=DATE_FORMAT, disabled=off("due_date"), key=key("due")
     )
+    co_workers: list[str] = []
+    if category == TaskCategory.PROJECT and (choosing or start.co_worker_ids):
+        co_workers = _co_workers(options, people, start, key=key, disabled=not choosing)
     left, right = st.columns(2)
     with left:
         priority = priority_input(start.priority, disabled=off("priority"), key=key("priority"))
@@ -141,6 +148,7 @@ def task_fields(
         category=category,
         project_id=project_id,
         assignee_id=assignee_id,
+        co_worker_ids=[person for person in co_workers if person != assignee_id],
         planned_date=planned_date,
         due_date=due_date,
         priority=priority,
@@ -149,4 +157,23 @@ def task_fields(
     )
     # a field the user may not change is sent as it is stored now, never as it was when the window opened
     locked = {field for field in EVERY_FIELD if off(field)} - ({"assignee_id"} if choosing else set())
+    locked.discard("co_worker_ids")  # drawn and locked by its own list
     return replace(typed, **{field: getattr(start, field) for field in locked})
+
+
+def _co_workers(
+    options: FormOptionsDTO, people: dict[str, str], start: TaskFields, *, key: Callable[[str], str], disabled: bool
+) -> list[str]:
+    """BR-41. Somebody already in the task stays in the list, also when one could not choose them oneself."""
+    names = member_labels(options.members)
+    labels = {**people, **{person: names.get(person, "Người đã nghỉ") for person in start.co_worker_ids}}
+    return st.multiselect(
+        "Người cùng làm",
+        list(labels),
+        default=list(start.co_worker_ids),
+        format_func=lambda member_id: labels.get(member_id, ""),
+        placeholder="Có thể chọn nhiều người",
+        help="Vẫn là một việc chung: ai bấm Xong thì việc xong cho cả nhóm",
+        disabled=disabled,
+        key=key("co_workers" if not disabled else "co_workers_locked"),
+    )

@@ -48,7 +48,7 @@ def week_progress(page: BasePage, progress: ProgressDTO, project_id: str) -> Non
             with cells[0], st.container(gap="xxsmall"):
                 title_button(page, row.task, spot="progress")
                 dates = f"{day_month(row.task.planned_date)} đến {day_month(row.task.due_date)}"
-                st.caption(f"{md_escape(row.task.assignee_name)} · {dates}")
+                st.caption(f"{md_escape(row.task.people_names)} · {dates}")
             for cell, runs in zip(cells[1:], row.weeks, strict=True):
                 if runs:
                     cell.markdown(_mark(row.task))

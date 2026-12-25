@@ -46,7 +46,7 @@ class TeamPage(BasePage):
                 for task in person.tasks:
                     title = md_escape(task.title)
                     label = f":red[{title} (trễ {task.days_late} ngày)]" if task.is_late else title
-                    title_button(self, task, spot="team", label=label)
+                    title_button(self, task, spot="team", label=label, copy=f".{person.member_id}")
             with load:
                 text = f"{hours_text(person.hours)}/{hours_text(person.limit_hours)} giờ"
                 st.progress(min(person.hours / person.limit_hours, 1.0), text=text)

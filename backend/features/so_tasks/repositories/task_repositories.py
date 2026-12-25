@@ -1,10 +1,14 @@
-"""Tables of the tasks and of what hangs on a task (notes, date history, links)."""
+"""Tables of the tasks and of what hangs on a task (steps, notes, date history, links)."""
 
 from backend.core.base import SqlRepository
-from backend.features.so_tasks.models.entities import DateChange, Task, TaskLink, TaskNote
+from backend.features.so_tasks.models.entities import DateChange, Task, TaskLink, TaskNote, TaskStep
 
 
 class TaskRepository(SqlRepository[Task]):
+    pass
+
+
+class TaskStepRepository(SqlRepository[TaskStep]):
     pass
 
 

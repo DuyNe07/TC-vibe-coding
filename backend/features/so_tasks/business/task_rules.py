@@ -16,9 +16,11 @@ from backend.features.so_tasks.constants import (
     TITLE_MIN,
 )
 from backend.features.so_tasks.exceptions import ReasonRequiredError
-from backend.features.so_tasks.models.checks import Assignment, CategoryChoice, DateSpan
+from backend.features.so_tasks.models.checks import Assignment, CategoryChoice, DateSpan, TeamChoice
 from backend.features.so_tasks.models.entities import Task
 from backend.features.so_tasks.models.enums import ProjectStatus, TaskCategory
+
+STAFF_ONLY = "Bạn chỉ giao được việc cho mình và cho nhân viên, trong dự án mình tạo."
 
 
 class TitleRule(BaseBusinessRule[str]):
@@ -74,8 +76,34 @@ class AssignmentRule(BaseBusinessRule[Assignment]):
         if target.viewer.is_manager:
             return "Người làm phải là thành viên đang làm. Hãy chọn người khác."
         if target.plans_project:
-            return "Bạn chỉ giao được việc cho mình và cho nhân viên, trong dự án mình tạo."
+            return STAFF_ONLY
         return self.message
+
+
+class CoWorkerRule(BaseBusinessRule[TeamChoice]):
+    code = "BR-41"
+    message = "Người cùng làm phải là thành viên đang làm, không trùng với người làm chính."
+    field = "co_worker_ids"
+
+    def is_satisfied_by(self, target: TeamChoice) -> bool:
+        return self._are_right(target) and self._may_choose(target)
+
+    def describe_violation(self, target: TeamChoice) -> str:
+        return STAFF_ONLY if self._are_right(target) else self.message
+
+    @staticmethod
+    def _are_right(target: TeamChoice) -> bool:
+        everybody = [target.assignee_id, *target.chosen]
+        added = [m for m in target.changed if m is None or m.id in target.chosen]
+        return len(set(everybody)) == len(everybody) and all(m is not None and m.is_active for m in added)
+
+    @staticmethod
+    def _may_choose(target: TeamChoice) -> bool:
+        """BR-39 a member only in their own project, and never a Trưởng phòng / Trưởng team."""
+        if target.viewer.is_manager or not target.changed:
+            return True
+        me = target.viewer.member_id
+        return target.plans_project and all(m is None or m.id == me or not m.is_lead for m in target.changed)
 
 
 class WorkingDayRule(BaseBusinessRule[dt.date]):

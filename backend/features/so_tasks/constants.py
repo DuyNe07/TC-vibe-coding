@@ -37,6 +37,9 @@ HOLIDAY_NAME_MAX: Final = 100
 LINK_NAME_MAX: Final = 100
 LINK_ADDRESS_MAX: Final = 2000
 LINKS_PER_TASK: Final = 20
+STEP_TITLE_MIN: Final = 2
+STEP_TITLE_MAX: Final = 200
+STEPS_PER_TASK: Final = 30  # BR-42
 HOURS_MAX: Final = Decimal(200)
 
 DONE_WINDOW_DAYS: Final = 30  # BR-11: finished tasks stay listed this long after their deadline

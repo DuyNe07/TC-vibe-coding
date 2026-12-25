@@ -28,7 +28,7 @@ CELLS: dict[str, Callable[[TaskRowDTO], Any]] = {
     WARNING: lambda t: [SHORT_WARNING.get(w, w) for w in warnings_of(t)],
     "Phân loại": lambda t: t.category.value,
     "Dự án": lambda t: t.project_name,
-    "Người làm": lambda t: t.assignee_name,
+    "Người làm": lambda t: t.people_names,
     "Ngày kế hoạch": lambda t: t.planned_date,
     "Deadline": lambda t: t.due_date,
     "Trạng thái": lambda t: t.status.value,

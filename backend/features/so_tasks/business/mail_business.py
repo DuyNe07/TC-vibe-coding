@@ -12,7 +12,8 @@ class MailBusiness(BaseBusiness[Task]):
         self.board = board
         own: dict[str, list[Task]] = {m.id: [] for m in board.data.members}
         for task in board.data.tasks:
-            own.setdefault(task.assignee_id, []).append(task)
+            for member_id in task.people:
+                own.setdefault(member_id, []).append(task)
         self.groups = {member_id: board.day.grouped(tasks) for member_id, tasks in own.items()}
 
     def is_mail_day(self) -> bool:

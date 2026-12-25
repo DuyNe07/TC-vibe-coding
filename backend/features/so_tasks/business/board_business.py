@@ -18,7 +18,7 @@ from backend.features.so_tasks.business.move_business import MoveBusiness
 from backend.features.so_tasks.business.task_business import TaskBusiness
 from backend.features.so_tasks.exceptions import NothingSelectedError, TaskNotFoundError
 from backend.features.so_tasks.models.checks import StatusChange, TaskAccess
-from backend.features.so_tasks.models.entities import Member, Project, Task
+from backend.features.so_tasks.models.entities import Member, Project, Task, TaskStep
 from backend.features.so_tasks.models.enums import ProjectStatus, TaskStatus
 from backend.features.so_tasks.models.views import FormOptions, NamedOption, TaskView, Workspace
 
@@ -48,6 +48,17 @@ class BoardBusiness(BaseBusiness[Task]):
     @cached_property
     def move_counts(self) -> dict[str, int]:
         return MoveBusiness().move_counts(self.data.changes)
+
+    @cached_property
+    def _steps(self) -> dict[str, list[TaskStep]]:
+        found: dict[str, list[TaskStep]] = {}
+        for step in sorted(self.data.steps, key=lambda s: (s.position, s.created_at)):
+            found.setdefault(step.task_id, []).append(step)
+        return found
+
+    def steps_of(self, task_id: str) -> list[TaskStep]:
+        """BR-42 in their order."""
+        return self._steps.get(task_id, [])
 
     # ---- rights ----
     def ensure_manager(self) -> None:
@@ -117,7 +128,7 @@ class BoardBusiness(BaseBusiness[Task]):
     # ---- lists ----
     def my_tasks(self) -> list[Task]:
         me = self.viewer.member_id
-        return [t for t in self.data.tasks if me is not None and t.assignee_id == me]
+        return [t for t in self.data.tasks if me is not None and me in t.people]
 
     def team(self) -> list[Member]:
         """Active members in the order of the settings screen."""
@@ -153,24 +164,29 @@ class BoardBusiness(BaseBusiness[Task]):
     def view(self, task: Task) -> TaskView:
         member, project = self.members.get(task.assignee_id), self.projects.get(task.project_id or "")
         cancel = self.status_change(task, TaskStatus.CANCELLED)
+        steps = self.steps_of(task.id)
         return TaskView(
             **task.model_dump(
                 include={
-                    "id", "title", "description", "category", "project_id", "assignee_id", "created_by_name",
+                    "id", "title", "description", "category", "project_id", "assignee_id", "co_worker_ids", "created_by_name",
                     "planned_date", "due_date", "status", "waiting_for", "priority", "completed_date",
                 }
             ),
             project_name=project.name if project else "",
             assignee_name=member.full_name if member else "",
+            people_names=", ".join(self.members[i].full_name for i in task.people if i in self.members),
             estimated_hours=float(task.estimated_hours) if task.estimated_hours is not None else None,
             is_late=self.day.is_late(task),
             days_late=self.day.days_late(task),
             plan_after_due=self.day.plan_after_due(task),
             move_count=self.move_counts.get(task.id, 0),
-            is_mine=self.viewer.member_id is not None and task.assignee_id == self.viewer.member_id,
+            is_mine=self.viewer.member_id is not None and self.viewer.member_id in task.people,
             can_edit_all=self.may_edit(task, "title"),
             can_edit_plan=self.may_edit(task, "planned_date"),
             can_cancel=self.may_edit(task, "status") and CancelTaskRule().is_satisfied_by(cancel),
+            step_count=len(steps),
+            steps_done=sum(s.is_done for s in steps),
+            next_step=next((s.title for s in steps if not s.is_done), ""),
         )  # fmt: skip
 
     def views(self, tasks: Iterable[Task]) -> list[TaskView]:

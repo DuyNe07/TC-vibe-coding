@@ -72,6 +72,8 @@ class TaskRowDTO(BaseDTO):
     project_name: str
     assignee_id: str
     assignee_name: str
+    co_worker_ids: list[str] = []
+    people_names: str = ""  # everybody, the person in charge first (BR-41)
     created_by_name: str
     planned_date: dt.date
     due_date: dt.date
@@ -88,6 +90,9 @@ class TaskRowDTO(BaseDTO):
     can_edit_all: bool  # BR-08 every field (a member never changes the assignee)
     can_edit_plan: bool  # planned date, status, waiting for
     can_cancel: bool  # BR-09
+    step_count: int = 0  # BR-42
+    steps_done: int = 0
+    next_step: str = ""  # the first one that is not done
 
 
 class PersonTodayDTO(BaseDTO):

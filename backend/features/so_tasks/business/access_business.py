@@ -10,7 +10,7 @@ from backend.features.so_tasks.models.entities import Member, Project, Task
 from backend.features.so_tasks.models.enums import RoleCode, TaskCategory, TaskStatus
 
 # What a member may change on a task somebody else gave them (BR-08)
-PLAN_FIELDS = frozenset({"planned_date", "status", "waiting_for"})
+PLAN_FIELDS = frozenset({"planned_date", "status", "waiting_for", "steps"})
 
 
 def self_added(viewer: Viewer, task: Task) -> bool:
@@ -42,7 +42,7 @@ class ViewTaskRule(BaseBusinessRule[TaskAccess]):
             return True
         if viewer.member_id is None:
             return False
-        return task.assignee_id == viewer.member_id or task.project_id in target.joined_projects
+        return viewer.member_id in task.people or task.project_id in target.joined_projects
 
 
 class TeamViewRule(BaseBusinessRule[Viewer]):
@@ -102,10 +102,10 @@ class EditTaskRule(BaseBusinessRule[TaskAccess]):
             return True
         if target.plans_project:
             return True
-        if viewer.member_id is None or task.assignee_id != viewer.member_id:
+        if viewer.member_id is None or viewer.member_id not in task.people:
             return False
         if self_added(viewer, task):
-            return "assignee_id" not in target.fields
+            return not {"assignee_id", "co_worker_ids"} & target.fields
         return target.fields <= PLAN_FIELDS
 
 
@@ -132,7 +132,7 @@ class LinkAccessRule(BaseBusinessRule[LinkAccess]):
         if target.link is not None:
             return target.link.added_by == viewer.username
         task = target.task
-        return task is not None and (task.assignee_id == viewer.member_id or task.created_by == viewer.username)
+        return task is not None and (viewer.member_id in task.people or task.created_by == viewer.username)
 
 
 class AccessBusiness(BaseBusiness[Viewer]):
@@ -162,5 +162,5 @@ class AccessBusiness(BaseBusiness[Viewer]):
         if viewer.member_id is None:
             return frozenset()
         return frozenset(
-            t.project_id for t in tasks if t.project_id and t.assignee_id == viewer.member_id and not t.is_cancelled
+            t.project_id for t in tasks if t.project_id and viewer.member_id in t.people and not t.is_cancelled
         )

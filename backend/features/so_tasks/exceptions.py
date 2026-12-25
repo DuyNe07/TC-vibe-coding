@@ -28,6 +28,10 @@ class LinkNotFoundError(NotFoundError):
     default_message = "Không tìm thấy đường dẫn này. Hãy tải lại màn hình."
 
 
+class StepNotFoundError(NotFoundError):
+    default_message = "Không tìm thấy bước này. Hãy tải lại màn hình."
+
+
 class NothingSelectedError(InvalidInputError):
     default_message = "Hãy chọn ít nhất một việc."
 
@@ -45,6 +49,12 @@ class ReasonRequiredError(BusinessRuleViolation):
     """BR-13: the page recognises ``code``, asks for the reason and calls the same use case again."""
 
     code = "REASON_REQUIRED"
+
+
+class StepsLeftError(BusinessRuleViolation):
+    """BR-42: the page recognises ``code``, asks "finish anyway?" and calls the same use case again."""
+
+    code = "STEPS_LEFT"
 
 
 class RowErrors(BusinessRuleViolation):

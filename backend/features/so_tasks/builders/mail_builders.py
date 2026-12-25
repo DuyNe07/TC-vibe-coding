@@ -75,7 +75,7 @@ class SummaryMailBuilder(BaseBuilder[MailContent]):
         content.add_heading(f"Việc trễ hạn ({len(self.late)})")
         late = [
             {
-                "Người làm": v.assignee_name,
+                "Người làm": v.people_names,
                 "Tên việc": v.title,
                 "Deadline": f"{v.due_date:%d/%m/%Y}",
                 "Số ngày trễ": v.days_late,

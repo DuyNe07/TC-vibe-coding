@@ -40,17 +40,18 @@ def _person(page: BasePage, row: WeekRowDTO, mark: str) -> list[TaskRowDTO]:
         columns[0].markdown(f"**{md_escape(row.full_name)}**")
         for column, cell in zip(columns[1:], row.cells, strict=True):
             with column:
-                ticked += _cell(page, cell, mark)
+                ticked += _cell(page, cell, mark, row.member_id)
     return ticked
 
 
-def _cell(page: BasePage, cell: WeekCellDTO, mark: str) -> list[TaskRowDTO]:
+def _cell(page: BasePage, cell: WeekCellDTO, mark: str, person: str) -> list[TaskRowDTO]:
     if cell.hours > 0:
         st.markdown(f"{hours_text(cell.hours)} giờ" + (" :red-badge[Quá tải]" if cell.overloaded else ""))
-    return [task for task in cell.tasks if _task(page, task, mark)]
+    return [task for task in cell.tasks if _task(page, task, mark, person)]
 
 
-def _task(page: BasePage, task: TaskRowDTO, mark: str) -> bool:
+def _task(page: BasePage, task: TaskRowDTO, mark: str, person: str) -> bool:
+    """``person``: a task of several people is in the row of each (BR-41)."""
     title = md_escape(task.title)
     due = day_month(task.due_date)
     warning = warning_text(task)
@@ -58,14 +59,15 @@ def _task(page: BasePage, task: TaskRowDTO, mark: str) -> bool:
         title, due = f":red[{title}]", f":red[{due}]"
     with st.container(border=True, gap="xxsmall"):
         ticked = st.checkbox(
-            f":{CATEGORY_COLORS[task.category]}-badge[{task.category.value}]", key=page.key(f"pick.{mark}.{task.id}")
+            f":{CATEGORY_COLORS[task.category]}-badge[{task.category.value}]",
+            key=page.key(f"pick.{mark}.{task.id}.{person}"),
         )
         st.button(
             title,
             type="tertiary",
             wrap=True,
             width="stretch",
-            key=page.key(f"open.{task.id}"),
+            key=page.key(f"open.{task.id}.{person}"),
             on_click=open_dialog,
             args=(page, "detail"),
             kwargs={"task_id": task.id},

@@ -31,6 +31,7 @@ class TaskValues(BaseValueObject):
     category: TaskCategory = TaskCategory.AD_HOC
     project_id: str | None = None
     assignee_id: str | None = None
+    co_worker_ids: list[str] | None = None  # None = not said by the caller: they stay as they are
     planned_date: dt.date | None = None
     due_date: dt.date | None = None
     priority: Priority = Priority.MEDIUM
@@ -48,6 +49,38 @@ class Assignment(BaseValueObject):
     assignee: Member | None = None
     foreign_project: bool = False  # the task goes into a project the viewer does not take part in
     plans_project: bool = False  # BR-39 the task is in a project the viewer made or is in charge of
+
+
+class TeamChoice(BaseValueObject):
+    """BR-41 the co-workers of one task."""
+
+    viewer: Viewer
+    assignee_id: str | None = None
+    chosen: list[str] = []
+    changed: list[Member | None] = []  # added or taken off (None = unknown id)
+    plans_project: bool = False
+
+
+class StepValues(BaseValueObject):
+    """What somebody typed for one step (UC-03); ``id`` None = a new step."""
+
+    id: str | None = None
+    title: str = ""
+    assignee_id: str | None = None
+    due_date: dt.date | None = None
+    position: int | None = None  # None = keep its place, a new one goes last
+
+
+class StepChanges(BaseValueObject):
+    edits: list[StepValues] = []
+    removed: list[str] = []
+    done: dict[str, bool] = {}  # step id -> ticked
+
+
+class StepCheck(BaseValueObject):
+    title: str
+    knows_assignee: bool = True
+    total: int = 1
 
 
 class DateSpan(BaseValueObject):

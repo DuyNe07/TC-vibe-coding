@@ -37,7 +37,7 @@ class OverviewBusiness(BaseBusiness[Task]):
             for t in self.board.day.ordered(self.board.data.tasks)
             if not t.is_cancelled
             and start <= t.due_date <= end
-            and (member_id is None or t.assignee_id == member_id)
+            and (member_id is None or member_id in t.people)
             and (category is None or t.category == category)
         ]
 
@@ -77,7 +77,8 @@ class OverviewBusiness(BaseBusiness[Task]):
         tasks = self.counted(start, end, member_id, category)
         own: dict[str, list[Task]] = {}
         for task in tasks:
-            own.setdefault(task.assignee_id, []).append(task)
+            for person in task.people:  # BR-41 one task of each of them, one task of the team
+                own.setdefault(person, []).append(task)
         people = self._people(member_id, own)
         names = self._labels()
         return Overview(

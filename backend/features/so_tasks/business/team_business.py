@@ -18,7 +18,7 @@ class TeamBusiness(BaseBusiness[Task]):
         """BR-30 a member always gets their own tasks; a manager everybody's, or one person's, when asked."""
         if not (whole_team and self.board.viewer.is_manager):
             return self.board.my_tasks()
-        return [t for t in self.board.data.tasks if member_id is None or t.assignee_id == member_id]
+        return [t for t in self.board.data.tasks if member_id is None or member_id in t.people]
 
     def summary(self, tasks: list[Task]) -> BoardSummary:
         """BR-32 on the tasks of the scope, before the category and keyword filters."""
@@ -35,7 +35,7 @@ class TeamBusiness(BaseBusiness[Task]):
         return [self._today(m) for m in self.board.team() if member_id in (None, m.id)]
 
     def _today(self, person: Member) -> PersonToday:
-        tasks = [t for t in self.board.data.tasks if t.assignee_id == person.id]
+        tasks = [t for t in self.board.data.tasks if person.id in t.people]
         groups = self.board.day.grouped(tasks)
         hours = self.week.planned_hours(t for t in tasks if t.planned_date == self.board.today)
         return PersonToday(

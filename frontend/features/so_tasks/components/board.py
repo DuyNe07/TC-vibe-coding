@@ -25,6 +25,7 @@ class Lane:
     tasks: Sequence[TaskRowDTO]
     note: str = ""  # Markdown, under the title
     add: dict[str, Any] | None = field(default=None)  # what "Thêm việc" fills in; None = no button
+    personal: bool = False  # the lane of one person: a task of several people is in several lanes
 
 
 def status_lanes(tasks: Sequence[TaskRowDTO], *, add: dict[str, Any] | None) -> list[Lane]:
@@ -70,7 +71,7 @@ def _lane(page: BasePage, feature: SoTasksController, lane: Lane, locked: bool) 
     if not lane.tasks:
         st.caption("Không có việc")
     for task in lane.tasks[: limit_of(page, lane.code)]:
-        task_card(page, feature, task, locked=locked)
+        task_card(page, feature, task, locked=locked, copy=f".{lane.code}" if lane.personal else "")
     more_button(page, lane.code, len(lane.tasks))
     if lane.add is not None:
         st.button(
