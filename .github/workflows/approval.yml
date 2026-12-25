@@ -1,0 +1,16 @@
+# Merge gate: waits until a reviewer of the approve-dev / approve-prod environment approves.
+# Keep pull_request_target so a PR cannot edit its own gate. Never check out PR code here.
+name: approval
+on:
+  pull_request_target:
+    branches: [dev, prod]
+permissions: {}
+concurrency:
+  group: approval-${{ github.event.pull_request.number }}
+  cancel-in-progress: true
+jobs:
+  approval:
+    runs-on: ubuntu-latest
+    environment: approve-${{ github.base_ref }}
+    steps:
+      - run: echo "Approved"
