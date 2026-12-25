@@ -41,11 +41,13 @@ class MemberOptionDTO(BaseDTO):
     id: str
     username: str
     full_name: str
+    is_lead: bool = False
 
 
 class ProjectOptionDTO(BaseDTO):
     id: str
     name: str
+    can_assign: bool = False  # BR-39: give its tasks to others
 
 
 class FormOptionsDTO(BaseDTO):

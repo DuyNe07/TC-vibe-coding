@@ -1,4 +1,4 @@
-"""UC-11: add or change a project (BR-04, BR-18)."""
+"""UC-11: add or change a project (BR-18, BR-39, BR-40)."""
 
 import datetime as dt
 
@@ -18,13 +18,14 @@ class SaveProjectService(BaseService[SaveProjectRequest, SaveProjectResponse]):
 
     def execute(self, request: SaveProjectRequest) -> SaveProjectResponse:
         board = BoardBusiness(load_workspace(), self.current_user, self.today)
-        board.ensure_manager()
+        business = ProjectBusiness(board)
         stored = None
         if request.project_id:
             stored = board.projects.get(request.project_id)
             if stored is None:
                 raise ProjectNotFoundError()
         values = ProjectChange(**request.model_dump(exclude={"project_id"}))
-        project = ProjectRepository().save(ProjectBusiness(board).changed(values, stored))
+        business.ensure_rights(values, stored)
+        project = ProjectRepository().save(business.changed(values, stored))
         self.logger.info("UC-11 project %s saved (%s)", project.id, project.status.name)
         return SaveProjectResponse(message="Đã lưu dự án.", project_id=project.id)

@@ -1,4 +1,4 @@
-"""Members (BR-25, BR-26) and holidays (BR-27)."""
+"""Members (BR-25, BR-26, BR-40) and holidays (BR-27)."""
 
 import re
 from collections import Counter
@@ -20,6 +20,7 @@ from backend.features.so_tasks.models.checks import (
     LeaveCheck,
     MemberCheck,
     MemberRow,
+    OwnerLeaveCheck,
 )
 from backend.features.so_tasks.models.entities import Holiday, Member
 
@@ -56,6 +57,18 @@ class MemberLeaveRule(BaseBusinessRule[LeaveCheck]):
         )
 
 
+class OwnerLeaveRule(BaseBusinessRule[OwnerLeaveCheck]):
+    code = "BR-40"
+    message = "Người này đang phụ trách dự án. Hãy đổi người phụ trách trước."
+    field = "is_lead"
+
+    def is_satisfied_by(self, target: OwnerLeaveCheck) -> bool:
+        return not target.leaving or target.projects == 0
+
+    def describe_violation(self, target: OwnerLeaveCheck) -> str:
+        return f"{target.full_name} đang phụ trách {target.projects} dự án. Hãy đổi người phụ trách trước."
+
+
 class HolidayRule(BaseBusinessRule[HolidayCheck]):
     code = "BR-27"
     message = "Ngày nghỉ phải có ngày và tên, và không được trùng ngày."
@@ -66,9 +79,11 @@ class HolidayRule(BaseBusinessRule[HolidayCheck]):
 
 
 class MemberBusiness(BaseBusiness[MemberCheck]):
-    """``open_items``: per member id, open tasks + active recurring declarations (BR-26)."""
+    """Per member id: ``open_items`` = open tasks + active recurring declarations (BR-26), ``owned`` = running
+    projects the person is in charge of (BR-40)."""
 
-    def __init__(self, stored: Sequence[Member], open_items: Counter[str]) -> None:
+    def __init__(self, stored: Sequence[Member], open_items: Counter[str], owned: Counter[str] | None = None) -> None:
+        self.owned = owned or Counter()
         self.stored = {m.id: m for m in stored}
         self.open_items = open_items
 
@@ -103,9 +118,13 @@ class MemberBusiness(BaseBusiness[MemberCheck]):
                 leaving=old is not None and old.is_active and not fields["is_active"],
                 open_items=self.open_items[old.id] if old else 0,
             )
-            violations = [*self.collect_violations(check)]
-            if violation := MemberLeaveRule().evaluate(leave):
-                violations.append(violation)
+            owner = OwnerLeaveCheck(
+                full_name=leave.full_name,
+                leaving=not (fields["is_lead"] and fields["is_active"]),
+                projects=self.owned[old.id] if old else 0,
+            )
+            left = (MemberLeaveRule().evaluate(leave), OwnerLeaveRule().evaluate(owner))
+            violations = [*self.collect_violations(check), *(v for v in left if v is not None)]
             errors.add(number, violations)
             if not violations:
                 result.append(old.model_copy(update=fields) if old else Member(**fields))
@@ -116,7 +135,7 @@ class MemberBusiness(BaseBusiness[MemberCheck]):
     def _fields(row: MemberRow, old: Member | None) -> dict[str, Any]:
         """An empty cell of a flag or of the order keeps the stored value (new row: the default of section 4.1)."""
         defaults = old or Member(username="-", full_name="-")
-        flags = ("receives_reminder", "receives_summary", "sort_order", "is_active")
+        flags = ("receives_reminder", "receives_summary", "is_lead", "sort_order", "is_active")
         kept = {f: getattr(defaults, f) if getattr(row, f) is None else getattr(row, f) for f in flags}
         return {"username": row.username, "full_name": row.full_name, "email": row.email, **kept}
 

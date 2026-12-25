@@ -1,14 +1,21 @@
-"""Projects: values and closing (BR-18), progress (BR-17), who sees which project (BR-07)."""
+"""Projects: values and closing (BR-18), progress (BR-17), who sees, changes and closes which project (BR-07, BR-39, BR-40)."""
 
 import datetime as dt
 import unicodedata
 from decimal import ROUND_HALF_UP, Decimal
 
 from backend.core.base import BaseBusiness, BaseBusinessRule
+from backend.features.so_tasks.business.access_business import (
+    CloseProjectRule,
+    ManagerRule,
+    OwnerRule,
+    PlanProjectRule,
+    TeamViewRule,
+)
 from backend.features.so_tasks.business.board_business import BoardBusiness, sort_members
 from backend.features.so_tasks.business.task_rules import ensure_description
 from backend.features.so_tasks.constants import PROGRESS_WEEKS, TITLE_MAX, TITLE_MIN
-from backend.features.so_tasks.models.checks import ProjectChange, ProjectCheck
+from backend.features.so_tasks.models.checks import ProjectAccess, ProjectChange, ProjectCheck
 from backend.features.so_tasks.models.entities import Project, Task
 from backend.features.so_tasks.models.enums import ProjectStatus, TaskStatus
 from backend.features.so_tasks.models.views import ProgressRow, ProgressView, ProjectView
@@ -40,6 +47,34 @@ class ProjectBusiness(BaseBusiness[ProjectCheck]):
     def rules(self) -> tuple[ProjectRule]:
         return (ProjectRule(),)
 
+    # ---- rights ----
+    def ensure_planner(self, project: Project) -> None:
+        """BR-39."""
+        PlanProjectRule().check(self._access(project))
+
+    def _access(self, project: Project) -> ProjectAccess:
+        return ProjectAccess(viewer=self.board.viewer, project=project)
+
+    def ensure_rights(self, values: ProjectChange, stored: Project | None) -> None:
+        """BR-39, BR-40 before anything is saved."""
+        if values.owner_id is None:  # an older caller, without the person in charge: managers only, as before
+            self.board.ensure_manager()
+        elif stored is None:
+            TeamViewRule().check(self.board.viewer)
+        else:
+            self.ensure_planner(stored)
+        if values.owner_id is not None:
+            OwnerRule().check(self.board.members.get(values.owner_id))
+            if stored is not None and values.owner_id != stored.owner_id:
+                ManagerRule().check(self.board.viewer)
+        was = stored.status if stored else ProjectStatus.ACTIVE
+        if values.status != was:
+            CloseProjectRule().check(self._access(stored or Project(**self._fields(values))))
+
+    @staticmethod
+    def _fields(values: ProjectChange) -> dict[str, object]:
+        return values.model_dump(exclude={"owner_id"} if values.owner_id is None else set())
+
     def changed(self, values: ProjectChange, stored: Project | None) -> Project:
         """The project to store, after BR-18."""
         others = {_same(p.name) for p in self.board.data.projects if stored is None or p.id != stored.id}
@@ -55,8 +90,11 @@ class ProjectBusiness(BaseBusiness[ProjectCheck]):
             )
         )
         ensure_description(values.description)
-        fields = values.model_dump()
-        return stored.model_copy(update=fields) if stored else Project(**fields)
+        fields = self._fields(values)
+        if stored:
+            return stored.model_copy(update=fields)
+        viewer = self.board.viewer
+        return Project(**fields, created_by=viewer.username, created_by_name=viewer.name)
 
     def tasks_of(self, project: Project) -> list[Task]:
         return self.board.day.ordered(t for t in self.board.data.tasks if t.project_id == project.id)
@@ -69,9 +107,12 @@ class ProjectBusiness(BaseBusiness[ProjectCheck]):
         done = sum(t.status == TaskStatus.DONE for t in counted)
         return int((Decimal(done * 100) / len(counted)).quantize(Decimal(1), rounding=ROUND_HALF_UP))
 
-    def visible(self) -> list[Project]:
-        """BR-07 every project for a manager, the joined ones for a member."""
-        found = [p for p in self.board.data.projects if self.board.viewer.is_manager or p.id in self.board.joined]
+    def visible(self, *, team_view: bool = False) -> list[Project]:
+        """BR-39 every project when the screen asks for it, else BR-07: a member only gets the joined ones."""
+        if team_view:
+            TeamViewRule().check(self.board.viewer)
+        every = team_view or self.board.viewer.is_manager
+        found = [p for p in self.board.data.projects if every or p.id in self.board.joined]
         return sorted(found, key=lambda p: (p.end_date, p.name.casefold()))
 
     def timeline(self, project: Project, first_week: dt.date | None) -> ProgressView:
@@ -104,8 +145,14 @@ class ProjectBusiness(BaseBusiness[ProjectCheck]):
     def view(self, project: Project) -> ProjectView:
         tasks = self.tasks_of(project)
         busy = {t.assignee_id for t in tasks if not t.is_cancelled}
+        owner, access = self.board.members.get(project.owner_id or ""), self._access(project)
         return ProjectView(
-            **project.model_dump(include={"id", "name", "description", "start_date", "end_date", "status"}),
+            **project.model_dump(
+                include={"id", "name", "description", "start_date", "end_date", "status", "owner_id", "created_by_name"}
+            ),
+            owner_name=owner.full_name if owner else "",
+            can_plan=PlanProjectRule().is_satisfied_by(access),
+            can_close=CloseProjectRule().is_satisfied_by(access),
             task_count=sum(not t.is_cancelled for t in tasks),
             late_count=sum(self.board.day.is_late(t) for t in tasks),
             progress_percent=self.progress(tasks),

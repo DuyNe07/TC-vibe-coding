@@ -73,6 +73,8 @@ class PlanBusiness(BaseBusiness[Task]):
             values = row.values.model_copy(update={"description": task.description})
             changed = self.edit.changed(task, values)
             violations = self.edit.violations(values, changed, task)
+            if changed and (refused := self.board.edit_violation(task, changed)):
+                violations.append(refused)  # BR-39 the row of a Trưởng phòng / Trưởng team
             errors.add(number, violations)
             if violations or not changed:
                 continue

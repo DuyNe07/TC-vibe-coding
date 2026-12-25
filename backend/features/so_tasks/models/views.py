@@ -34,6 +34,8 @@ class NamedOption(BaseValueObject):
     id: str
     name: str
     username: str = ""
+    is_lead: bool = False  # a member: Trưởng phòng / Trưởng team
+    can_assign: bool = False  # a project: the viewer gives its tasks to others (BR-39)
 
 
 class FormOptions(BaseValueObject):
@@ -165,6 +167,11 @@ class ProjectView(BaseValueObject):
     progress_percent: int
     done_count: int
     people: list[str]
+    owner_id: str | None
+    owner_name: str
+    created_by_name: str
+    can_plan: bool
+    can_close: bool
 
 
 class RecurringView(BaseValueObject):

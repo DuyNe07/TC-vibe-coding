@@ -7,7 +7,7 @@
 | Owner (Người phụ trách) | Phòng SO |
 | Run mode (Chạy ở đâu) | Server |
 | Status (Trạng thái) | Implemented |
-| Last updated | 2026-12-24 |
+| Last updated | 2026-12-25 |
 
 > Nguồn: `docs/business/_sources/so-team-tasks-discovery.md` và phần trả lời của người dùng ngày 2026-12-24
 > (`docs/plans/business-analysis-plan.md`, phần "Công việc phòng SO").
@@ -22,7 +22,7 @@ việc trễ hạn.
 | Actor | Description |
 |---|---|
 | Quản lý (vai trò `QUAN_LY`, nhãn "Sếp / Trưởng team") | 1 sếp và 1 trưởng team, quyền như nhau. Xem và sửa việc của mọi người; lập dự án, giao việc; khai báo việc định kỳ; xem tổng quan; quản lý thành viên và ngày nghỉ. Cũng có việc riêng như thành viên |
-| Thành viên | Xem việc của mình và việc của dự án mình tham gia; xem, không sửa, 3 màn hình Cả team, Việc định kỳ, Tổng quan (sửa 2026-12-24: trước đây chỉ Quản lý) (BR-37); tự thêm việc cho mình; đổi trạng thái, dời ngày, ghi chú việc của mình |
+| Thành viên | Xem việc của mình và mọi dự án; tạo dự án, lập kế hoạch và giao việc cho Thành viên khác trong dự án mình tạo (BR-39) (sửa 2026-12-25: trước đây chỉ xem dự án mình tham gia); xem, không sửa, 3 màn hình Cả team, Việc định kỳ, Tổng quan (sửa 2026-12-24: trước đây chỉ Quản lý) (BR-37); tự thêm việc cho mình; đổi trạng thái, dời ngày, ghi chú việc của mình |
 | Quản trị viên | Tạo tài khoản, cấp màn hình và vai trò `QUAN_LY` trên trang phân quyền có sẵn; điền hộp thư của ứng dụng; bật 2 việc tự chạy (UC-15, UC-18). Trong ứng dụng có quyền như Quản lý |
 | Ứng dụng | Tự tạo việc định kỳ (UC-15) và gửi email buổi sáng (UC-18) |
 
@@ -52,6 +52,7 @@ việc trễ hạn.
 | email | text ≤ 200, dạng email | No | Địa chỉ nhận email nhắc việc; trống = không gửi | a@congty.vn |
 | receives_reminder | yes-no | Yes (mặc định yes) | Nhận email việc của mình | yes |
 | receives_summary | yes-no | Yes (mặc định no) | Nhận email tổng hợp cả team | no |
+| is_lead | yes-no | Yes (mặc định no) | Trưởng phòng / Trưởng team: được chọn làm người phụ trách dự án; Thành viên không giao việc cho người này. Không thay cho quyền Quản lý (thêm 2026-12-25) | yes |
 | sort_order | integer 1-999 | Yes (mặc định 1) | Thứ tự hiện trong lịch tuần | 2 |
 | is_active | yes-no | Yes (mặc định yes) | Còn làm trong team | yes |
 
@@ -62,7 +63,9 @@ việc trễ hạn.
 | description | text ≤ 2000 | No | Mô tả, mục tiêu | Làm lại mẫu báo cáo |
 | start_date | date | Yes | Ngày bắt đầu | 2027-01-04 |
 | end_date | date ≥ start_date | Yes | Ngày kết thúc dự kiến | 2027-02-26 |
-| status | list of values: Đang làm / Hoàn thành / Hủy | Yes (mặc định Đang làm) | Đang làm -> Hoàn thành hoặc Hủy khi không còn việc đang mở (BR-18); Hoàn thành / Hủy -> Đang làm khi Quản lý mở lại | Đang làm |
+| status | list of values: Đang làm / Hoàn thành / Hủy | Yes (mặc định Đang làm) | Đang làm -> Hoàn thành hoặc Hủy khi không còn việc đang mở (BR-18); Hoàn thành / Hủy -> Đang làm khi người phụ trách mở lại (sửa 2026-12-25: trước đây là Quản lý) (BR-40) | Đang làm |
+| owner | Thành viên (4.1) có is_lead | Yes | Người phụ trách (BR-40) (thêm 2026-12-25; dự án đã lưu: trống) | Nguyễn Văn A |
+| created_by | text | Yes (tự ghi) | Người tạo dự án (BR-39) (thêm 2026-12-25; dự án đã lưu: trống) | Trần Thị B |
 | progress_percent | integer (tính) | - | % hoàn thành (BR-17) | 60 |
 
 ### 4.3 Công việc (Task)
@@ -163,13 +166,13 @@ Nguồn cột: các cột của `Cong viec` lấy từ mục 4.3; `Tong hop` tí
 ### UC-02: Thêm việc
 - **Actor:** Thành viên, Quản lý
 - **Trigger:** bấm "Thêm việc"
-- **Input:** tên việc, mô tả, phân loại (Phát sinh / Dự án), dự án, người làm (chỉ Quản lý chọn được; Thành viên luôn là chính mình), ngày kế hoạch (mặc định hôm nay, hoặc ngày làm việc kế tiếp), deadline, ưu tiên, số giờ dự kiến
+- **Input:** tên việc, mô tả, phân loại (Phát sinh / Dự án), dự án, người làm (Quản lý chọn mọi thành viên; Thành viên chọn Thành viên khác trong dự án mình tạo, còn lại luôn là chính mình) (sửa 2026-12-25), ngày kế hoạch (mặc định hôm nay, hoặc ngày làm việc kế tiếp), deadline, ưu tiên, số giờ dự kiến
 - **Main flow:**
   1. Kiểm tra thông tin.
   2. Lưu việc với trạng thái Chưa làm.
 - **Output:** "Đã thêm việc."; việc hiện trong danh sách.
 - **Errors / alternative flows:** sai quy tắc thì hiện thông báo của quy tắc đó và không lưu.
-- **Rules applied:** BR-01, BR-02, BR-03, BR-04, BR-05, BR-06, BR-22
+- **Rules applied:** BR-01, BR-02, BR-03, BR-04, BR-05, BR-06, BR-22, BR-39
 
 ### UC-03: Sửa việc
 - **Actor:** Thành viên, Quản lý
@@ -180,7 +183,7 @@ Nguồn cột: các cột của `Cong viec` lấy từ mục 4.3; `Tong hop` tí
   2. Lưu; nếu đổi ngày kế hoạch hoặc deadline thì ghi vào lịch sử đổi ngày.
 - **Output:** "Đã lưu thay đổi."
 - **Errors / alternative flows:** sai quyền hoặc sai quy tắc thì hiện thông báo và không lưu.
-- **Rules applied:** BR-01, BR-02, BR-03, BR-05, BR-06, BR-08, BR-13, BR-15, BR-22
+- **Rules applied:** BR-01, BR-02, BR-03, BR-05, BR-06, BR-08, BR-13, BR-15, BR-22, BR-39
 
 ### UC-04: Đổi trạng thái
 - **Actor:** Thành viên, Quản lý
@@ -191,7 +194,7 @@ Nguồn cột: các cột của `Cong viec` lấy từ mục 4.3; `Tong hop` tí
   2. Lưu trạng thái; sang Hoàn thành thì ghi ngày hoàn thành là hôm nay; rời Hoàn thành thì xóa ngày hoàn thành.
 - **Output:** "Đã đổi trạng thái <N> việc."
 - **Errors / alternative flows:** có một việc không được phép thì không đổi việc nào và hiện thông báo BR-09. Chưa chọn việc: "Hãy chọn ít nhất một việc."
-- **Rules applied:** BR-08, BR-09, BR-31
+- **Rules applied:** BR-08, BR-09, BR-31, BR-39
 
 ### UC-05: Dời ngày kế hoạch
 - **Actor:** Thành viên, Quản lý
@@ -243,22 +246,22 @@ Nguồn cột: các cột của `Cong viec` lấy từ mục 4.3; `Tong hop` tí
 - **Rules applied:** BR-07, BR-10, BR-23, BR-33
 
 ### UC-10: Xem dự án
-- **Actor:** Thành viên (dự án mình tham gia), Quản lý (mọi dự án)
+- **Actor:** Thành viên, Quản lý (mọi dự án) (sửa 2026-12-25: trước đây Thành viên chỉ thấy dự án mình tham gia)
 - **Trigger:** mở màn hình Dự án, chọn một dự án
 - **Input:** trạng thái dự án (mặc định Đang làm)
-- **Output:** danh sách dự án (tên, ngày bắt đầu, ngày kết thúc, trạng thái, số việc, số việc trễ hạn, % hoàn thành, số việc đã xong và những người có việc trong dự án (2 mục sau thêm 2026-12-24)); với dự án đã chọn: mọi việc của dự án, gồm việc của người khác.
-- **Rules applied:** BR-07, BR-10, BR-17, BR-36
+- **Output:** danh sách dự án (tên, người phụ trách, người tạo, ngày bắt đầu, ngày kết thúc, trạng thái, số việc, số việc trễ hạn, % hoàn thành, số việc đã xong và những người có việc trong dự án (2 mục sau thêm 2026-12-24)); với dự án đã chọn: mọi việc của dự án, gồm việc của người khác.
+- **Rules applied:** BR-10, BR-17, BR-36, BR-39, BR-40
 
 ### UC-11: Thêm / sửa dự án
-- **Actor:** Quản lý
+- **Actor:** Quản lý, Thành viên (tạo mới; sửa dự án mình tạo) (sửa 2026-12-25: trước đây chỉ Quản lý)
 - **Trigger:** bấm "Thêm dự án" hoặc "Sửa dự án", rồi "Lưu"
-- **Input:** tên, mô tả, ngày bắt đầu, ngày kết thúc, trạng thái
+- **Input:** tên, mô tả, người phụ trách, ngày bắt đầu, ngày kết thúc, trạng thái (chỉ người phụ trách đổi được)
 - **Output:** "Đã lưu dự án."
 - **Errors / alternative flows:** sai quy tắc thì hiện thông báo và không lưu.
-- **Rules applied:** BR-04, BR-18
+- **Rules applied:** BR-18, BR-39, BR-40
 
 ### UC-12: Lập kế hoạch và phân bổ việc trong dự án
-- **Actor:** Quản lý
+- **Actor:** Quản lý, Thành viên (dự án mình tạo) (sửa 2026-12-25: trước đây chỉ Quản lý)
 - **Trigger:** thêm hoặc sửa nhiều dòng trong bảng kế hoạch của dự án rồi bấm "Lưu kế hoạch"
 - **Input:** mỗi dòng: tên việc, người làm, ngày kế hoạch, deadline, ưu tiên, số giờ dự kiến; lý do chung (khi cần theo BR-13)
 - **Main flow:**
@@ -266,7 +269,7 @@ Nguồn cột: các cột của `Cong viec` lấy từ mục 4.3; `Tong hop` tí
   2. Dòng mới thành việc loại Dự án, trạng thái Chưa làm; dòng cũ được cập nhật; đổi ngày thì ghi lịch sử.
 - **Output:** "Đã lưu kế hoạch: thêm <N> việc, sửa <M> việc."
 - **Errors / alternative flows:** có dòng sai thì không lưu dòng nào; hiện danh sách "Dòng <số>: <thông báo>". Bỏ một việc khỏi kế hoạch thì đổi trạng thái việc đó sang Hủy (UC-04).
-- **Rules applied:** BR-01, BR-03, BR-04, BR-05, BR-13, BR-15, BR-22
+- **Rules applied:** BR-01, BR-03, BR-05, BR-13, BR-15, BR-22, BR-39
 
 ### UC-13: Xem việc định kỳ
 - **Actor:** Quản lý, Thành viên (chỉ xem) (sửa 2026-12-24: trước đây chỉ Quản lý)
@@ -329,7 +332,7 @@ Nguồn cột: các cột của `Cong viec` lấy từ mục 4.3; `Tong hop` tí
 - **Input:** các thông tin ở mục 4.1
 - **Output:** "Đã lưu danh sách thành viên."
 - **Errors / alternative flows:** có dòng sai thì không lưu dòng nào; hiện "Dòng <số>: <thông báo>".
-- **Rules applied:** BR-04, BR-25, BR-26
+- **Rules applied:** BR-04, BR-25, BR-26, BR-40
 
 ### UC-21: Lưu ngày nghỉ
 - **Actor:** Quản lý
@@ -357,13 +360,13 @@ Nguồn cột: các cột của `Cong viec` lấy từ mục 4.3; `Tong hop` tí
 |---|---|---|
 | BR-01 | Tên việc bắt buộc, 3-200 ký tự (khai báo việc định kỳ: 3-180 ký tự) | Tên việc phải có từ 3 đến 200 ký tự (việc định kỳ tối đa 180 ký tự). |
 | BR-02 | Phân loại bắt buộc. Loại Dự án phải chọn dự án đang ở trạng thái Đang làm; loại Phát sinh không có dự án. Loại Định kỳ chỉ do UC-14, UC-15 tạo ra, không chọn tay và không đổi sang loại khác | Hãy chọn dự án đang làm cho việc loại Dự án. |
-| BR-03 | Thành viên chỉ thêm việc cho chính mình, và chỉ thêm vào dự án mình tham gia. Quản lý giao cho mọi thành viên đang làm. Người làm phải là thành viên đang làm | Bạn chỉ được thêm việc cho mình, trong dự án mình tham gia. |
-| BR-04 | Chỉ Quản lý và Quản trị viên được: lập dự án, lập kế hoạch dự án, khai báo việc định kỳ, xuất Excel, sửa cài đặt (sửa 2026-12-24: xem tổng quan chuyển sang BR-37) | Chỉ sếp hoặc trưởng team được làm việc này. |
+| BR-03 | Thành viên chỉ thêm việc cho chính mình, và chỉ thêm vào dự án mình tham gia; trong dự án mình tạo thì giao được cho Thành viên khác theo BR-39 (sửa 2026-12-25). Quản lý giao cho mọi thành viên đang làm. Người làm phải là thành viên đang làm | Bạn chỉ được thêm việc cho mình, trong dự án mình tham gia. |
+| BR-04 | Chỉ Quản lý và Quản trị viên được: lập kế hoạch và sửa dự án của người khác (dự án mình tạo: BR-39) (sửa 2026-12-25), khai báo việc định kỳ, xuất Excel, sửa cài đặt (sửa 2026-12-24: xem tổng quan chuyển sang BR-37) | Chỉ sếp hoặc trưởng team được làm việc này. |
 | BR-05 | Ngày làm việc là thứ 2 đến thứ 6 và không nằm trong danh sách ngày nghỉ. Ngày kế hoạch mới nhập hoặc mới đổi phải là ngày làm việc | Ngày <dd/mm/yyyy> không phải ngày làm việc. Hãy chọn ngày khác. |
 | BR-06 | Khi thêm việc, deadline phải bằng hoặc sau ngày kế hoạch | Deadline phải bằng hoặc sau ngày kế hoạch. |
-| BR-07 | Bảng việc, Lịch, Dự án: Quản lý xem mọi việc; Thành viên xem việc của mình và mọi việc của dự án mình tham gia. Ghi chú: chỉ viết được ở những việc này. Chi tiết của việc khác: xem theo BR-37 (sửa 2026-12-24) | Bạn không có quyền xem việc này. |
-| BR-08 | Quyền sửa: Quản lý sửa mọi thông tin của mọi việc. Thành viên với việc tự thêm: sửa mọi thông tin trừ người làm. Thành viên với việc được giao: chỉ đổi ngày kế hoạch, trạng thái, đang chờ ai. Thành viên không sửa việc của người khác | Bạn không được sửa thông tin này. Hãy nhờ sếp hoặc trưởng team. |
-| BR-09 | Người làm tự chuyển sang Hoàn thành, không cần xác nhận. Chuyển sang Hủy: Quản lý với mọi việc, Thành viên chỉ với việc tự thêm. Mở lại việc Đã Hủy: cùng quyền như khi Hủy | Việc được giao chỉ sếp hoặc trưởng team được hủy hoặc mở lại sau khi hủy. |
+| BR-07 | Bảng việc, Lịch, Dự án: Quản lý xem mọi việc; Thành viên xem việc của mình; ở màn hình Dự án xem mọi việc của mọi dự án (BR-39) (sửa 2026-12-25). Ghi chú: Thành viên chỉ viết được ở việc của mình và việc của dự án mình tham gia hoặc mình tạo. Chi tiết của việc khác: xem theo BR-37 (sửa 2026-12-24) | Bạn không có quyền xem việc này. |
+| BR-08 | Quyền sửa: Quản lý sửa mọi thông tin của mọi việc. Thành viên với việc tự thêm: sửa mọi thông tin trừ người làm. Thành viên với việc được giao: chỉ đổi ngày kế hoạch, trạng thái, đang chờ ai. Thành viên không sửa việc của người khác, trừ việc trong dự án mình tạo (BR-39) (sửa 2026-12-25) | Bạn không được sửa thông tin này. Hãy nhờ sếp hoặc trưởng team. |
+| BR-09 | Người làm tự chuyển sang Hoàn thành, không cần xác nhận. Chuyển sang Hủy: Quản lý với mọi việc, Thành viên chỉ với việc tự thêm và việc trong dự án mình tạo (BR-39) (sửa 2026-12-25). Mở lại việc Đã Hủy: cùng quyền như khi Hủy | Việc được giao chỉ sếp hoặc trưởng team được hủy hoặc mở lại sau khi hủy. |
 | BR-10 | Trễ hạn khi việc đang mở và deadline < hôm nay. Số ngày trễ = hôm nay − deadline, tính theo ngày lịch | - |
 | BR-11 | Mỗi việc vào đúng một nhóm, xét lần lượt: Đã xong (Hoàn thành hoặc Hủy); Trễ hạn (BR-10); Hôm nay (ngày kế hoạch ≤ hôm nay, hoặc deadline = hôm nay); Tuần này (ngày kế hoạch từ ngày mai đến Chủ nhật tuần này); Sắp tới (còn lại). Trong nhóm sắp theo deadline tăng dần, rồi ưu tiên Cao, Trung bình, Thấp. Nhóm Đã xong chỉ hiện việc có deadline trong 30 ngày gần nhất hoặc sau hôm nay | - |
 | BR-12 | "Lùi 1 ngày" = ngày làm việc kế tiếp sau ngày kế hoạch. "Sớm 1 ngày" = ngày làm việc liền trước. "Sang tuần sau" = ngày kế hoạch + 7 ngày; nếu không phải ngày làm việc thì lấy ngày làm việc kế tiếp. Chọn ngày = đúng ngày đã chọn | - |
@@ -391,6 +394,10 @@ Nguồn cột: các cột của `Cong viec` lấy từ mục 4.3; `Tong hop` tí
 | BR-34 | (thêm 2026-12-24) Cả team hôm nay, mỗi thành viên đang làm một dòng: việc nhóm Trễ hạn và nhóm Hôm nay (BR-11); số giờ = tổng số giờ dự kiến của việc đang mở có ngày kế hoạch hôm nay, so với 8 giờ, quá tải theo BR-23; số việc trễ hạn; số việc đang mở | - |
 | BR-35 | (thêm 2026-12-24) Mỗi cột thẻ hiện 15 việc đầu, bấm "Xem thêm" thì hiện thêm 15 việc. Số ở đầu cột luôn là tổng số việc. Thứ tự thẻ: deadline tăng dần, rồi ưu tiên Cao, Trung bình, Thấp | - |
 | BR-36 | (thêm 2026-12-24) Tiến độ theo tuần của dự án: mỗi việc không bị Hủy một dòng, mỗi cột một tuần (ghi ngày thứ 2), tuần này được đánh dấu. Ô được tô khi tuần đó có ngày nằm từ ngày kế hoạch đến deadline (ngày kế hoạch sau deadline thì chỉ tô tuần của ngày kế hoạch) và ghi trạng thái, trễ hạn thì ghi "Trễ" màu đỏ. Hiện 6 tuần liền nhau, bắt đầu từ tuần trước tuần này; dự án chưa bắt đầu thì từ tuần của ngày bắt đầu, dự án đã qua ngày kết thúc thì 6 tuần cuối; có nút xem các tuần trước và sau. Hiện 15 việc đầu theo ngày kế hoạch, bấm "Xem thêm" thì hiện thêm 15 việc | - |
+| BR-37 | (thêm 2026-12-24) Mọi thành viên đang làm xem được, không sửa được: Cả team, danh sách Việc định kỳ, Tổng quan của cả team, và chi tiết mọi việc mở từ các màn hình này. Người chưa có trong danh sách thành viên thì không xem được | Bạn chưa có trong danh sách thành viên. Hãy nhờ trưởng team thêm ở màn hình Cài đặt. |
+| BR-38 | (thêm 2026-12-24) Việc định kỳ hằng tuần: hạn gốc = thứ đã chọn của tuần; hạn gốc không phải ngày làm việc thì deadline là ngày làm việc liền trước trong cùng tuần; trước đó trong tuần không còn ngày làm việc thì lấy ngày làm việc đầu tiên sau đó trong tuần; cả tuần nghỉ thì tuần đó không có việc. Việc được tạo khi hôm nay từ (deadline − 6 ngày lịch) đến deadline. Mỗi khai báo chỉ có một việc cho mỗi tuần, kể cả khi việc đó đã Hủy. Tên việc = tên khai báo + " tuần dd/mm/yyyy" (ngày thứ 2 của tuần). Ngày kế hoạch = deadline. Phân loại, người làm, ưu tiên, số giờ như BR-19 | Hãy chọn thứ là hạn mỗi tuần, từ thứ 2 đến thứ 6. |
+| BR-39 | (thêm 2026-12-25) Dự án với Thành viên đang làm: xem mọi dự án và mọi việc trong đó; tạo dự án mới; với dự án do chính mình tạo thì sửa tên, mô tả, ngày, lập kế hoạch, giao việc cho mình và cho Thành viên khác, sửa mọi thông tin, đổi người làm, hủy, mở lại việc trong dự án đó. Không giao việc cho người được đánh dấu Trưởng phòng / Trưởng team và không sửa việc của những người này. Với dự án của người khác: chỉ xem, tự đổi việc của mình theo BR-08 và tự thêm việc cho mình theo BR-03. Quản lý làm được mọi điều trên với mọi dự án | Chỉ người tạo dự án, sếp hoặc trưởng team được làm việc này. / Bạn chỉ giao được việc cho mình và cho nhân viên, trong dự án mình tạo. |
+| BR-40 | (thêm 2026-12-25) Người phụ trách dự án: bắt buộc chọn khi tạo hoặc sửa dự án, là thành viên đang làm được đánh dấu Trưởng phòng / Trưởng team; người tạo không tự thành người phụ trách. Chỉ người phụ trách được chuyển dự án sang Hoàn thành, Hủy hoặc mở lại. Chỉ Quản lý được đổi người phụ trách của dự án đã có. Dự án có từ trước chưa có người phụ trách: hiện "Chưa chọn người phụ trách", Quản lý chọn; trong lúc chưa chọn thì Quản lý đóng được. Người đang phụ trách dự án Đang làm thì không bỏ được dấu Trưởng phòng / Trưởng team và không chuyển sang không còn làm | Hãy chọn người phụ trách là trưởng phòng hoặc trưởng team. / Chỉ người phụ trách dự án được đóng hoặc mở lại dự án. / <Họ tên> đang phụ trách <N> dự án. Hãy đổi người phụ trách trước. |
 
 ## 8. Screens (Màn hình) - each screen becomes ONE page
 ### Giao diện đã chốt (UI concept)
@@ -439,11 +446,12 @@ Quyền mở màn hình: Screen 1, 2, 3, 4, 5, 7 cấp cho cả 5 người; Scre
 - **Purpose:** lập kế hoạch dự án, phân bổ việc, theo dõi tiến độ.
 - **Blocks / widgets:**
   - Bộ lọc: Trạng thái dự án (mặc định Đang làm).
-  - Danh sách dự án, mỗi dự án một thẻ: Tên, Ngày bắt đầu - Ngày kết thúc, Trạng thái, thanh % hoàn thành, "<x>/<y> việc xong", người tham gia, số việc trễ hạn; bấm "Xem" để chọn. Khi trống: "Chưa có dự án nào."
-  - Dự án đã chọn: mô tả, tiến độ, và 3 phần:
-    - Bảng việc: "Tiến độ theo tuần" (BR-36; dưới tên việc ghi người làm, ngày kế hoạch và deadline; bấm tên việc để xem chi tiết) và các thẻ việc theo trạng thái như Screen 1; Quản lý có nút "Giao việc trong dự án" (cửa sổ Thêm việc, điền sẵn dự án).
-    - Kế hoạch (chỉ Quản lý): bảng kế hoạch sửa trong ô như trước (Tên việc, Người làm, Ngày kế hoạch, Deadline, Trạng thái, Ưu tiên, Số giờ dự kiến).
-    - Dời nhiều việc: bảng tick chọn việc và hàng nút dời ngày, đổi trạng thái như trước; Thành viên chỉ đổi được việc của mình.
+  - Danh sách dự án, mỗi dự án một thẻ: Tên, Người phụ trách (sửa 2026-12-25), Ngày bắt đầu - Ngày kết thúc, Trạng thái, thanh % hoàn thành, "<x>/<y> việc xong", người tham gia, số việc trễ hạn; bấm "Xem" để chọn. Khi trống: "Chưa có dự án nào."
+  - Nút "Thêm dự án" cho mọi người (sửa 2026-12-25: trước đây chỉ Quản lý). Cửa sổ có ô Người phụ trách, chọn trong các Trưởng phòng / Trưởng team; chưa đánh dấu ai thì ghi "Chưa có trưởng phòng / trưởng team nào. Hãy nhờ sếp hoặc trưởng team đánh dấu ở màn hình Cài đặt."
+  - Dự án đã chọn: người phụ trách, người tạo, mô tả, tiến độ, và 3 phần:
+    - Bảng việc: "Tiến độ theo tuần" (BR-36; dưới tên việc ghi người làm, ngày kế hoạch và deadline; bấm tên việc để xem chi tiết) và các thẻ việc theo trạng thái như Screen 1; Quản lý và người tạo dự án có nút "Giao việc trong dự án" (sửa 2026-12-25) (cửa sổ Thêm việc, điền sẵn dự án).
+    - Kế hoạch (Quản lý và người tạo dự án) (sửa 2026-12-25: trước đây chỉ Quản lý): bảng kế hoạch sửa trong ô như trước (Tên việc, Người làm, Ngày kế hoạch, Deadline, Trạng thái, Ưu tiên, Số giờ dự kiến).
+    - Dời nhiều việc: bảng tick chọn việc và hàng nút dời ngày, đổi trạng thái như trước; Thành viên đổi được việc của mình và việc trong dự án mình tạo. Nút "Sửa dự án": Quản lý và người tạo; ô Trạng thái chỉ người phụ trách đổi được.
 - **Actions:** mở, chọn dự án -> UC-10; "Thêm dự án", "Sửa dự án" -> UC-11; "Lưu kế hoạch" -> UC-12; "Giao việc trong dự án" -> UC-02; "−", "+", các nút dời ngày -> UC-05; "Hoàn tác" -> UC-06; nút trạng thái trên thẻ, "Đổi trạng thái" -> UC-04; bấm tên việc -> UC-08, "Gửi ghi chú" -> UC-07.
 
 ### Screen 4: Việc định kỳ (Thành viên chỉ xem) (sửa 2026-12-24: trước đây chỉ Quản lý)
@@ -462,7 +470,7 @@ Quyền mở màn hình: Screen 1, 2, 3, 4, 5, 7 cấp cho cả 5 người; Scre
 
 ### Screen 6: Cài đặt (chỉ Quản lý)
 - **Purpose:** quản lý thành viên, người nhận email và ngày nghỉ.
-- **Blocks / widgets:** bảng thành viên (các cột mục 4.1); bảng ngày nghỉ (Ngày, Tên ngày nghỉ); dòng ghi chú "Email nhắc việc gửi lúc 07:30, thứ 2 đến thứ 6, trừ ngày nghỉ." (UC-18).
+- **Blocks / widgets:** bảng thành viên (các cột mục 4.1, thêm cột "Trưởng phòng / Trưởng team" 2026-12-25); bảng ngày nghỉ (Ngày, Tên ngày nghỉ); dòng ghi chú "Email nhắc việc gửi lúc 07:30, thứ 2 đến thứ 6, trừ ngày nghỉ." (UC-18).
 - **Actions:** mở -> UC-19; "Lưu thành viên" -> UC-20; "Lưu ngày nghỉ" -> UC-21.
 
 ### Screen 7: Cả team (thêm 2026-12-24) (Thành viên chỉ xem) (sửa 2026-12-24: trước đây chỉ Quản lý)
@@ -537,12 +545,22 @@ Thêm 2026-12-24 (Thành viên được xem 3 màn hình, việc định kỳ h�
 - [x] AC-58 (UC-15, BR-38): Given 01/01/2027 là ngày nghỉ, Then việc của tuần 28/12/2026 có hạn thứ 5, 31/12/2026; khai báo thứ 2 mà thứ 2 nghỉ thì hạn là thứ 3; cả tuần nghỉ thì tuần đó không có việc.
 - [x] AC-59 (UC-13, UC-14, giữ cách cũ): Given khai báo hằng tháng đã lưu từ trước, Then vẫn là Hằng tháng, giữ ngày hạn và tạo việc như BR-19; đổi sang Hằng tuần thì chỉ áp dụng cho việc sinh ra sau đó.
 
+Thêm 2026-12-25 (Thành viên tạo dự án và giao việc, người phụ trách dự án):
+- [x] AC-60 (UC-10, BR-39): Given Thành viên An không có việc trong dự án Y, When mở Dự án, Then thấy dự án Y và mọi việc trong đó, không có nút sửa; người chưa có trong danh sách thành viên thì không thấy.
+- [x] AC-61 (UC-11, BR-39, BR-40): Given An tạo dự án Z, When không chọn người phụ trách, Then báo lỗi và không lưu; When chọn trưởng team, Then lưu được, người phụ trách là trưởng team, người tạo là An.
+- [x] AC-62 (UC-02, UC-12, BR-39): Given dự án Z do An tạo, When An giao việc cho Bình, cả bằng nút giao việc và bảng kế hoạch, Then Bình có việc; When An giao cho trưởng team hoặc giao trong dự án của người khác, Then báo lỗi và không lưu.
+- [x] AC-63 (UC-03, UC-04, BR-39): Given việc An giao cho Bình trong dự án Z, When An đổi deadline, đổi người làm sang Chi, rồi hủy việc, Then lưu được; When Bình đổi deadline, Then báo lỗi BR-08.
+- [x] AC-64 (UC-11, BR-18, BR-40): Given dự án Z hết việc đang mở, When An hoặc sếp (không phụ trách) chuyển sang Hoàn thành, Then báo lỗi BR-40; When trưởng team phụ trách chuyển, Then đóng được và mở lại được.
+- [x] AC-65 (UC-11, BR-40): Given dự án có từ trước chưa có người phụ trách, Then hiện "Chưa chọn người phụ trách", các việc giữ nguyên, Quản lý chọn được người phụ trách và vẫn đóng được; An không đổi được người phụ trách của dự án Z sau khi đã tạo.
+- [x] AC-66 (UC-20, BR-40): Given trưởng team đang phụ trách 1 dự án Đang làm, When bỏ dấu Trưởng phòng / Trưởng team hoặc chuyển sang không còn làm, Then báo lỗi và không lưu.
+- [x] AC-67 (giữ cách cũ; UC-02, BR-03): Given Thành viên An, When thêm việc Phát sinh, Then người làm vẫn luôn là An; Quản lý vẫn tạo, sửa, lập kế hoạch mọi dự án như trước.
+
 ## 10. Open questions (Câu hỏi mở)
 Không còn câu hỏi mở. Các giả định đã được người dùng xác nhận ngày 2026-12-24:
 - Giả định: "Hôm nay" gồm cả việc đã qua ngày kế hoạch mà chưa xong nhưng chưa quá deadline, để không bị bỏ sót.
 - Giả định: Thành viên không hủy được việc được giao; chỉ sếp hoặc trưởng team hủy. Không có nút xóa việc, dùng trạng thái Hủy.
 - Giả định: Một người bị báo "Quá tải" khi tổng giờ dự kiến trong ngày lớn hơn 8 giờ. Việc không ghi số giờ không được cộng.
-- Giả định: Thành viên chỉ thấy dự án mình có việc, và được tự thêm việc cho mình vào dự án đó.
+- Giả định: Thành viên thấy mọi dự án (sửa 2026-12-25: trước đây chỉ dự án mình có việc); được tự thêm việc cho mình vào dự án mình có việc.
 - Giả định: Dự án còn việc chưa xong thì chưa đóng được.
 - Giả định: Người không có việc hôm nay và việc trễ thì không nhận email nhắc việc.
 - Giả định: Hai người sửa cùng một việc thì lần lưu sau cùng được giữ.
@@ -566,6 +584,11 @@ Không còn câu hỏi mở. Các giả định đã được người dùng xá
 - Giả định (người dùng xác nhận 2026-12-24): Mỗi khai báo hằng tuần có một thứ; việc 2 lần mỗi tuần thì khai báo 2 dòng.
 - Giả định (người dùng xác nhận 2026-12-24): Việc hằng tuần hiện trước hạn 6 ngày, nên mỗi khai báo thường chỉ có một việc sắp tới.
 - Giả định (triển khai): Khai báo hằng tuần không có ngày hạn trong tháng; bản ứng dụng cũ vẫn đọc được nhưng hiểu là hằng tháng, nên chỉ khai báo hằng tuần sau khi server có bản mới.
+- Mở rộng 2026-12-25: Thành viên xem mọi dự án, tạo dự án và giao việc cho nhau trong dự án mình tạo; thêm người phụ trách dự án. Chi tiết: `docs/plans/so_tasks-extension-20261225.md`.
+- Người dùng xác nhận 2026-12-25: người phụ trách chọn trong trưởng phòng / trưởng team, không mặc định là người tạo; chỉ người phụ trách được đóng dự án; Thành viên không giao việc cho cấp quản lý; việc phát sinh giữ như cũ.
+- Giả định (người dùng xác nhận 2026-12-25): Mở lại dự án đã đóng cũng chỉ người phụ trách; đổi người phụ trách chỉ Quản lý; dự án cũ chưa có người phụ trách thì Quản lý đóng được.
+- Giả định (triển khai): Người được chọn phụ trách mà chưa có vai trò Quản lý vẫn sửa, lập kế hoạch và giao việc được trong dự án mình phụ trách.
+- Giả định (triển khai): Dự án mới luôn ở trạng thái Đang làm. Người tạo không chuyển việc của người khác ra ngoài dự án của mình.
 
 ## 11. Implementation map (filled by the AI)
 | Spec item | Code |
@@ -634,9 +657,9 @@ Không còn câu hỏi mở. Các giả định đã được người dùng xá
 | BR-30, BR-32, BR-34 | `business/team_business.py::TeamBusiness` |
 | BR-37 | `business/access_business.py::TeamViewRule`, `BoardBusiness.ensure_reader`, `readable_task`; màn hình Cả team, Việc định kỳ, Tổng quan gửi `team_view=True` |
 | BR-38 | `business/recurring_business.py::RecurringBusiness.deadlines`, `CalendarBusiness.weekly_deadline` |
+| BR-39 | `business/access_business.py::PlanProjectRule`, `leads`; `BoardBusiness.plans_task`, `led`; `task_rules.py::AssignmentRule`; màn hình Dự án gửi `team_view=True` |
+| BR-40 | `business/access_business.py::OwnerRule`, `CloseProjectRule`; `ProjectBusiness.ensure_rights`; `business/settings_business.py::OwnerLeaveRule` |
 | BR-31 | `frontend/features/so_tasks/components/task_card.py::NEXT_STEPS` |
 | BR-33 | `business/week_business.py::WeekBusiness.month`, `components/month_grid.py` |
 | BR-35 | `business/task_business.py::TaskBusiness.ordered`, `components/board.py` |
 | BR-36 | `business/project_business.py::ProjectBusiness.timeline`, `components/week_progress.py` |
-| BR-37 | (thêm 2026-12-24) Mọi thành viên đang làm xem được, không sửa được: Cả team, danh sách Việc định kỳ, Tổng quan của cả team, và chi tiết mọi việc mở từ các màn hình này. Người chưa có trong danh sách thành viên thì không xem được | Bạn chưa có trong danh sách thành viên. Hãy nhờ trưởng team thêm ở màn hình Cài đặt. |
-| BR-38 | (thêm 2026-12-24) Việc định kỳ hằng tuần: hạn gốc = thứ đã chọn của tuần; hạn gốc không phải ngày làm việc thì deadline là ngày làm việc liền trước trong cùng tuần; trước đó trong tuần không còn ngày làm việc thì lấy ngày làm việc đầu tiên sau đó trong tuần; cả tuần nghỉ thì tuần đó không có việc. Việc được tạo khi hôm nay từ (deadline − 6 ngày lịch) đến deadline. Mỗi khai báo chỉ có một việc cho mỗi tuần, kể cả khi việc đó đã Hủy. Tên việc = tên khai báo + " tuần dd/mm/yyyy" (ngày thứ 2 của tuần). Ngày kế hoạch = deadline. Phân loại, người làm, ưu tiên, số giờ như BR-19 | Hãy chọn thứ là hạn mỗi tuần, từ thứ 2 đến thứ 6. |

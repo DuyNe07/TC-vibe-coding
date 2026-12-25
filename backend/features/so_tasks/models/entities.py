@@ -23,6 +23,7 @@ class Member(BaseEntity):
     email: str = Field(default="", max_length=200)
     receives_reminder: bool = True
     receives_summary: bool = False
+    is_lead: bool = False  # Trưởng phòng / Trưởng team (BR-40), not the role QUAN_LY
     sort_order: int = Field(default=1, ge=1, le=999)
     is_active: bool = True
 
@@ -38,6 +39,9 @@ class Project(BaseEntity):
     start_date: dt.date
     end_date: dt.date
     status: ProjectStatus = ProjectStatus.ACTIVE
+    owner_id: str | None = None  # member in charge (BR-40), None on projects made before 2026-12-25
+    created_by: str = ""  # username (BR-39)
+    created_by_name: str = ""
 
 
 class Task(BaseEntity):

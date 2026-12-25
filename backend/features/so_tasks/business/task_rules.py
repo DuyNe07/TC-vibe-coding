@@ -65,11 +65,16 @@ class AssignmentRule(BaseBusinessRule[Assignment]):
             return False
         if target.viewer.is_manager:
             return True
-        return target.assignee.id == target.viewer.member_id and not target.foreign_project
+        mine = target.assignee.id == target.viewer.member_id
+        if target.plans_project:
+            return mine or not target.assignee.is_lead
+        return mine and not target.foreign_project
 
     def describe_violation(self, target: Assignment) -> str:
         if target.viewer.is_manager:
             return "Người làm phải là thành viên đang làm. Hãy chọn người khác."
+        if target.plans_project:
+            return "Bạn chỉ giao được việc cho mình và cho nhân viên, trong dự án mình tạo."
         return self.message
 
 

@@ -23,6 +23,7 @@ MEMBERS, HOLIDAYS = "members", "holidays"  # saving one table never empties what
 MEMBER_FIELDS = {
     "Tên đăng nhập": "username",
     "Họ tên": "full_name",
+    "Trưởng phòng / Trưởng team": "is_lead",
     "Email": "email",
     "Nhận nhắc việc": "receives_reminder",
     "Nhận tổng hợp": "receives_summary",
@@ -64,12 +65,18 @@ class SettingsPage(BasePage):
                 "Email": st.column_config.TextColumn(max_chars=200, width="medium"),
                 "Nhận nhắc việc": st.column_config.CheckboxColumn(default=True),
                 "Nhận tổng hợp": st.column_config.CheckboxColumn(default=False),
+                "Trưởng phòng / Trưởng team": st.column_config.CheckboxColumn(
+                    default=False, help="Được chọn làm người phụ trách dự án; nhân viên không giao việc cho người này"
+                ),
                 "Thứ tự": st.column_config.NumberColumn(format="%d", step=1, default=1),
                 "Còn làm": st.column_config.CheckboxColumn(default=True),
             },
             disabled=(LINE,),
         )
-        st.caption("Không xóa thành viên: bỏ tick Còn làm khi người đó nghỉ.")
+        st.caption(
+            "Không xóa thành viên: bỏ tick Còn làm khi người đó nghỉ. "
+            "Tick Trưởng phòng / Trưởng team cho người phụ trách dự án; việc này không thay cho cấp quyền."
+        )
         if st.button("Lưu thành viên", type="primary", key=self.key("save_members")):
             rows = [
                 MemberInputDTO(id=row.get(ID), **{name: row.get(label) for label, name in MEMBER_FIELDS.items()})
