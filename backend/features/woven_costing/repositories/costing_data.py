@@ -11,6 +11,7 @@ from backend.features.woven_costing.repositories.costsheet_repository import (
 )
 from backend.features.woven_costing.repositories.fabric_repository import FabricRepository
 from backend.features.woven_costing.repositories.master_repository import (
+    CustomerFactorRepository,
     ExchangeRateRepository,
     FabricFactorRepository,
     HolidayRepository,
@@ -25,6 +26,7 @@ def load_costing_data(tcfno: str) -> CostingData:
         norm_sets=NormSetRepository().list_with_seed(),
         parameter_sets=ParameterSetRepository().list_with_seed(),
         factors=[f for f in FabricFactorRepository().list_with_seed() if f.tcfno == tcfno],
+        customer_factors=CustomerFactorRepository().with_names(),
         holidays=HolidayRepository().list_all(),
     )
 

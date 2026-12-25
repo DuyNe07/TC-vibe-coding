@@ -116,7 +116,7 @@ class DyeingJobTcdnBusiness(DyeingTcdnBusiness):
             chemical = self.per_weight(chem_row.cost) * times if chem_row else ZERO
         elif any(lowered.startswith(s.casefold()) for s in TCDN_PRICED_STAGES):
             chemical = num(stage.chemical_price)
-            if stage.chemical_price is None:
+            if num(stage.chemical_price) == ZERO:  # BR-25, fix 2026-12-25: 0 too
                 warnings.append(contact_warning(name))
         elif lowered.startswith(TCDN_SUSE.casefold()) or same_text(name, TCDN_MERCERIZING):
             key = TCDN_SUSE if lowered.startswith(TCDN_SUSE.casefold()) else TCDN_MERCERIZING

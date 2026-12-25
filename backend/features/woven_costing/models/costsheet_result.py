@@ -7,6 +7,7 @@ from pydantic import Field
 from backend.core.base import BaseValueObject
 from backend.features.woven_costing.models.cost_items import CostItems
 from backend.features.woven_costing.models.enums import YarnDirection
+from backend.features.woven_costing.models.master import AppliedCustomerFactors
 
 ZERO = Decimal(0)
 
@@ -137,6 +138,7 @@ class CostsheetResult(BaseValueObject):
     dyeing_lines: list[DyeingLine] = Field(default_factory=list)
     warnings: list[CostWarning] = Field(default_factory=list)
     applied_parameters: list[AppliedParameter] = Field(default_factory=list)
+    customer_factors: AppliedCustomerFactors | None = None  # BR-224 (2026-12-25)
 
     @property
     def below_threshold(self) -> bool:
@@ -159,6 +161,7 @@ class WeavingOutcome(BaseValueObject):
     size_band: str = ""
     warping_meters: Decimal = ZERO
     weft_density_group: int = 0
+    customer_factors: AppliedCustomerFactors | None = None  # BR-224
     warnings: list[CostWarning] = Field(default_factory=list)
 
 

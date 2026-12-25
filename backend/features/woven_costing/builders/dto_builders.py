@@ -4,6 +4,7 @@ from decimal import Decimal
 
 from backend.core.base import BaseBuilder
 from backend.features.woven_costing.constants import NORM_GROUP_LISTS, NORM_SHEET_GROUPS, NORM_SHEET_TITLES
+from backend.features.woven_costing.dto.customer_factor_dto import CustomerFactorTableDTO
 from backend.features.woven_costing.dto.fabric_dto import FabricDetailDTO, FabricRowDTO, FabricYarnDTO
 from backend.features.woven_costing.dto.list_dto import CostsheetListRowDTO
 from backend.features.woven_costing.dto.master_dto import (
@@ -16,7 +17,13 @@ from backend.features.woven_costing.dto.master_dto import (
 )
 from backend.features.woven_costing.models.costsheet import Costsheet
 from backend.features.woven_costing.models.fabric import Fabric
-from backend.features.woven_costing.models.master import Customer, ExchangeRate, FabricFactor, Holiday
+from backend.features.woven_costing.models.master import (
+    Customer,
+    ExchangeRate,
+    FabricFactor,
+    Holiday,
+    NamedCustomerFactors,
+)
 from backend.features.woven_costing.models.norm_file import NormWorkbook
 from backend.features.woven_costing.models.norm_set import NormSet
 
@@ -140,6 +147,11 @@ class MasterRowsBuilder(BaseBuilder[None]):
 
     def factors(self, factors: list[FabricFactor]) -> list[FabricFactorDTO]:
         return [FabricFactorDTO(**f.model_dump(include=set(FabricFactorDTO.model_fields))) for f in factors]
+
+    def customer_factors(self, factors: list[NamedCustomerFactors]) -> list[CustomerFactorTableDTO]:
+        fields = {"id", "customer_id", "sale_forms", "effective_from", "lines", "active", "note"}
+        return [CustomerFactorTableDTO(customer_name=f.customer_name, **f.table.model_dump(include=fields))
+                for f in factors]  # fmt: skip
 
     def holidays(self, holidays: list[Holiday]) -> list[HolidayDTO]:
         return [HolidayDTO(date=h.date, name=h.name) for h in sorted(holidays, key=lambda h: h.date)]

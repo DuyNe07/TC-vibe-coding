@@ -6,6 +6,7 @@ from backend.features.woven_costing.dto.common_dto import FiberSystem, SaleForm
 from backend.features.woven_costing.dto.costsheet_dto import CostsheetResponse
 from backend.features.woven_costing.dto.list_dto import CostsheetOptionsResponse
 from frontend.core.base_page import BasePage
+from frontend.features.woven_costing.components.customer_factors import applied_note
 from frontend.features.woven_costing.components.i18n import data_table, format_number, st, stat_row
 from frontend.features.woven_costing.components.labels import (
     FLAG,
@@ -199,6 +200,7 @@ def weaving_tab(
              "Nhân vào Mắc Hồ, Mắc phân băng, Cone, Dệt, Kiểm"),
         ]
     )  # fmt: skip
+    applied_note(r.customer_factors)
     if sale_form == SaleForm.DYED.value:
         st.info("Vải Nhuộm: chi phí ngành Dệt = 0, dùng giá mộc mua ngoài.", icon=":material/info:")
     else:

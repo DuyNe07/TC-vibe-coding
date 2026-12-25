@@ -1,13 +1,15 @@
-"""Persistence of 4.4 exchange rates, 4.7 fabric factors, 4.8 holidays, 4.9 customers, 4.41 report exchange rates."""
+"""Persistence of 4.4 exchange rates, 4.7 / 4.7a factors, 4.8 holidays, 4.9 customers, 4.41 report exchange rates."""
 
 from decimal import Decimal
 
 from backend.core.base import SqlRepository
 from backend.features.woven_costing.models.master import (
     Customer,
+    CustomerFactorTable,
     ExchangeRate,
     FabricFactor,
     Holiday,
+    NamedCustomerFactors,
     ReportExchangeRate,
     initial_fabric_factors,
 )
@@ -59,3 +61,17 @@ class CustomerRepository(SqlRepository[Customer]):
 
     def sorted_by_name(self) -> list[Customer]:
         return sorted(self.list_all(), key=lambda c: c.name.casefold())
+
+
+class CustomerFactorRepository(SqlRepository[CustomerFactorTable]):
+    """4.7a (2026-12-25): starts empty, Phòng SO types the tables."""
+
+    def with_names(self, customers: CustomerRepository | None = None) -> list[NamedCustomerFactors]:
+        """Every table with the current name of its customer, sorted by customer then newest first."""
+        tables = self.list_all()
+        if not tables:
+            return []
+        names = {c.id: c.name for c in (customers or CustomerRepository()).list_all()}
+        found = [NamedCustomerFactors(customer_name=names.get(t.customer_id, ""), table=t) for t in tables]
+        found.sort(key=lambda f: f.table.effective_from, reverse=True)
+        return sorted(found, key=lambda f: f.customer_name.casefold())

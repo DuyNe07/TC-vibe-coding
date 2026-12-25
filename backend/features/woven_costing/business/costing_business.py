@@ -254,6 +254,7 @@ class CostingBusiness(BaseBusiness[Check]):
             ],
             dyeing_lines=dye.lines,
             warnings=warnings,
+            customer_factors=weaving.customer_factors,
             **profit,
         )
 

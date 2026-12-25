@@ -1,5 +1,5 @@
-"""Screen 5 - Định mức và tham số: bộ định mức, tham số chung, hệ số theo mã hàng, ngày lễ, quy trình ngành
-(UC-06..UC-11, UC-32..UC-34, UC-37; UC-52, UC-53 added 2026-11-30)."""
+"""Screen 5 - Định mức và tham số: bộ định mức, tham số chung, hệ số theo mã hàng / khách hàng, ngày lễ, quy trình ngành
+(UC-06..UC-11, UC-32..UC-34, UC-37; UC-52, UC-53 added 2026-11-30; UC-111 added 2026-12-25)."""
 
 from datetime import date
 
@@ -17,6 +17,7 @@ from backend.features.woven_costing.dto.master_dto import (
     ViewNormSetRequest,
 )
 from backend.features.woven_costing.dto.process_ref_dto import ProcessRefImportRequest
+from frontend.features.woven_costing.components.customer_factors import customer_factors_tab
 from frontend.features.woven_costing.components.dialogs import confirm_dialog
 from frontend.features.woven_costing.components.errors import attempt
 from frontend.features.woven_costing.components.flash import set_flash, show_flash
@@ -48,18 +49,20 @@ class NormParameterPage(WovenPage):
     icon = "📐"
     slug = "dinh-muc"
     menu_group = "Phòng SO · SO department"
-    description = "Bộ định mức, bộ tham số chung, hệ số theo mã hàng và ngày lễ."
+    description = "Bộ định mức, bộ tham số chung, hệ số theo mã hàng, theo khách hàng và ngày lễ."
 
     def render(self) -> None:
         show_flash(self.state)
         feature = gateway.open(WovenCostingController)
         is_so = has_any(RoleCode.SO.value)
         tabs = st.tabs(
-            ["Bộ định mức", "Tham số chung", "Hệ số theo mã hàng", "Ngày lễ", "Quy trình ngành"],
+            ["Bộ định mức", "Tham số chung", "Hệ số theo mã hàng", "Hệ số theo khách hàng", "Ngày lễ",
+             "Quy trình ngành"],
             key=self.key("tabs"),
             on_change="rerun",
         )
-        draws = (self._norms, self._parameters, self._factors, self._holidays, self._process_refs)
+        draws = (self._norms, self._parameters, self._factors, self._customer_factors, self._holidays,
+                 self._process_refs)  # fmt: skip
         for tab, draw in zip(tabs, draws, strict=True):
             with tab:
                 if tab.open:
@@ -300,6 +303,10 @@ class NormParameterPage(WovenPage):
                     st.rerun()
 
         _dialog()
+
+    # ---- Hệ số theo khách hàng (2026-12-25, UC-111) ---------------------------------------------------------------
+    def _customer_factors(self, feature: WovenCostingController, is_so: bool) -> None:
+        customer_factors_tab(self, feature, is_so)
 
     # ---- Ngày lễ ------------------------------------------------------------------------------------------------
     def _holidays(self, feature: WovenCostingController, is_so: bool) -> None:

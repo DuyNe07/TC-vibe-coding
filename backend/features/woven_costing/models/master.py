@@ -1,4 +1,4 @@
-"""4.4 Tỷ giá, 4.7 Hệ số theo mã hàng, 4.8 Ngày lễ, 4.9 Khách hàng."""
+"""4.4 Tỷ giá, 4.7 Hệ số theo mã hàng, 4.7a Hệ số theo khách hàng, 4.8 Ngày lễ, 4.9 Khách hàng."""
 
 import datetime as dt
 from decimal import Decimal
@@ -6,8 +6,8 @@ from typing import Final
 
 from pydantic import Field
 
-from backend.core.base import BaseEntity
-from backend.features.woven_costing.models.enums import CostItem, CustomerTeam, FactorStage
+from backend.core.base import BaseEntity, BaseValueObject
+from backend.features.woven_costing.models.enums import CostItem, CustomerTeam, FactorStage, SaleForm
 
 
 class ExchangeRate(BaseEntity):
@@ -34,6 +34,43 @@ class FabricFactor(BaseEntity):
     effective_from: dt.date
     active: bool = True
     note: str = Field(default="", max_length=300)
+
+
+class CustomerFactorLine(BaseValueObject):
+    """One factor of 4.7a; ``size_materials`` / ``max_ends`` are conditions of Mắc Hồ only (empty = always)."""
+
+    stage: FactorStage
+    cost_item: CostItem
+    multiplier: Decimal = Field(default=Decimal(1), gt=0)
+    addition: Decimal = Decimal(0)
+    size_materials: list[str] = Field(default_factory=list)
+    max_ends: int | None = Field(default=None, gt=0)
+
+
+class CustomerFactorTable(BaseEntity):
+    """4.7a (2026-12-25, BR-224): the factors of one customer; the id is kept, so a renamed customer keeps them."""
+
+    customer_id: str = Field(min_length=1)
+    sale_forms: list[SaleForm] = Field(min_length=1)
+    effective_from: dt.date
+    lines: list[CustomerFactorLine] = Field(min_length=1)
+    active: bool = True
+    note: str = Field(default="", max_length=300)
+
+
+class NamedCustomerFactors(BaseValueObject):
+    """A 4.7a table with the current name of its customer (costsheets keep the name)."""
+
+    customer_name: str
+    table: CustomerFactorTable
+
+
+class AppliedCustomerFactors(BaseValueObject):
+    """BR-224: the customer factors really used by one calculation (stored with the result, shown on Screen 2)."""
+
+    customer_name: str
+    effective_from: dt.date
+    lines: list[CustomerFactorLine] = Field(default_factory=list)
 
 
 class Holiday(BaseEntity):

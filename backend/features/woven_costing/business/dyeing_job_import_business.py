@@ -141,14 +141,16 @@ class DyeingJobImportBusiness(BaseBusiness[DyeingJob]):
         )  # fmt: skip
 
     def stages(self, row: int) -> list[TcdnStageInput]:
-        """R..AR ticks (stage names of row 10) + AS..BS repeat counts of the stage with the same name."""
+        """R..AR ticks (stage names of row 10) + AS..BS repeat counts of the stage with the same name. Fix 2026-12-25:
+        like the file, 0 in Santa / Bonding / Coating / Soaping = the stage is done with chemicals at 0; only an empty
+        cell leaves it out."""
         found: dict[str, TcdnStageInput] = {}
         for column in STAGE_COLUMNS:
             name = text(self.cells.get(f"{_letter(column)}{HEADER_ROW}"))
             done, amount = self._tick(f"{_letter(column)}{row}")
-            if name and done:
-                price = amount if any(key(name) == key(p) for p in TCDN_PRICED_STAGES) else None
-                found[key(name)] = TcdnStageInput(name=name, chemical_price=price)
+            priced = any(key(name) == key(p) for p in TCDN_PRICED_STAGES)
+            if name and (done or (priced and amount == ZERO)):
+                found[key(name)] = TcdnStageInput(name=name, chemical_price=amount if priced else None)
         for column in REPEAT_COLUMNS:
             name = text(self.cells.get(f"{_letter(column)}{HEADER_ROW}")).removesuffix(REPEAT_SUFFIX).strip()
             count = self._repeat(f"{_letter(column)}{row}")

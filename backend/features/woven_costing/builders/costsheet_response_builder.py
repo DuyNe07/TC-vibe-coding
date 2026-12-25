@@ -23,6 +23,7 @@ from backend.features.woven_costing.dto.costsheet_dto import (
     YarnLineInputDTO,
     YarnLineViewDTO,
 )
+from backend.features.woven_costing.dto.customer_factor_dto import AppliedCustomerFactorsDTO
 from backend.features.woven_costing.dto.fabric_dto import FabricYarnDTO
 from backend.features.woven_costing.models.costsheet import Costsheet
 from backend.features.woven_costing.models.costsheet_input import ExtraCost
@@ -192,7 +193,7 @@ class CostsheetResponseBuilder(BaseBuilder[CostsheetResponse]):
         r = self.sheet.result
         rate = r.exchange_rate or self.sheet.exchange_rate
         simple = {name: getattr(r, name) for name in CostsheetResultDTO.model_fields if hasattr(r, name)}
-        for name in ("twist_lines", "weaving_stages", "cost_items", "dyeing_lines"):
+        for name in ("twist_lines", "weaving_stages", "cost_items", "dyeing_lines", "customer_factors"):
             simple.pop(name, None)
 
         def money(label: str, vnd: Decimal, below: bool = False) -> ProfitRowDTO:
@@ -227,6 +228,8 @@ class CostsheetResponseBuilder(BaseBuilder[CostsheetResponse]):
                           for d in r.dyeing_lines],
             profit_rows=profit,
             demand_chain=DemandChainBuilder(self.sheet).build(),
+            customer_factors=(AppliedCustomerFactorsDTO(**r.customer_factors.model_dump())
+                              if r.customer_factors else None),
         )  # fmt: skip
 
     def build(self) -> CostsheetResponse:

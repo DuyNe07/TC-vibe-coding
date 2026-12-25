@@ -10,6 +10,7 @@ from backend.core.current_user import CurrentUser
 from backend.features.woven_costing.business.access_business import AccessBusiness
 from backend.features.woven_costing.business.cone_business import ConeBusiness
 from backend.features.woven_costing.business.costing_business import CostingBusiness
+from backend.features.woven_costing.business.customer_factor_business import CustomerFactorBusiness
 from backend.features.woven_costing.business.fabric_business import FabricBusiness, FabricExistsRule
 from backend.features.woven_costing.business.hint_business import WEFT_TWIST, HintBusiness
 from backend.features.woven_costing.business.master_business import MasterBusiness
@@ -127,6 +128,7 @@ class CostsheetBusiness(BaseBusiness[Costsheet]):
             }
         )
         context = CostingContext(costsheet=sheet, tables=norms.tables, params=values, factors=data.factors,
+                                 customer_factors=CustomerFactorBusiness().table_for(sheet, data.customer_factors),
                                  param_tables=params.tables, applied_overrides=applied)  # fmt: skip
         result = CostingBusiness().calculate(context)
         suggested = self.suggested_inputs(sheet, result)

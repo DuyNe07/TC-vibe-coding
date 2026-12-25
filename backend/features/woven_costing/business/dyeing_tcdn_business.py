@@ -39,7 +39,8 @@ OUTSOURCE = "Gia công ngoài"
 
 
 def contact_warning(name: str) -> CostWarning:
-    """BR-25: a chemical price still missing ("liên hệ TCDN"): calculated as 0, warning only."""
+    """BR-25: a chemical price still missing ("liên hệ TCDN"): calculated as 0, warning only. Fix 2026-12-25: a price
+    of 0 is missing too (the production cost of the stage is always counted)."""
     return CostWarning(code="BR-25", message=f"Thiếu giá hóa chất cho {name}: đang tính 0 ({CONTACT_TCDN}).")
 
 
@@ -165,7 +166,7 @@ class DyeingTcdnBusiness(BaseBusiness[CostingContext]):
             chemical = self.per_weight(chem_row.cost) if chem_row else ZERO
         elif any(name.strip().casefold().startswith(s.casefold()) for s in TCDN_PRICED_STAGES):
             chemical = num(price)
-            if price is None:
+            if num(price) == ZERO:
                 warnings.append(contact_warning(name))
         elif name.strip().casefold().startswith(TCDN_SUSE.casefold()):
             chem_row = self.lookup.tcdn_chemical(TCDN_SUSE)
@@ -212,13 +213,13 @@ class DyeingTcdnBusiness(BaseBusiness[CostingContext]):
                 if found is not None:
                     add(OUTSIDE, stage.name, found[0], found[1])
             for feature in [f for f in self.input.special_features if f.name]:
-                if feature.amount is None:
+                if num(feature.amount) == ZERO:
                     warnings.append(contact_warning(feature.name))
                 add(
                     FEATURE,
                     feature.name,
                     CostItems(chemical=num(feature.amount)),
-                    note=CONTACT_TCDN if feature.amount is None else "",
+                    note=CONTACT_TCDN if num(feature.amount) == ZERO else "",
                 )
         else:
             extra = self.input.extra_cost
