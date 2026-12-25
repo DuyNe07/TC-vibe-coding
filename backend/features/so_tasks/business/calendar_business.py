@@ -1,4 +1,4 @@
-"""Working days (BR-05), moving a planned date (BR-12) and the deadline of a recurring task (BR-19, BR-38)."""
+"""Working days (BR-05), moving a planned date (BR-12) and the deadline of a recurring task (BR-19, BR-38, BR-44)."""
 
 import calendar
 import datetime as dt
@@ -45,6 +45,12 @@ class CalendarBusiness(BaseBusiness[dt.date]):
         """BR-19 day ``due_day`` of the month (its last day when shorter), else the working day before it."""
         last = calendar.monthrange(year, month)[1]
         return self.on_or_before(dt.date(year, month, min(due_day, last)))
+
+    def nth_working_day(self, year: int, month: int, nth: int) -> dt.date | None:
+        """BR-44 the ``nth`` working day of the month, its last one when it has fewer; None when it has none."""
+        days = (dt.date(year, month, n) for n in range(1, calendar.monthrange(year, month)[1] + 1))
+        working = [day for day in days if self.is_working_day(day)]
+        return working[min(nth, len(working)) - 1] if working else None
 
     def weekly_deadline(self, monday: dt.date, weekday: int) -> dt.date | None:
         """BR-38 day ``weekday`` (0 = Monday) of the week, else the working day before it in that week, else the first

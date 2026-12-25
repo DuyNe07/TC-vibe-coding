@@ -144,7 +144,7 @@ class ProjectBusiness(BaseBusiness[ProjectCheck]):
 
     def view(self, project: Project) -> ProjectView:
         tasks = self.tasks_of(project)
-        busy = {t.assignee_id for t in tasks if not t.is_cancelled}
+        busy = {person for t in tasks if not t.is_cancelled for person in t.people}
         owner, access = self.board.members.get(project.owner_id or ""), self._access(project)
         return ProjectView(
             **project.model_dump(

@@ -8,6 +8,7 @@ from backend.features.so_tasks.business.board_business import BoardBusiness
 from backend.features.so_tasks.business.task_rules import (
     AssignmentRule,
     CategoryRule,
+    CoWorkerRule,
     DueAfterPlanRule,
     HoursRule,
     MovableRule,
@@ -16,7 +17,7 @@ from backend.features.so_tasks.business.task_rules import (
     to_hours,
 )
 from backend.features.so_tasks.constants import DESCRIPTION_MAX
-from backend.features.so_tasks.models.checks import Assignment, CategoryChoice, DateSpan, TaskValues
+from backend.features.so_tasks.models.checks import Assignment, CategoryChoice, DateSpan, TaskValues, TeamChoice
 from backend.features.so_tasks.models.entities import Task
 from backend.features.so_tasks.models.enums import TaskCategory
 
@@ -37,7 +38,11 @@ class TaskEditBusiness(BaseBusiness[TaskValues]):
         return Task(**self._fields(values), created_by=viewer.username, created_by_name=viewer.name)
 
     def edited(self, task: Task, values: TaskValues) -> Task:
-        return task.model_copy(update=self._fields(values))
+        new = task.model_copy(update=self._fields(values))
+        if values.co_worker_ids is None and new.assignee_id in new.co_worker_ids:  # one of them takes the task over
+            left = [person for person in new.co_worker_ids if person != new.assignee_id]
+            return new.model_copy(update={"co_worker_ids": left})
+        return new
 
     def changed(self, task: Task, values: TaskValues) -> frozenset[str]:
         """BR-08 only what really changes needs the right to change it."""
@@ -65,10 +70,29 @@ class TaskEditBusiness(BaseBusiness[TaskValues]):
                 plans_project=project_id in board.led,
             )
             found.append(AssignmentRule().evaluate(assignment))
+        found.append(self._co_worker_violation(values, task, moved=moved))
         found += self._date_violations(values, changed, task)
         if "estimated_hours" in changed:
             found.append(HoursRule().evaluate(to_hours(values.estimated_hours)))
         return [v for v in found if v is not None]
+
+    def _co_worker_violation(self, values: TaskValues, task: Task | None, *, moved: bool) -> RuleViolation | None:
+        """BR-41 only who is added or taken off is checked, everybody when the task goes to another project."""
+        project_id = _project_id(values)
+        if project_id is None:
+            return None  # they are dropped with the project
+        before = task.co_worker_ids if task else []
+        chosen = before if values.co_worker_ids is None else values.co_worker_ids
+        changed = set(chosen) if moved else set(chosen) ^ set(before)
+        return CoWorkerRule().evaluate(
+            TeamChoice(
+                viewer=self.board.viewer,
+                assignee_id=values.assignee_id if values.co_worker_ids is not None else None,
+                chosen=chosen,
+                changed=[self.board.members.get(person) for person in sorted(changed)],
+                plans_project=project_id in self.board.led,
+            )
+        )
 
     def _date_violations(
         self, values: TaskValues, changed: Collection[str], task: Task | None
@@ -106,12 +130,15 @@ class TaskEditBusiness(BaseBusiness[TaskValues]):
 
     @staticmethod
     def _fields(values: TaskValues) -> dict[str, object]:
-        """The values as stored: no project outside the category Dự án, hours with 2 decimals."""
+        """The values as stored: no project, no co-workers outside the category Dự án, hours with 2 decimals."""
+        project_id = _project_id(values)
+        team = [] if project_id is None else values.co_worker_ids
         return {
+            **({} if team is None else {"co_worker_ids": list(team)}),
             "title": values.title,
             "description": values.description,
             "category": values.category,
-            "project_id": _project_id(values),
+            "project_id": project_id,
             "assignee_id": values.assignee_id,
             "planned_date": values.planned_date,
             "due_date": values.due_date,

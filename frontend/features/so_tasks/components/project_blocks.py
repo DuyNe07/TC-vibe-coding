@@ -43,6 +43,7 @@ PLAN_FIELDS = {
     ID: "task_id",
     "Tên việc": "title",
     "Người làm": "assignee_id",
+    "Người cùng làm": "co_worker_ids",
     "Ngày kế hoạch": "planned_date",
     "Deadline": "due_date",
     "Ưu tiên": "priority",
@@ -52,6 +53,7 @@ PLAN_COLUMNS = (
     LINE,
     "Tên việc",
     "Người làm",
+    "Người cùng làm",
     "Ngày kế hoạch",
     "Deadline",
     "Trạng thái",
@@ -177,7 +179,7 @@ def plan_editor(page: BasePage, feature: SoTasksController, data: ProjectsRespon
 
 def _save_plan(page: BasePage, feature: SoTasksController, project_id: str, table: EditTable, reason: str) -> None:
     rows = [
-        PlanRowDTO(**{field: row.get(column) for column, field in PLAN_FIELDS.items()})
+        PlanRowDTO(**{**_cells(row), "co_worker_ids": list(row.get("Người cùng làm") or [])})
         for row in rows_to_save(table, keep_removed=True)
     ]
     result, problem = attempt(
@@ -191,6 +193,10 @@ def _save_plan(page: BasePage, feature: SoTasksController, project_id: str, tabl
     show_problem(problem)
 
 
+def _cells(row: dict[str, Any]) -> dict[str, Any]:
+    return {field: row.get(column) for column, field in PLAN_FIELDS.items()}
+
+
 def _plan_rows(data: ProjectsResponse) -> list[dict[str, Any]]:
     return numbered(
         [
@@ -198,6 +204,7 @@ def _plan_rows(data: ProjectsResponse) -> list[dict[str, Any]]:
                 ID: task.id,
                 "Tên việc": task.title,
                 "Người làm": task.assignee_id,
+                "Người cùng làm": list(task.co_worker_ids),
                 "Ngày kế hoạch": task.planned_date,
                 "Deadline": task.due_date,
                 "Trạng thái": task.status.value,
@@ -212,13 +219,19 @@ def _plan_rows(data: ProjectsResponse) -> list[dict[str, Any]]:
 def _plan_config(data: ProjectsResponse) -> dict[str, Any]:
     options = data.options
     people = member_labels(options.members if options.is_manager else staff_only(options.members, options.my_member_id))
+    names = member_labels(options.members)
     for task in data.tasks:  # someone who left the team still has a name in the table
         people.setdefault(task.assignee_id, task.assignee_name)
+        for person in task.co_worker_ids:
+            people.setdefault(person, names.get(person, "Người đã nghỉ"))
     return {
         LINE: st.column_config.NumberColumn(format="%d", width="small"),
         "Tên việc": st.column_config.TextColumn(max_chars=TITLE_MAX, width=240),
         "Người làm": st.column_config.SelectboxColumn(
             options=list(people), format_func=lambda member_id: people.get(member_id, member_id)
+        ),
+        "Người cùng làm": st.column_config.MultiselectColumn(
+            options=list(people), format_func=lambda member_id: people.get(member_id, member_id), width="medium"
         ),
         "Ngày kế hoạch": st.column_config.DateColumn(format=DATE_FORMAT),
         "Deadline": st.column_config.DateColumn(format=DATE_FORMAT),

@@ -143,10 +143,11 @@ class MyTasksPage(BasePage):
             Lane(
                 code=person.member_id,
                 title=f"**{md_escape(person.full_name)}**",
-                tasks=[t for t in data.tasks if t.assignee_id == person.member_id and is_open(t)],
+                tasks=[t for t in data.tasks if person.member_id in (t.assignee_id, *t.co_worker_ids) and is_open(t)],
                 note=f":small[{hours_text(person.hours)}/{hours_text(person.limit_hours)} giờ hôm nay]"
                 + (" :red-badge[Quá tải]" if person.overloaded else ""),
                 add={"assignee_id": person.member_id},
+                personal=True,
             )
             for person in data.people
         ]
@@ -224,7 +225,7 @@ class MyTasksPage(BasePage):
                     "id": task.id,
                     "Nhóm": label,
                     NAME: task.title,
-                    PERSON: task.assignee_name,
+                    PERSON: task.people_names,
                     "Deadline": task.due_date,
                     "Ngày kế hoạch": task.planned_date,
                     "Trạng thái": task.status.value,

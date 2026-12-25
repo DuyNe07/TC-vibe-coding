@@ -1,4 +1,4 @@
-"""UC-13: the recurring declarations and their next deadline (BR-19, BR-37, BR-38)."""
+"""UC-13: the recurring declarations and their next deadline (BR-19, BR-37, BR-38, BR-44)."""
 
 import datetime as dt
 
@@ -38,7 +38,11 @@ class ListRecurringService(BaseService[EmptyRequest, RecurringListResponse]):
         ).build()
 
 
-def _order(item: RecurringTask) -> tuple[bool, int, str]:
-    """Monthly ones by day, then weekly ones by weekday."""
-    weekly = item.repeat == RepeatKind.WEEKLY
-    return weekly, list(Weekday).index(item.due_weekday) if weekly else item.due_day, item.title.casefold()
+def _order(item: RecurringTask) -> tuple[int, int, str]:
+    """Monthly ones by day, then by working day of the month, then weekly ones by weekday."""
+    due = {
+        RepeatKind.MONTHLY: item.due_day,
+        RepeatKind.WORKING_DAY: item.due_working_day,
+        RepeatKind.WEEKLY: list(Weekday).index(item.due_weekday) if item.due_weekday else 0,
+    }
+    return list(due).index(item.kind), due[item.kind], item.title.casefold()

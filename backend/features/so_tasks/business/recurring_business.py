@@ -1,9 +1,9 @@
-"""Recurring declarations and the tasks they create (monthly BR-19, weekly BR-38)."""
+"""Recurring declarations and the tasks they create (monthly BR-19, on a working day of the month BR-44, weekly BR-38)."""
 
 import datetime as dt
 from collections.abc import Collection, Iterator
 
-from backend.core.base import BaseBusiness, BaseBusinessRule
+from backend.core.base import BaseBusiness, BaseBusinessRule, RuleViolation
 from backend.core.exceptions import BusinessRuleViolation
 from backend.features.so_tasks.business.board_business import BoardBusiness
 from backend.features.so_tasks.business.task_rules import (
@@ -33,6 +33,15 @@ class DueDayRule(BaseBusinessRule[int | None]):
         return target is not None and 1 <= target <= 31
 
 
+class DueWorkingDayRule(BaseBusinessRule[int | None]):
+    code = "BR-44"
+    message = "Ngày làm việc thứ mấy của tháng phải từ 1 đến 20."
+    field = "due_working_day"
+
+    def is_satisfied_by(self, target: int | None) -> bool:
+        return target is not None and 1 <= target <= 20
+
+
 class DueWeekdayRule(BaseBusinessRule[Weekday | None]):
     code = "BR-38"
     message = "Hãy chọn thứ là hạn mỗi tuần, từ thứ 2 đến thứ 6."
@@ -47,13 +56,11 @@ class RecurringBusiness(BaseBusiness[RecurringTask]):
         self.board = board
 
     def ensure_values(self, values: RecurringValues, stored: RecurringTask | None) -> None:
-        """BR-01, BR-03 (active assignee), BR-19 or BR-38, BR-22. Switching a declaration off never needs a new assignee."""
+        """BR-01, BR-03 (active assignee), BR-19, BR-38 or BR-44, BR-22. Switching off never needs a new assignee."""
         assignee = self.board.members.get(values.assignee_id or "")
         found = [
             TitleRule(RECURRING_TITLE_MAX).evaluate(values.title),
-            DueWeekdayRule().evaluate(values.due_weekday)
-            if values.repeat == RepeatKind.WEEKLY
-            else DueDayRule().evaluate(values.due_day),
+            self._due_violation(values),
             HoursRule().evaluate(to_hours(values.estimated_hours)),
         ]
         if values.is_active or stored is None or stored.assignee_id != values.assignee_id:
@@ -63,16 +70,27 @@ class RecurringBusiness(BaseBusiness[RecurringTask]):
             raise BusinessRuleViolation(violations)
         ensure_description(values.description)
 
-    def to_entity(self, values: RecurringValues, stored: RecurringTask | None) -> RecurringTask:
-        fields = {**values.model_dump(), "estimated_hours": to_hours(values.estimated_hours)}
+    @staticmethod
+    def _due_violation(values: RecurringValues) -> RuleViolation | None:
         if values.repeat == RepeatKind.WEEKLY:
-            fields["due_day"] = stored.due_day if stored else 1
-        else:
-            fields["due_weekday"] = None
+            return DueWeekdayRule().evaluate(values.due_weekday)
+        if values.repeat == RepeatKind.WORKING_DAY:
+            return DueWorkingDayRule().evaluate(values.due_working_day)
+        return DueDayRule().evaluate(values.due_day)
+
+    def to_entity(self, values: RecurringValues, stored: RecurringTask | None) -> RecurringTask:
+        """Only the deadline of the chosen kind is kept; ``due_day`` always holds a number older versions can read."""
+        fields = {**values.model_dump(), "estimated_hours": to_hours(values.estimated_hours)}
+        if values.repeat != RepeatKind.MONTHLY:
+            fields["due_day"] = stored.due_day if stored else values.due_working_day or 1
+        if values.repeat != RepeatKind.WEEKLY:
+            fields |= {"repeat": RepeatKind.MONTHLY, "due_weekday": None}
+        if values.repeat != RepeatKind.WORKING_DAY:
+            fields["due_working_day"] = None
         return stored.model_copy(update=fields) if stored else RecurringTask(**fields)
 
     def deadlines(self, item: RecurringTask) -> Iterator[tuple[str, dt.date]]:
-        """(period, deadline) from this month (BR-19) or this week (BR-38) on, weeks without a working day left out."""
+        """(period, deadline) from this month (BR-19, BR-44) or this week (BR-38) on, those without a working day left out."""
         if item.repeat == RepeatKind.WEEKLY:
             for monday in self._mondays():
                 due = self.board.calendar.weekly_deadline(monday, list(Weekday).index(item.due_weekday))
@@ -83,7 +101,12 @@ class RecurringBusiness(BaseBusiness[RecurringTask]):
         for offset in range(MONTHS_AHEAD):
             years, month = divmod(today.month - 1 + offset, 12)
             year, month = today.year + years, month + 1
-            yield f"{year:04d}-{month:02d}", self.board.calendar.monthly_deadline(year, month, item.due_day)
+            if item.kind == RepeatKind.WORKING_DAY:
+                due = self.board.calendar.nth_working_day(year, month, item.due_working_day)
+            else:
+                due = self.board.calendar.monthly_deadline(year, month, item.due_day)
+            if due is not None:
+                yield f"{year:04d}-{month:02d}", due
 
     def _mondays(self) -> list[dt.date]:
         today = self.board.today

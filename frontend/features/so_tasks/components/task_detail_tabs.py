@@ -1,4 +1,4 @@
-"""Bodies of the four tabs of the window "Chi tiết việc"."""
+"""Bodies of the tabs of the window "Chi tiết việc"."""
 
 import streamlit as st
 
@@ -25,8 +25,9 @@ from frontend.features.so_tasks.components.feedback import (
     plain_lines,
     show_problem,
 )
-from frontend.features.so_tasks.components.task_actions import WAITING_MAX
+from frontend.features.so_tasks.components.task_actions import WAITING_MAX, change_status
 from frontend.features.so_tasks.components.task_fields import TaskFields, task_fields
+from frontend.features.so_tasks.components.task_steps import steps_tab
 
 OWN_TASK_FIELDS = ("title", "description", "category", "project_id", "due_date", "priority", "estimated_hours")
 
@@ -112,9 +113,7 @@ def _status(window: Window, feature: SoTasksController, task: TaskRowDTO) -> Non
         window.pop_note("confirm_cancel")
     if clicked:
         request = ChangeStatusRequest(task_ids=[task.id], status=status, waiting_for=waiting_for)
-        result = guarded(lambda: feature.change_status(request))
-        if result is not None:
-            finish(window.page, result.message)
+        change_status(window.page, feature, request, in_window=True)
 
 
 def _cancel_confirmed(window: Window) -> bool:
@@ -139,6 +138,12 @@ def _done(window: Window, tab: str, message: str) -> None:
 def _show_done(window: Window, tab: str) -> None:
     if message := window.pop_note(f"{tab}.done"):
         st.success(plain_lines(message), icon=":material/check:")
+
+
+# ---- Các bước ----
+def step_list_tab(window: Window, feature: SoTasksController, detail: TaskDetailResponse) -> None:
+    _show_done(window, "steps")
+    steps_tab(window, feature, detail, lambda message: _done(window, "steps", message))
 
 
 # ---- Đường dẫn ----
@@ -188,22 +193,30 @@ def _link(window: Window, feature: SoTasksController, link: LinkDTO) -> None:
                 rerun_window()
 
 
-# ---- Ghi chú ----
+# ---- Tiến trình (BR-43) ----
 def notes_tab(window: Window, feature: SoTasksController, detail: TaskDetailResponse) -> None:
     _show_done(window, "notes")
     if detail.can_add_note:
         _new_note(window, feature, detail.task.id)
     if not detail.notes:
-        st.caption("Chưa có ghi chú nào.")
+        st.caption("Chưa ghi nhận gì.")
     for note in detail.notes:
         with st.container(border=True, gap="xsmall"):
             st.caption(f"{md_escape(note.author)} · {datetime_text(note.written_at)}")
-            st.text(note.content)
+            if note.is_auto:
+                st.markdown(f":material/check_circle: {md_escape(note.content)}")
+            else:
+                st.text(note.content)
 
 
 def _new_note(window: Window, feature: SoTasksController, task_id: str) -> None:
     number = window.note("notes.count", 0)
-    content = st.text_area("Ghi chú mới", max_chars=2000, key=window.key(f"note.{number}"))
+    content = st.text_area(
+        "Ghi nhận tiến trình",
+        placeholder="Ví dụ: đã nhập 30/80 mã, còn chờ số hóa chất",
+        max_chars=2000,
+        key=window.key(f"note.{number}"),
+    )
     if st.button("Gửi ghi chú", icon=":material/send:", key=window.key("add_note")):
         result = guarded(lambda: feature.add_note(AddNoteRequest(task_id=task_id, content=content)))
         if result is not None:
