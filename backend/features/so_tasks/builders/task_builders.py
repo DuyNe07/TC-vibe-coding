@@ -58,8 +58,11 @@ class FormOptionsBuilder(BaseBuilder[FormOptionsDTO]):
         options = self.options
         return FormOptionsDTO(
             **options.model_dump(exclude={"members", "projects"}),
-            members=[MemberOptionDTO(id=m.id, username=m.username, full_name=m.name) for m in options.members],
-            projects=[ProjectOptionDTO(id=p.id, name=p.name) for p in options.projects],
+            members=[
+                MemberOptionDTO(id=m.id, username=m.username, full_name=m.name, is_lead=m.is_lead)
+                for m in options.members
+            ],
+            projects=[ProjectOptionDTO(id=p.id, name=p.name, can_assign=p.can_assign) for p in options.projects],
         )
 
 

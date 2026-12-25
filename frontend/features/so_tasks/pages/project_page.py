@@ -50,6 +50,7 @@ class ProjectPage(BasePage):
     slug = "du-an"
     description = "Lập kế hoạch dự án, phân bổ việc và theo dõi tiến độ."
     menu_group = "Công việc"
+    team_view = True  # BR-39: every member looks at every project
 
     def render(self) -> None:
         show_flash(self.state)
@@ -67,12 +68,13 @@ class ProjectPage(BasePage):
         status = None if picked in (None, ALL) else ProjectStatus(picked)
         data = feature.get_projects(
             GetProjectsRequest(
-                status=status, project_id=open_project(self), first_week=first_week(self, open_project(self))
+                status=status,
+                project_id=open_project(self),
+                first_week=first_week(self, open_project(self)),
+                team_view=True,
             )
         )
-        if data.options.is_manager and top.button(
-            "Thêm dự án", type="primary", icon=":material/add:", key=self.key("add_project")
-        ):
+        if top.button("Thêm dự án", type="primary", icon=":material/add:", key=self.key("add_project")):
             open_dialog(self, "project", project=None)
         self._list(data)
         if data.selected is None:
@@ -97,6 +99,7 @@ class ProjectPage(BasePage):
             st.badge(project.status.value, color=PROJECT_STATUS_COLORS[project.status])
             if project.late_count:
                 st.badge(f"{project.late_count} việc trễ", color="red", icon=":material/warning:")
+        st.caption(_owner_text(project))
         st.caption(f"{date_text(project.start_date)} - {date_text(project.end_date)}")
         done = f"{project.done_count}/{project.task_count} việc xong, {project.progress_percent}%"
         st.progress(project.progress_percent / 100, text=done)
@@ -112,8 +115,8 @@ class ProjectPage(BasePage):
 
     def _project(self, feature: SoTasksController, data: ProjectsResponse, project: ProjectRowDTO) -> None:
         with panel():
-            self._project_head(data, project)
-            if not data.options.is_manager:
+            self._project_head(project)
+            if not project.can_plan:
                 st.caption("Bạn dời ngày và đổi trạng thái được việc của mình.")
                 cards, tasks = st.tabs(["Bảng việc", "Dời nhiều việc"])
                 with cards:
@@ -137,7 +140,7 @@ class ProjectPage(BasePage):
         if blocked:
             st.warning(blocked)
         add = None
-        if data.options.is_manager and project.status == ProjectStatus.ACTIVE:
+        if project.can_plan and project.status == ProjectStatus.ACTIVE:
             add = {"category": TaskCategory.PROJECT, "project_id": project.id}
             st.button(
                 "Giao việc trong dự án",
@@ -156,13 +159,15 @@ class ProjectPage(BasePage):
             week_progress(self, data.progress, project.id)
         board(self, feature, status_lanes(data.tasks, add=add), locked=bool(blocked))
 
-    def _project_head(self, data: ProjectsResponse, project: ProjectRowDTO) -> None:
+    def _project_head(self, project: ProjectRowDTO) -> None:
         section_title(md_escape(project.name))
         with st.container(horizontal=True, vertical_alignment="center", gap="small"):
             st.badge(project.status.value, color=PROJECT_STATUS_COLORS[project.status])
             st.caption(f"{date_text(project.start_date)} - {date_text(project.end_date)}")
-            if data.options.is_manager and st.button("Sửa dự án", icon=":material/edit:", key=self.key("edit_project")):
+            if project.can_plan and st.button("Sửa dự án", icon=":material/edit:", key=self.key("edit_project")):
                 open_dialog(self, "project", project=project)
+        made_by = f" · Người tạo: {md_escape(project.created_by_name)}" if project.created_by_name else ""
+        st.caption(f"{_owner_text(project)}{made_by}")
         if project.description:
             st.text(project.description)
         st.progress(project.progress_percent / 100, text=f"Hoàn thành {project.progress_percent}%")
@@ -175,3 +180,9 @@ class ProjectPage(BasePage):
         selected = task_table(self, data.tasks, name="project_tasks", columns=TASK_COLUMNS, openable=not blocked)
         with bar:
             task_actions(self, feature, selected, blocked=blocked, can_undo=not blocked)
+
+
+def _owner_text(project: ProjectRowDTO) -> str:
+    if not project.owner_id:
+        return "Chưa chọn người phụ trách"
+    return f"Phụ trách: {md_escape(project.owner_name)}"

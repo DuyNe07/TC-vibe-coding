@@ -75,6 +75,11 @@ def md_escape(text: str) -> str:
     return _MARKDOWN.sub(r"\\\1", " ".join(text.split()))
 
 
+def staff_only(members: Sequence[MemberOptionDTO], me: str | None) -> list[MemberOptionDTO]:
+    """Whom a member may give a task to (BR-39): themselves and everybody who is no Trưởng phòng / Trưởng team."""
+    return [m for m in members if m.id == me or not m.is_lead]
+
+
 def member_labels(members: Sequence[MemberOptionDTO]) -> dict[str, str]:
     """Member id -> name; people with the same name also get their login name."""
     names = Counter(m.full_name for m in members)

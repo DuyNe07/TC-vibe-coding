@@ -1,4 +1,4 @@
-"""UC-20: save the member table, every row or none (BR-04, BR-25, BR-26)."""
+"""UC-20: save the member table, every row or none (BR-04, BR-25, BR-26, BR-40)."""
 
 import datetime as dt
 from collections import Counter
@@ -9,6 +9,7 @@ from backend.features.so_tasks.business.settings_business import MemberBusiness
 from backend.features.so_tasks.dto.common_dto import MessageResponse
 from backend.features.so_tasks.dto.settings_dto import SaveMembersRequest
 from backend.features.so_tasks.models.checks import MemberRow
+from backend.features.so_tasks.models.enums import ProjectStatus
 from backend.features.so_tasks.repositories.master_repositories import MemberRepository, RecurringTaskRepository
 from backend.features.so_tasks.repositories.workspace_data import load_workspace, vietnam_today
 
@@ -22,6 +23,7 @@ class SaveMembersService(BaseService[SaveMembersRequest, MessageResponse]):
         board.ensure_manager()
         open_items = Counter(t.assignee_id for t in board.data.tasks if t.is_open)
         open_items.update(r.assignee_id for r in RecurringTaskRepository().list_all() if r.is_active)
+        owned = Counter(p.owner_id for p in board.data.projects if p.owner_id and p.status == ProjectStatus.ACTIVE)
         rows = [
             MemberRow(
                 username=row.username or "",
@@ -31,7 +33,7 @@ class SaveMembersService(BaseService[SaveMembersRequest, MessageResponse]):
             )
             for row in request.rows
         ]
-        members = MemberBusiness(board.data.members, open_items).changed(rows)
+        members = MemberBusiness(board.data.members, open_items, owned).changed(rows)
         MemberRepository().save_many(members)
         self.logger.info("UC-20 %s members saved", len(members))
         return MessageResponse(message="Đã lưu danh sách thành viên.", count=len(members))

@@ -4,7 +4,7 @@ import datetime as dt
 from collections.abc import Iterable
 from functools import cached_property
 
-from backend.core.base import BaseBusiness
+from backend.core.base import BaseBusiness, RuleViolation
 from backend.core.current_user import CurrentUser
 from backend.features.so_tasks.business.access_business import (
     AccessBusiness,
@@ -37,7 +37,13 @@ class BoardBusiness(BaseBusiness[Task]):
 
     @cached_property
     def joined(self) -> frozenset[str]:
-        return self.access.joined_projects(self.viewer, self.data.tasks)
+        """Projects this person takes part in: has a task in them, or leads them."""
+        return self.access.joined_projects(self.viewer, self.data.tasks) | self.led
+
+    @cached_property
+    def led(self) -> frozenset[str]:
+        """BR-39."""
+        return self.access.led_projects(self.viewer, self.data.projects)
 
     @cached_property
     def move_counts(self) -> dict[str, int]:
@@ -86,11 +92,27 @@ class BoardBusiness(BaseBusiness[Task]):
         return tasks
 
     def ensure_editable(self, task: Task, fields: Iterable[str]) -> None:
-        """BR-08."""
-        EditTaskRule().check(TaskAccess(viewer=self.viewer, task=task, fields=frozenset(fields)))
+        """BR-08, BR-39."""
+        EditTaskRule().check(self._edit(task, fields))
+
+    def edit_violation(self, task: Task, fields: Iterable[str]) -> RuleViolation | None:
+        return EditTaskRule().evaluate(self._edit(task, fields))
 
     def may_edit(self, task: Task, *fields: str) -> bool:
-        return EditTaskRule().is_satisfied_by(TaskAccess(viewer=self.viewer, task=task, fields=frozenset(fields)))
+        return EditTaskRule().is_satisfied_by(self._edit(task, fields))
+
+    def _edit(self, task: Task, fields: Iterable[str]) -> TaskAccess:
+        return TaskAccess(viewer=self.viewer, task=task, fields=frozenset(fields), plans_project=self.plans_task(task))
+
+    def plans_task(self, task: Task) -> bool:
+        """BR-39 a task of a project one leads, except the tasks of a Trưởng phòng / Trưởng team."""
+        if task.project_id not in self.led:
+            return False
+        assignee = self.members.get(task.assignee_id)
+        return task.assignee_id == self.viewer.member_id or assignee is None or not assignee.is_lead
+
+    def status_change(self, task: Task, status: TaskStatus) -> StatusChange:
+        return StatusChange(viewer=self.viewer, task=task, status=status, plans_project=self.plans_task(task))
 
     # ---- lists ----
     def my_tasks(self) -> list[Task]:
@@ -117,15 +139,20 @@ class BoardBusiness(BaseBusiness[Task]):
             is_member=self.viewer.member_id is not None,
             my_member_id=self.viewer.member_id,
             my_name=self.viewer.name,
-            members=[NamedOption(id=m.id, name=m.full_name, username=m.username) for m in self.team()],
-            projects=[NamedOption(id=p.id, name=p.name) for p in self.choosable_projects()],
+            members=[
+                NamedOption(id=m.id, name=m.full_name, username=m.username, is_lead=m.is_lead) for m in self.team()
+            ],
+            projects=[
+                NamedOption(id=p.id, name=p.name, can_assign=self.viewer.is_manager or p.id in self.led)
+                for p in self.choosable_projects()
+            ],
             today=self.today,
             default_planned_date=self.calendar.on_or_after(self.today),
         )
 
     def view(self, task: Task) -> TaskView:
         member, project = self.members.get(task.assignee_id), self.projects.get(task.project_id or "")
-        cancel = StatusChange(viewer=self.viewer, task=task, status=TaskStatus.CANCELLED)
+        cancel = self.status_change(task, TaskStatus.CANCELLED)
         return TaskView(
             **task.model_dump(
                 include={

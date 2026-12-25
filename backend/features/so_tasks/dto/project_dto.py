@@ -11,6 +11,7 @@ class GetProjectsRequest(BaseRequestDTO):
     status: ProjectStatus | None = ProjectStatus.ACTIVE  # None = every status
     project_id: str | None = None
     first_week: dt.date | None = None  # any day of the first week of the progress table, None = BR-36
+    team_view: bool = False  # BR-39: every project, to every member
 
 
 class ProjectRowDTO(BaseDTO):
@@ -25,6 +26,11 @@ class ProjectRowDTO(BaseDTO):
     progress_percent: int
     done_count: int = 0
     people: list[str] = []  # who has tasks in the project
+    owner_id: str | None = None
+    owner_name: str = ""
+    created_by_name: str = ""
+    can_plan: bool = False  # BR-39: change it, plan it, give its tasks
+    can_close: bool = False  # BR-40: change its status
 
 
 class ProgressRowDTO(BaseDTO):
@@ -55,6 +61,7 @@ class SaveProjectRequest(BaseRequestDTO):
     start_date: dt.date | None
     end_date: dt.date | None
     status: ProjectStatus = ProjectStatus.ACTIVE
+    owner_id: str | None = None  # None = an older caller that knows no owner, "" = nobody chosen (BR-40)
 
 
 class SaveProjectResponse(BaseResponseDTO):

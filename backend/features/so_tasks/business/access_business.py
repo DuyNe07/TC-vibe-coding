@@ -1,12 +1,12 @@
-"""Who may see and change what: BR-04, BR-07, BR-08, BR-09, BR-29, BR-37."""
+"""Who may see and change what: BR-04, BR-07, BR-08, BR-09, BR-29, BR-37, BR-39, BR-40."""
 
 from collections.abc import Iterable
 
 from backend.core.base import BaseBusiness, BaseBusinessRule
 from backend.core.current_user import CurrentUser
 from backend.features.so_tasks.constants import APP_AUTHOR, FEATURE_KEY, NOT_A_MEMBER
-from backend.features.so_tasks.models.checks import LinkAccess, StatusChange, TaskAccess, Viewer
-from backend.features.so_tasks.models.entities import Member, Task
+from backend.features.so_tasks.models.checks import LinkAccess, ProjectAccess, StatusChange, TaskAccess, Viewer
+from backend.features.so_tasks.models.entities import Member, Project, Task
 from backend.features.so_tasks.models.enums import RoleCode, TaskCategory, TaskStatus
 
 # What a member may change on a task somebody else gave them (BR-08)
@@ -55,6 +55,43 @@ class TeamViewRule(BaseBusinessRule[Viewer]):
         return target.is_manager or target.member_id is not None
 
 
+def leads(viewer: Viewer, project: Project) -> bool:
+    """BR-39 made the project, or is in charge of it."""
+    if viewer.member_id is None:
+        return False
+    return project.owner_id == viewer.member_id or (viewer.username != "" and project.created_by == viewer.username)
+
+
+class PlanProjectRule(BaseBusinessRule[ProjectAccess]):
+    code = "BR-39"
+    message = "Chỉ người tạo dự án, sếp hoặc trưởng team được làm việc này."
+
+    def is_satisfied_by(self, target: ProjectAccess) -> bool:
+        return target.viewer.is_manager or leads(target.viewer, target.project)
+
+    def describe_violation(self, target: ProjectAccess) -> str:
+        return self.message if target.project.created_by else ManagerRule.message  # older project: nobody made it
+
+
+class CloseProjectRule(BaseBusinessRule[ProjectAccess]):
+    code = "BR-40"
+    message = "Chỉ người phụ trách dự án được đóng hoặc mở lại dự án."
+    field = "status"
+
+    def is_satisfied_by(self, target: ProjectAccess) -> bool:
+        owner = target.project.owner_id
+        return target.viewer.is_manager if owner is None else owner == target.viewer.member_id
+
+
+class OwnerRule(BaseBusinessRule[Member | None]):
+    code = "BR-40"
+    message = "Hãy chọn người phụ trách là trưởng phòng hoặc trưởng team."
+    field = "owner_id"
+
+    def is_satisfied_by(self, target: Member | None) -> bool:
+        return target is not None and target.is_active and target.is_lead
+
+
 class EditTaskRule(BaseBusinessRule[TaskAccess]):
     code = "BR-08"
     message = "Bạn không được sửa thông tin này. Hãy nhờ sếp hoặc trưởng team."
@@ -62,6 +99,8 @@ class EditTaskRule(BaseBusinessRule[TaskAccess]):
     def is_satisfied_by(self, target: TaskAccess) -> bool:
         viewer, task = target.viewer, target.task
         if viewer.is_manager:
+            return True
+        if target.plans_project:
             return True
         if viewer.member_id is None or task.assignee_id != viewer.member_id:
             return False
@@ -77,7 +116,7 @@ class CancelTaskRule(BaseBusinessRule[StatusChange]):
     def is_satisfied_by(self, target: StatusChange) -> bool:
         if TaskStatus.CANCELLED not in (target.status, target.task.status):
             return True
-        return target.viewer.is_manager or self_added(target.viewer, target.task)
+        return target.viewer.is_manager or target.plans_project or self_added(target.viewer, target.task)
 
 
 class LinkAccessRule(BaseBusinessRule[LinkAccess]):
@@ -113,6 +152,10 @@ class AccessBusiness(BaseBusiness[Viewer]):
             is_manager=user.is_admin or user.is_master or RoleCode.QUAN_LY.value in user.roles_in(FEATURE_KEY),
             member_id=me.id if me else None,
         )
+
+    def led_projects(self, viewer: Viewer, projects: Iterable[Project]) -> frozenset[str]:
+        """BR-39 projects this person made or is in charge of."""
+        return frozenset(p.id for p in projects if leads(viewer, p))
 
     def joined_projects(self, viewer: Viewer, tasks: Iterable[Task]) -> frozenset[str]:
         """BR-07 projects where the person has at least one task that is not cancelled."""

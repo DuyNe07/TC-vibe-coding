@@ -12,6 +12,7 @@ class MemberDTO(BaseDTO):
     email: str
     receives_reminder: bool
     receives_summary: bool
+    is_lead: bool = False
     sort_order: int
     is_active: bool
 
@@ -34,6 +35,7 @@ class MemberInputDTO(BaseDTO):
     email: str | None = None
     receives_reminder: bool | None = None
     receives_summary: bool | None = None
+    is_lead: bool | None = None
     sort_order: int | None = None
     is_active: bool | None = None
 

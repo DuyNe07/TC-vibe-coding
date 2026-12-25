@@ -1,4 +1,4 @@
-"""UC-10: the projects one may see and the tasks of the selected one (BR-07, BR-10, BR-17)."""
+"""UC-10: the projects one may see and the tasks of the selected one (BR-07, BR-10, BR-17, BR-39)."""
 
 import datetime as dt
 
@@ -17,7 +17,7 @@ class GetProjectsService(BaseService[GetProjectsRequest, ProjectsResponse]):
     def execute(self, request: GetProjectsRequest) -> ProjectsResponse:
         board = BoardBusiness(load_workspace(), self.current_user, self.today)
         business = ProjectBusiness(board)
-        visible = business.visible()
+        visible = business.visible(team_view=request.team_view)
         listed = [p for p in visible if request.status is None or p.status == request.status]
         selected = next((p for p in visible if p.id == request.project_id), None)
         self.logger.info("UC-10 %s of %s visible projects", len(listed), len(visible))

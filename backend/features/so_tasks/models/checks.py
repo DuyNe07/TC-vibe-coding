@@ -47,6 +47,7 @@ class Assignment(BaseValueObject):
     viewer: Viewer
     assignee: Member | None = None
     foreign_project: bool = False  # the task goes into a project the viewer does not take part in
+    plans_project: bool = False  # BR-39 the task is in a project the viewer made or is in charge of
 
 
 class DateSpan(BaseValueObject):
@@ -60,12 +61,14 @@ class TaskAccess(BaseValueObject):
     task: Task
     joined_projects: frozenset[str] = frozenset()
     fields: frozenset[str] = frozenset()  # what is being changed (BR-08)
+    plans_project: bool = False  # BR-39
 
 
 class StatusChange(BaseValueObject):
     viewer: Viewer
     task: Task
     status: TaskStatus
+    plans_project: bool = False  # BR-39
 
 
 class LinkAccess(BaseValueObject):
@@ -109,6 +112,17 @@ class LeaveCheck(BaseValueObject):
     open_items: int = 0
 
 
+class OwnerLeaveCheck(BaseValueObject):
+    full_name: str
+    leaving: bool  # no longer Trưởng phòng / Trưởng team, or no longer in the team
+    projects: int = 0  # running projects this person is in charge of
+
+
+class ProjectAccess(BaseValueObject):
+    viewer: Viewer
+    project: Project
+
+
 class HolidayCheck(BaseValueObject):
     day: dt.date | None = None
     name: str = ""
@@ -123,6 +137,7 @@ class ProjectChange(BaseValueObject):
     start_date: dt.date | None = None
     end_date: dt.date | None = None
     status: ProjectStatus = ProjectStatus.ACTIVE
+    owner_id: str | None = None  # None = not said by the caller, "" = left empty on the screen
 
 
 class PlanRow(BaseValueObject):
@@ -156,6 +171,7 @@ class MemberRow(BaseValueObject):
     email: str = ""
     receives_reminder: bool | None = None
     receives_summary: bool | None = None
+    is_lead: bool | None = None
     sort_order: int | None = None
     is_active: bool | None = None
 

@@ -7,7 +7,7 @@ from dataclasses import dataclass, replace
 import streamlit as st
 
 from backend.features.so_tasks.dto.common_dto import FormOptionsDTO, Priority, TaskCategory
-from frontend.features.so_tasks.components.display import DATE_FORMAT, member_labels
+from frontend.features.so_tasks.components.display import DATE_FORMAT, member_labels, staff_only
 
 TITLE_MAX = 200
 DESCRIPTION_MAX = 2000
@@ -75,10 +75,14 @@ def task_fields(
     categories: Sequence[TaskCategory] = (TaskCategory.AD_HOC, TaskCategory.PROJECT),
     editable: Collection[str] = EVERY_FIELD,
     names: tuple[str, str] = ("", ""),
+    assign: bool = False,
 ) -> TaskFields:
-    """``names`` = (person, project) of ``start``, shown even when they can no longer be chosen."""
+    """``names`` = (person, project) of ``start``, shown even when they can no longer be chosen.
+
+    ``assign``: the person may also be chosen inside a project whose tasks one may give to others (BR-39)."""
     person, project = names
-    people = member_labels(options.members)
+    everybody = options.members if options.is_manager else staff_only(options.members, options.my_member_id)
+    people = member_labels(everybody)
     if start.assignee_id:
         people.setdefault(start.assignee_id, person)
     projects = {p.id: p.name for p in options.projects}
@@ -112,9 +116,12 @@ def task_fields(
             disabled=off("project_id"),
             key=key("project"),
         )
+    choosing = not off("assignee_id") or (assign and any(p.id == project_id and p.can_assign for p in options.projects))
     columns = st.columns(3)
     with columns[0]:
-        assignee_id = person_input(people, start.assignee_id, disabled=off("assignee_id"), key=key("assignee"))
+        # another key when it is locked: a person picked for a project is not kept outside it
+        person_key = key("assignee" if choosing else "assignee_locked")
+        assignee_id = person_input(people, start.assignee_id, disabled=not choosing, key=person_key)
     planned_date = columns[1].date_input(
         "Ngày kế hoạch", start.planned_date, format=DATE_FORMAT, disabled=off("planned_date"), key=key("planned")
     )
@@ -141,4 +148,5 @@ def task_fields(
         description=description,
     )
     # a field the user may not change is sent as it is stored now, never as it was when the window opened
-    return replace(typed, **{field: getattr(start, field) for field in EVERY_FIELD if off(field)})
+    locked = {field for field in EVERY_FIELD if off(field)} - ({"assignee_id"} if choosing else set())
+    return replace(typed, **{field: getattr(start, field) for field in locked})

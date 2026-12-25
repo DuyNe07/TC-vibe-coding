@@ -56,12 +56,15 @@ class TaskEditBusiness(BaseBusiness[TaskValues]):
             project = board.projects.get(project_id or "")
             choice = CategoryChoice(category=values.category, project=project, previous=task.category if task else None)
             found.append(CategoryRule().evaluate(choice))
-        if "assignee_id" in changed or (into_project and not board.viewer.is_manager):
-            foreign = into_project and project_id not in board.joined
-            assignee = board.members.get(values.assignee_id or "")
-            found.append(
-                AssignmentRule().evaluate(Assignment(viewer=board.viewer, assignee=assignee, foreign_project=foreign))
+        moved = bool({"category", "project_id"} & set(changed))  # out of a project counts too: who may keep the task?
+        if "assignee_id" in changed or (moved and not board.viewer.is_manager):
+            assignment = Assignment(
+                viewer=board.viewer,
+                assignee=board.members.get(values.assignee_id or ""),
+                foreign_project=into_project and project_id not in board.joined,
+                plans_project=project_id in board.led,
             )
+            found.append(AssignmentRule().evaluate(assignment))
         found += self._date_violations(values, changed, task)
         if "estimated_hours" in changed:
             found.append(HoursRule().evaluate(to_hours(values.estimated_hours)))

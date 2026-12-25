@@ -43,7 +43,8 @@ def info_tab(window: Window, feature: SoTasksController, detail: TaskDetailRespo
         return
     if not task.can_edit_all:
         st.caption(
-            "Việc được giao: bạn đổi được ngày kế hoạch và trạng thái. Thông tin khác hãy nhờ sếp hoặc trưởng team."
+            "Việc được giao: bạn đổi được ngày kế hoạch và trạng thái. "
+            "Thông tin khác hãy nhờ người tạo dự án, sếp hoặc trưởng team."
         )
     reason = ""
     if message := window.note("reason_needed"):
@@ -70,6 +71,7 @@ def _fields(window: Window, detail: TaskDetailResponse) -> TaskFields:
         categories=(TaskCategory.RECURRING,) if recurring else (TaskCategory.AD_HOC, TaskCategory.PROJECT),
         editable=editable,
         names=(task.assignee_name, task.project_name),
+        assign=task.can_edit_all and any(p.id == task.project_id and p.can_assign for p in detail.options.projects),
     )
 
 

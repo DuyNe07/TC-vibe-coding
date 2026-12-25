@@ -61,17 +61,17 @@ def _add_window(window: Window, feature: SoTasksController, options: FormOptions
         key=window.key,
         editable=EVERY_FIELD if options.is_manager else EVERY_FIELD - {"assignee_id"},
         names=(options.my_name, ""),
+        assign=True,
     )
     if not st.button("Lưu", type="primary", key=window.key("save")):
         return
     if fields.planned_date is None or fields.due_date is None:
         st.warning("Hãy chọn ngày kế hoạch và deadline.")
         return
-    if options.is_manager and fields.assignee_id is None:
+    if fields.assignee_id is None:
         st.warning("Hãy chọn người làm.")
         return
-    values = vars(fields) if options.is_manager else {**vars(fields), "assignee_id": None}
-    result = guarded(lambda: feature.add_task(AddTaskRequest(**values)))
+    result = guarded(lambda: feature.add_task(AddTaskRequest(**vars(fields))))
     if result is not None:
         finish(window.page, result.message)
 
