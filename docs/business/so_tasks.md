@@ -119,8 +119,9 @@ việc trễ hạn.
 | title | text 3-180 | Yes | Tên việc | Báo cáo doanh thu |
 | description | text ≤ 2000 | No | Mô tả | Gồm Dệt và Nhuộm |
 | assignee | Thành viên (4.1) đang làm | Yes | Người làm | Nguyễn Văn A |
-| repeat | list of values: Hằng tháng / Hằng tuần | Yes (mặc định Hằng tháng) | Lặp lại theo tháng hay tuần (thêm 2026-12-24; khai báo đã lưu là Hằng tháng) | Hằng tuần |
+| repeat | list of values: Hằng tháng / Ngày làm việc trong tháng / Hằng tuần | Yes (mặc định Hằng tháng) | Lặp lại theo ngày của tháng, theo ngày làm việc của tháng hay theo tuần (thêm 2026-12-24; khai báo đã lưu là Hằng tháng) (sửa 2026-12-25: thêm Ngày làm việc trong tháng) | Hằng tuần |
 | due_day | integer 1-31 | Khi repeat = Hằng tháng | Ngày hạn hằng tháng (BR-19) | 5 |
+| due_working_day | integer 1-20 | Khi repeat = Ngày làm việc trong tháng | Hạn là ngày làm việc thứ mấy của tháng (BR-44) (thêm 2026-12-25; khai báo đã lưu để trống) | 2 |
 | due_weekday | list of values: Thứ 2 / Thứ 3 / Thứ 4 / Thứ 5 / Thứ 6 | Khi repeat = Hằng tuần | Thứ là hạn mỗi tuần (BR-38) (thêm 2026-12-24) | Thứ 6 |
 | priority | list of values: Cao / Trung bình / Thấp | Yes (mặc định Trung bình) | Mức ưu tiên | Cao |
 | estimated_hours | decimal > 0 và ≤ 200, 2 số lẻ | No | Số giờ dự kiến | 4 |
@@ -287,8 +288,8 @@ Nguồn cột: các cột của `Cong viec` lấy từ mục 4.3; `Tong hop` tí
 ### UC-13: Xem việc định kỳ
 - **Actor:** Quản lý, Thành viên (chỉ xem) (sửa 2026-12-24: trước đây chỉ Quản lý)
 - **Trigger:** mở màn hình Việc định kỳ
-- **Output:** danh sách khai báo (tên việc, người làm, lặp lại hằng tháng hay hằng tuần, ngày hạn hoặc thứ hạn, ưu tiên, số giờ dự kiến, còn áp dụng), hạn kế tiếp của từng khai báo theo BR-19 hoặc BR-38.
-- **Rules applied:** BR-19, BR-37, BR-38
+- **Output:** danh sách khai báo (tên việc, người làm, lặp lại hằng tháng, theo ngày làm việc trong tháng (thêm 2026-12-25) hay hằng tuần, ngày hạn hoặc thứ hạn, ưu tiên, số giờ dự kiến, còn áp dụng), hạn kế tiếp của từng khai báo theo BR-19, BR-44 hoặc BR-38.
+- **Rules applied:** BR-19, BR-37, BR-38, BR-44
 
 ### UC-14: Thêm / sửa việc định kỳ
 - **Actor:** Quản lý
@@ -296,16 +297,16 @@ Nguồn cột: các cột của `Cong viec` lấy từ mục 4.3; `Tong hop` tí
 - **Input:** các thông tin ở mục 4.6
 - **Main flow:**
   1. Kiểm tra và lưu khai báo.
-  2. Tạo ngay các việc đã đến lúc hiện của khai báo đó, theo BR-19 hoặc BR-38.
+  2. Tạo ngay các việc đã đến lúc hiện của khai báo đó, theo BR-19, BR-44 hoặc BR-38.
 - **Output:** "Đã lưu việc định kỳ." và, nếu có, "Đã tạo <N> việc."
 - **Errors / alternative flows:** sai quy tắc thì hiện thông báo và không lưu. Thay đổi chỉ áp dụng cho việc sinh ra sau đó; việc đã sinh giữ nguyên.
-- **Rules applied:** BR-01, BR-04, BR-19, BR-22, BR-38
+- **Rules applied:** BR-01, BR-04, BR-19, BR-22, BR-38, BR-44
 
 ### UC-15: Tạo việc định kỳ
 - **Actor:** Ứng dụng (hằng ngày lúc 06:00); Quản lý (bấm "Tạo việc đến hạn ngay")
-- **Main flow:** với mỗi khai báo còn áp dụng, tạo việc còn thiếu theo BR-19 hoặc BR-38.
+- **Main flow:** với mỗi khai báo còn áp dụng, tạo việc còn thiếu theo BR-19, BR-44 hoặc BR-38.
 - **Output:** "Đã tạo <N> việc định kỳ." hoặc "Chưa có việc định kỳ nào đến lúc tạo."
-- **Rules applied:** BR-04 (khi bấm nút), BR-19, BR-38
+- **Rules applied:** BR-04 (khi bấm nút), BR-19, BR-38, BR-44
 
 ### UC-16: Xem tổng quan
 - **Actor:** Quản lý, Thành viên (chỉ xem) (sửa 2026-12-24: trước đây chỉ Quản lý)
@@ -414,6 +415,7 @@ Nguồn cột: các cột của `Cong viec` lấy từ mục 4.3; `Tong hop` tí
 | BR-41 | (thêm 2026-12-25) Giao một việc cho nhiều người: việc loại Dự án có một người làm chính và có thể có nhiều người cùng làm; đây vẫn là một việc, một trạng thái, một ngày kế hoạch, một deadline. Người cùng làm có quyền như người làm được giao việc: đổi trạng thái, ngày kế hoạch, đang chờ ai, viết ghi chú, thêm đường dẫn; ai bấm Hoàn thành thì việc xong cho cả nhóm. Chọn hoặc bớt người cùng làm: Quản lý với mọi thành viên đang làm; người tạo dự án chỉ với Thành viên không được đánh dấu Trưởng phòng / Trưởng team (BR-39). Đổi việc sang loại khác Dự án thì bỏ người cùng làm. Việc tính là của từng người trong nhóm ở: Bảng việc, Lịch, Cả team, email buổi sáng, dự án mình tham gia (BR-07), bảng từng người ở Tổng quan, không còn làm (BR-26). Số giờ dự kiến tính đủ cho từng người. Các số chung (4 số tóm tắt của cả team, dòng Cả team ở Tổng quan, số việc của dự án, email tổng hợp phần việc trễ) chỉ tính việc đó một lần | Người cùng làm phải là thành viên đang làm, không trùng với người làm chính. |
 | BR-42 | (thêm 2026-12-25) Chia nhỏ việc: mọi loại việc có thể có tối đa 30 bước; mỗi bước có tên, có thể có người làm (trong nhóm làm việc đó) và hạn. Ai được đổi trạng thái việc theo BR-08, BR-39, BR-41 thì được thêm, sửa, xóa, đổi thứ tự, tick xong và bỏ tick mọi bước của việc. Chỉ khi việc đang mở. Tick một bước khi việc Chưa làm thì việc thành Đang làm. Xong hết các bước không tự kết thúc việc. Chuyển việc sang Hoàn thành khi còn bước chưa xong thì phải xác nhận; các bước đó giữ nguyên là chưa xong. Thẻ việc hiện số bước đã xong và bước chưa xong đầu tiên. Bước không tính vào % dự án, số giờ, Lịch, Tổng quan. Người làm bước không còn trong nhóm thì bước đó hiện là chưa có người | Mỗi bước phải có tên từ 2 đến 200 ký tự, người làm thuộc nhóm làm việc này; mỗi việc tối đa 30 bước. / Việc đã xong hoặc đã hủy. Hãy mở lại việc trước khi sửa các bước. / Việc "<tên>" còn <N> bước chưa xong. |
 | BR-43 | (thêm 2026-12-25) Tiến trình của việc gồm ghi chú do mọi người viết và các dòng ứng dụng tự ghi khi tick hoặc bỏ tick một bước: tên người, ngày giờ, tên bước. Không sửa, không xóa. Ghi chú đã có giữ nguyên | - |
+| BR-44 | (thêm 2026-12-25) Việc định kỳ theo ngày làm việc trong tháng: deadline của tháng T = ngày làm việc thứ N của tháng T, N = `due_working_day`, đếm từ ngày 1 của tháng, bỏ qua thứ 7, Chủ nhật và ngày nghỉ (4.7). Tháng có ít hơn N ngày làm việc thì lấy ngày làm việc cuối cùng của tháng. Thời điểm tạo (trước deadline 15 ngày lịch), mỗi khai báo một việc cho mỗi tháng kể cả việc đã Hủy, tên việc, ngày kế hoạch: như BR-19. Khai báo đổi từ Hằng tháng sang cách này thì tháng đã có việc không tạo thêm. Ngày nghỉ thêm sau khi việc đã tạo thì hạn của việc đó giữ nguyên | Ngày làm việc thứ mấy của tháng phải từ 1 đến 20. |
 
 ## 8. Screens (Màn hình) - each screen becomes ONE page
 ### Giao diện đã chốt (UI concept)
@@ -472,7 +474,7 @@ Quyền mở màn hình: Screen 1, 2, 3, 4, 5, 7 cấp cho cả 5 người; Scre
 
 ### Screen 4: Việc định kỳ (Thành viên chỉ xem) (sửa 2026-12-24: trước đây chỉ Quản lý)
 - **Purpose:** khai báo một lần, mỗi tuần hoặc mỗi tháng tự có việc.
-- **Blocks / widgets:** danh sách khai báo, mỗi khai báo một dòng (sửa 2026-12-24: trước đây là bảng): Tên việc, Người làm, Lặp lại ("Ngày 5 hằng tháng" hoặc "Thứ 6 hằng tuần") (sửa 2026-12-24), Hạn kế tiếp, Ưu tiên, Số giờ dự kiến, "Ngừng áp dụng" khi không còn áp dụng, nút "Sửa"; ô nhập khai báo: chọn Hằng tháng thì nhập ngày 1-31, chọn Hằng tuần thì chọn thứ 2 đến thứ 6. Thành viên không có nút "Thêm việc định kỳ", "Tạo việc đến hạn ngay", "Sửa". Khi trống: "Chưa có việc định kỳ nào. Hãy thêm việc đầu tiên."
+- **Blocks / widgets:** danh sách khai báo, mỗi khai báo một dòng (sửa 2026-12-24: trước đây là bảng): Tên việc, Người làm, Lặp lại ("Ngày 5 hằng tháng", "Ngày làm việc thứ 2 hằng tháng" (thêm 2026-12-25) hoặc "Thứ 6 hằng tuần") (sửa 2026-12-24), Hạn kế tiếp, Ưu tiên, Số giờ dự kiến, "Ngừng áp dụng" khi không còn áp dụng, nút "Sửa"; ô nhập khai báo: chọn Hằng tháng thì nhập ngày 1-31, chọn Ngày làm việc trong tháng thì nhập ngày làm việc thứ mấy 1-20 (thêm 2026-12-25), chọn Hằng tuần thì chọn thứ 2 đến thứ 6. Thành viên không có nút "Thêm việc định kỳ", "Tạo việc đến hạn ngay", "Sửa". Khi trống: "Chưa có việc định kỳ nào. Hãy thêm việc đầu tiên."
 - **Actions:** mở -> UC-13; "Lưu" -> UC-14; "Tạo việc đến hạn ngay" -> UC-15.
 
 ### Screen 5: Tổng quan (Thành viên chỉ xem) (sửa 2026-12-24: trước đây chỉ Quản lý)
@@ -591,6 +593,13 @@ Thêm 2026-12-25 (các bước và tiến trình của việc):
 - [x] AC-82 (UC-10, UC-16): Given việc có 4 bước xong 2, Then % dự án và Tổng quan vẫn tính việc đó là chưa xong.
 - [x] AC-83 (giữ cách cũ): Given việc không có bước, Then thẻ, nút trạng thái và cửa sổ sửa việc như trước; bấm "Xong" không bị hỏi.
 
+Thêm 2026-12-25 (việc định kỳ theo ngày làm việc trong tháng):
+- [x] AC-84 (UC-14, BR-44): Given hôm nay 25/12/2026, 01/01/2027 là ngày nghỉ, When khai báo "Doanh thu Sợi" ngày làm việc thứ 2, Then tạo ngay việc "Doanh thu Sợi tháng 01/2027", deadline và ngày kế hoạch thứ 3, 05/01/2027.
+- [x] AC-85 (UC-15, BR-44): Given khai báo trên, Then việc tháng 02/2027 hạn thứ 3, 02/02/2027, được tạo từ 18/01/2027, ngày 17/01/2027 chưa có; chạy 2 lần trong một ngày vẫn chỉ có một việc.
+- [x] AC-86 (UC-15, BR-44): Given 05/02/2027 đến 11/02/2027 là ngày nghỉ, When khai báo ngày làm việc thứ 5, Then hạn tháng 02/2027 là thứ 6, 12/02/2027; tháng chỉ có 13 ngày làm việc mà khai báo thứ 20 thì hạn là ngày làm việc cuối cùng của tháng.
+- [x] AC-87 (UC-14, BR-44): Given khai báo Hằng tháng ngày 5 đã tạo việc tháng 01/2027, When sửa sang ngày làm việc thứ 2, Then không tạo thêm việc tháng 01/2027, việc cũ giữ nguyên, danh sách ghi "Ngày làm việc thứ 2 hằng tháng"; để trống hoặc ngoài 1-20 thì báo lỗi BR-44 và không lưu.
+- [x] AC-88 (giữ cách cũ; UC-13, UC-15, BR-19, BR-38): Given khai báo Hằng tháng và Hằng tuần đã lưu từ trước, Then giữ nguyên cách lặp, hạn kế tiếp và việc được tạo như trước.
+
 ## 10. Open questions (Câu hỏi mở)
 Không còn câu hỏi mở. Các giả định đã được người dùng xác nhận ngày 2026-12-24:
 - Giả định: "Hôm nay" gồm cả việc đã qua ngày kế hoạch mà chưa xong nhưng chưa quá deadline, để không bị bỏ sót.
@@ -629,6 +638,9 @@ Không còn câu hỏi mở. Các giả định đã được người dùng xá
 - Giả định (người dùng xác nhận 2026-12-25): Lịch tháng của Quản lý và danh sách chung hiện việc một lần, ghi đủ tên; ở lịch Tuần và Theo người thì hiện ở dòng, cột của từng người.
 - Mở rộng 2026-12-25 (lần 3): chia nhỏ việc thành các bước, Ghi chú đổi thành Tiến trình. Người dùng xem hình vẽ và chọn "Làm như hình vẽ". Chi tiết: `docs/plans/so_tasks-extension-20261225-buoc.md`.
 - Giả định (triển khai): Thêm nhiều bước một lần bằng cách nhập mỗi dòng một bước. Các bước là một phần của sửa việc (UC-03), không có nghiệp vụ mới.
+- Mở rộng 2026-12-25 (lần 4): việc định kỳ theo ngày làm việc thứ mấy của tháng; chưa gồm chia giờ theo ngày. Chi tiết: `docs/plans/so_tasks-extension-20261225-ngaylamviec.md`.
+- Giả định (người dùng xác nhận 2026-12-25): Hạn nhập từ 1 đến 20; hiện trước hạn 15 ngày như việc hằng tháng.
+- Giả định (triển khai): Khai báo theo ngày làm việc vẫn đọc được ở bản ứng dụng cũ nhưng hiểu là ngày cố định, nên chỉ đổi 6 việc doanh thu sau khi server có bản mới.
 
 ## 11. Implementation map (filled by the AI)
 | Spec item | Code |
@@ -702,6 +714,7 @@ Không còn câu hỏi mở. Các giả định đã được người dùng xá
 | BR-41 | `models/entities.py::Task.people`, `business/task_rules.py::CoWorkerRule`, `business/task_edit_business.py`; màn hình: `components/task_fields.py`, `components/project_blocks.py` |
 | BR-42 | `business/step_business.py::StepBusiness`, `services/update_task_service.py`, `services/change_status_service.py`; màn hình: `components/task_steps.py`, `components/task_card.py` |
 | BR-43 | `services/update_task_service.py`, `models/entities.py::TaskNote.is_auto`, `components/task_detail_tabs.py::notes_tab` |
+| BR-44 | `models/entities.py::RecurringTask.kind`, `business/recurring_business.py::DueWorkingDayRule`, `RecurringBusiness.deadlines`, `CalendarBusiness.nth_working_day`; màn hình: `components/recurring_dialog.py` |
 | BR-31 | `frontend/features/so_tasks/components/task_card.py::NEXT_STEPS` |
 | BR-33 | `business/week_business.py::WeekBusiness.month`, `components/month_grid.py` |
 | BR-35 | `business/task_business.py::TaskBusiness.ordered`, `components/board.py` |

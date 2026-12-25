@@ -122,9 +122,17 @@ class RecurringTask(BaseEntity):
     repeat: RepeatKind = RepeatKind.MONTHLY
     due_day: int = Field(ge=1, le=31)  # monthly; a weekly one keeps a valid number for older versions of the app
     due_weekday: Weekday | None = None  # weekly
+    # BR-44: such a row is stored as monthly with this number, so that older versions of the app still read it
+    due_working_day: int | None = Field(default=None, ge=1, le=20)
     priority: Priority = Priority.MEDIUM
     estimated_hours: Decimal | None = Field(default=None, gt=0, le=200)
     is_active: bool = True
+
+    @property
+    def kind(self) -> RepeatKind:
+        if self.repeat == RepeatKind.MONTHLY and self.due_working_day is not None:
+            return RepeatKind.WORKING_DAY
+        return self.repeat
 
 
 class Holiday(BaseEntity):

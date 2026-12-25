@@ -19,6 +19,7 @@ class RecurringRowDTO(BaseDTO):
     assignee_name: str
     repeat: RepeatKind = RepeatKind.MONTHLY
     due_day: int
+    due_working_day: int | None = None
     due_weekday: Weekday | None = None
     next_due_date: dt.date | None = None
     priority: Priority
@@ -38,6 +39,7 @@ class SaveRecurringRequest(BaseRequestDTO):
     assignee_id: str | None = None
     repeat: RepeatKind = RepeatKind.MONTHLY
     due_day: int | None = None  # monthly
+    due_working_day: int | None = None  # the N-th working day of the month (BR-44)
     due_weekday: Weekday | None = None  # weekly
     priority: Priority = Priority.MEDIUM
     estimated_hours: float | None = None

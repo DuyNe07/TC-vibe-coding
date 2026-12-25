@@ -189,6 +189,7 @@ class RecurringValues(BaseValueObject):
     assignee_id: str | None = None
     repeat: RepeatKind = RepeatKind.MONTHLY
     due_day: int | None = None
+    due_working_day: int | None = None
     due_weekday: Weekday | None = None
     priority: Priority = Priority.MEDIUM
     estimated_hours: float | None = None
