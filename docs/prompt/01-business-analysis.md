@@ -101,7 +101,7 @@ Write `docs/plans/business-analysis-plan.md` and show the user a short Vietnames
    ALWAYS include, for each feature, the question **"Ứng dụng này chạy ở đâu?"** with its two answers explained:
    (1) **chỉ trên máy của bạn** - chỉ bạn dùng, mở trên máy bạn, code được lưu trên GitHub ở nhánh riêng của bạn,
    không cần ai duyệt; (2) **trên server công ty** - chạy liên tục, nhiều người mở được qua đường link, bạn tạo Pull
-   Request và người phụ trách duyệt trước khi lên server. The answer goes into the header row `Run mode`
+   Request và tự gộp khi dấu kiểm tra xanh. The answer goes into the header row `Run mode`
    (`Local` / `Server`): it decides from which branch Prompt 2 builds the app (`docs/rules/05-feature-workflow.md`
    rule 2). It can be changed later in Prompt 4.
 **STOP**.
