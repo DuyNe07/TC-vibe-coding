@@ -16,6 +16,7 @@ Cursor...). Không cần sửa gì trong prompt. Nếu công cụ không cho dá
 |---|---|---|---|
 | Có lỗi (màn hình báo lỗi, kết quả sai, app không chạy, không đăng nhập được) | [03-fix-error.md](03-fix-error.md) | Dán prompt kèm mô tả: bấm gì, màn hình hiện gì, hoặc ảnh chụp | AI tự tìm nguyên nhân thật (thư viện trên máy, file `.env`, cơ sở dữ liệu, hay lỗi trong chức năng), sửa phần được phép sửa, kiểm tra lại, và nói rõ ai cần làm gì nếu không phải lỗi của chức năng |
 | Lưu code lên GitHub, cập nhật bản mới nhất, gửi lên server | [04-sync-to-server.md](04-sync-to-server.md) | Trả lời **một lượt**: mỗi ứng dụng **(1) chỉ chạy trên máy bạn** hay **(2) chạy trên server công ty** (chạy liên tục, nhiều người dùng), mô tả ngắn, cách đăng nhập GitHub (đăng nhập sẵn trên máy, mã truy cập, hoặc tự push) | (1) AI gom mọi ứng dụng chạy trên máy của bạn vào nhánh riêng `<tên-github>_local`, lấy bản chung mới nhất (`main`), kiểm tra rồi lưu nhánh đó lên GitHub - không cần Pull Request. (2) Với từng ứng dụng: AI đặt lên bản mới nhất của nhóm (`dev`), sửa cho hợp khung sườn mới, kiểm tra, đẩy lên và **đưa link tạo Pull Request: bạn tự bấm link rồi bấm *Create pull request*** (AI không tự tạo) |
+| Đưa bản dùng thử lên bản chính thức | [06-release-to-prod.md](06-release-to-prod.md) | Xác nhận mọi người đã dùng thử, bấm link rồi bấm *Create pull request* | Người phụ trách đọc và duyệt, bản chính thức tự cập nhật |
 | Muốn thêm vào một chức năng đã xong | [05-extend-feature.md](05-extend-feature.md) | AI đọc chức năng cũ, kể lại nó đang làm gì, rồi hỏi bạn muốn thêm gì. Trả lời câu hỏi, "đồng ý" ở bản tóm tắt, một lượt về giao diện | Tài liệu được cập nhật, phần mới được làm ngay trong chức năng cũ; phần cũ và dữ liệu cũ giữ nguyên |
 | Chỉ muốn đổi giao diện | [02-implement-feature.md](02-implement-feature.md) | Gõ `Đổi giao diện chức năng <tên>` rồi dán prompt 2 trong cùng tin nhắn | Chỉ giao diện thay đổi, nghiệp vụ giữ nguyên |
 
@@ -24,7 +25,9 @@ Cấp quyền cho người dùng không cần prompt: quản trị viên làm tr
 
 ## Các nhánh
 - `main`: bản ổn định để giới thiệu trên GitHub; chỉ người phụ trách khung sườn cập nhật (gộp từ `dev`).
-- `dev`: nhánh chung của nhóm = mọi ứng dụng chạy trên server công ty, gộp vào qua Pull Request.
+- `dev`: nhánh chung của nhóm = bản dùng thử trên server công ty, gộp vào qua Pull Request (người làm tự gộp khi
+  dấu kiểm tra xanh). Việc làm dở thì đừng gộp vào đây.
+- `prod`: bản chính thức; chỉ nhận toàn bộ `dev` qua Pull Request của prompt 6, người phụ trách đọc và gộp.
 - `<tên-github>_local` (ví dụ `xuan2894_local`): nhánh riêng của mỗi người, dựa trên `main`, gom **mọi ứng dụng chỉ
   chạy trên máy người đó** để lưu code trên GitHub. Không bao giờ gộp vào `dev`, không cần Pull Request.
 - **Mỗi chức năng một nhánh riêng ngay trong repo này** - không fork repo trên GitHub, không clone lại, không chép thư
@@ -33,7 +36,8 @@ Cấp quyền cho người dùng không cần prompt: quản trị viên làm tr
   AI gộp lại vào đó (mở app ở nhánh đó là thấy mọi ứng dụng của bạn). Phát triển thêm (prompt 5) theo cùng cách.
 - Prompt 4: ứng dụng chạy trên máy -> AI lưu nhánh `<tên-github>_local` lên GitHub; ứng dụng chạy trên server -> AI
   đưa **link** tạo Pull Request vào `dev`. **Bạn tự bấm link rồi bấm *Create pull request*** (AI không tự tạo Pull
-  Request); người phụ trách duyệt rồi đưa lên server.
+  Request), đợi dấu kiểm tra xanh rồi tự bấm *Merge pull request*.
+- Prompt 6: AI đưa **link** tạo Pull Request từ `dev` lên `prod`; người phụ trách đọc và gộp.
 - Người ngoài nhóm chỉ muốn làm riêng: tạo nhánh từ `main` và nói với AI ở prompt 4 "tôi làm riêng, không theo nhóm".
 
 ## Lần đầu cài trên máy

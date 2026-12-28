@@ -84,7 +84,7 @@ Simple Vietnamese, numbered, the proposal marked `(đề xuất)`; ask only what
    - **(1) Chỉ chạy trên máy bạn**: chỉ bạn dùng, mở app trên máy bạn; code được lưu an toàn trên GitHub trong nhánh
      riêng của bạn `<L>` (gom mọi ứng dụng chạy trên máy của bạn). Không cần Pull Request, không cần ai duyệt.
    - **(2) Chạy trên server công ty**: chạy liên tục, nhiều người mở được qua đường link; bạn phải bấm link tạo
-     Pull Request, người phụ trách duyệt rồi mới có trên server.
+     Pull Request, đợi dấu kiểm tra chuyển xanh rồi tự bấm gộp, chức năng sẽ có ở bản dùng thử.
    "Trả lời `1` hoặc `2` cho tất cả, hoặc theo số từng ứng dụng (ví dụ `1:1, 2:2`)."
 2. **Mô tả ngắn công việc** (1 câu tiếng Việt) - only for a branch that has unsaved changes, e.g. "Thêm màn hình báo
    cáo tồn kho".
@@ -244,7 +244,8 @@ branch the user was on; then `rm .gate-unlock` (always, even when something fail
 4. **Mode 2 - write this in bold, it is the most important line of the report:**
    "**Để chức năng chạy trên server công ty, bạn PHẢI tự tạo Pull Request cho từng nhánh: bấm link bên dưới -> trang
    GitHub mở ra -> bấm nút *Create pull request*. Link chỉ mở trang tạo, Pull Request chưa có cho đến khi bạn bấm nút.
-   Người phụ trách sẽ duyệt và gộp vào `dev`, sau đó chức năng mới có trên server.**"
+   Đợi dấu kiểm tra chuyển xanh (khoảng 10 phút) rồi tự bấm *Merge pull request*, chức năng sẽ có ở bản dùng thử.
+   Nếu đỏ, dán prompt 3. Muốn lên bản chính thức, dán prompt 6.**"
    Then one link per branch: `https://github.com/<owner>/<repo>/compare/dev...<branch>?expand=1`
    (a branch that already has a Pull Request: "Pull Request cũ đã tự cập nhật, không cần tạo lại").
 5. 4c "tôi tự push": the push commands, one per line, run in PowerShell in the project folder.
