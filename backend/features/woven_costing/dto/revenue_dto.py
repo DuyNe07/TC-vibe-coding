@@ -116,6 +116,8 @@ class RevenueReportRequest(BaseRequestDTO):
     year: int = Field(ge=2000, le=2100)
     report_type: ReportType = ReportType.ACTUAL  # 2026-12-21 BR-203
     plan_no: int | None = None  # None = the latest plan
+    # 2026-12-28 BR-227: keys of the window "Email sẽ gửi cho" still ticked; [] = no e-mail; None = not asked
+    recipients: list[str] | None = Field(default=None, max_length=300)
 
 
 class RevenueFileRequest(RevenueReportRequest):

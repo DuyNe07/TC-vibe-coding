@@ -8,14 +8,20 @@ from backend.features.woven_costing.builders.file_readers import VolumeFileReade
 from backend.features.woven_costing.builders.revenue_builders import RevenueExcelBuilder, RevenueResponseBuilder
 from backend.features.woven_costing.business.access_business import AccessBusiness
 from backend.features.woven_costing.business.department_review_business import DepartmentReviewBusiness
-from backend.features.woven_costing.business.email_business import REPORT_ROLES, EmailBusiness
+from backend.features.woven_costing.business.email_business import EmailBusiness
+from backend.features.woven_costing.business.revenue_recipient_business import RevenueRecipientBusiness
 from backend.features.woven_costing.business.revenue_report_business import RevenueReportBusiness
 from backend.features.woven_costing.dto.revenue_dto import RevenueFileRequest, RevenueReportResponse
 from backend.features.woven_costing.exceptions import CostsheetNotFoundError
-from backend.features.woven_costing.models.enums import RoleCode
 from backend.features.woven_costing.models.revenue_report import RevenueReport
 from backend.features.woven_costing.repositories.department_repository import SalesRequestRepository
-from backend.features.woven_costing.repositories.email_data import notify, outcome_texts, report_mail_count
+from backend.features.woven_costing.repositories.email_data import (
+    address_book,
+    deliver_quietly,
+    outcome_texts,
+    report_mail_count,
+)
+from backend.features.woven_costing.repositories.email_repository import RevenueRecipientRepository
 from backend.features.woven_costing.repositories.master_repository import ExchangeRateRepository
 from backend.features.woven_costing.repositories.revenue_data import report_rate, revenue_sources
 from backend.features.woven_costing.repositories.revenue_report_repository import RevenueReportRepository
@@ -44,6 +50,10 @@ class SaveRevenueReportService(BaseService[RevenueFileRequest, RevenueReportResp
         business.ensure_file(content, reader.has_columns)
         sheets, jobs, sources, norm_sets = revenue_sources(department)
         sources = DepartmentReviewBusiness().prepare(sources, norm_sets)
+        recipients = RevenueRecipientBusiness()  # BR-227: wrong people = nothing is stored
+        people = recipients.lines(department.value, RevenueRecipientRepository().of(department.value), address_book(),
+                                  access.username(user), access.display_name(user))  # fmt: skip
+        picked = recipients.chosen(people, request.recipients)
         lines = business.lines(content.rows, department, sheets, jobs, sources)
         rate = ExchangeRateRepository().for_month(request.month, request.year)
         year_rate, rate_message = report_rate(request.year)  # BR-200
@@ -65,15 +75,18 @@ class SaveRevenueReportService(BaseService[RevenueFileRequest, RevenueReportResp
         view = business.view(report, sheets, jobs, sources, SalesRequestRepository().list_all())
         emails = EmailBusiness()  # BR-155 E-12 on "Lưu báo cáo" only, F-14 attached
         sent_before = report_mail_count(emails.report_key(report))
-        role = REPORT_ROLES[department.value]
-        outcome = notify(
-            self._mailer or self.mailer, emails.resolve, emails.revenue_report(report, sent_before + 1 if sent_before else 0),
-            lambda book: emails.holders(book, (role, RoleCode.TRUONG_DON_VI.value, RoleCode.SO.value)),
-            access.username(user), access.display_name(user), [RevenueExcelBuilder(report, statuses=view.statuses).build()],
-            attachment_kind="F-14",
-            attachment_ref={"department": department.value, "month": str(report.month), "year": str(report.year)},
-        )  # fmt: skip
-        note, warning = outcome_texts([outcome])
+        notice = emails.revenue_report(report, sent_before + 1 if sent_before else 0)
+        if request.recipients is not None:
+            notice = recipients.draft(notice)  # BR-229
+        if request.recipients == []:
+            note, warning = "Không gửi email.", ""
+        else:
+            note, warning = outcome_texts([deliver_quietly(self._mailer or self.mailer, lambda: (
+                recipients.outgoing(notice, people, picked, access.username(user), access.display_name(user),
+                                    {"department": department.value, "month": str(report.month),
+                                     "year": str(report.year)}),
+                [RevenueExcelBuilder(report, statuses=view.statuses).build()],
+            ))])  # fmt: skip
         response = RevenueResponseBuilder(report, department, departments, request.month, request.year,
                                           repository.of_department(department), message, report.exchange_rate,
                                           view=view, versions=self._versions(repository, report),

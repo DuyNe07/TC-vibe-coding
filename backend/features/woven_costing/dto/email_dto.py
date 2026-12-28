@@ -8,6 +8,7 @@ from pydantic import Field
 
 from backend.core.base import BaseDTO, BaseRequestDTO, BaseResponseDTO
 from backend.features.woven_costing.dto.quote_dto import SalesQuoteRequest
+from backend.features.woven_costing.models.enums import ReportDepartment
 
 
 class RecipientRowDTO(BaseDTO):
@@ -108,3 +109,58 @@ class EmailLogResponse(BaseResponseDTO):
 
 class ResendEmailRequest(BaseRequestDTO):
     log_id: str = Field(min_length=1)
+
+
+# ---- 2026-12-28 recipients of the revenue report (UC-112, UC-113) -----------------------------------------------------
+class ReportRecipientLineDTO(BaseDTO):
+    """BR-227 one line of the window "Email sẽ gửi cho"; ``note`` = why the person can not be chosen."""
+
+    key: str
+    name: str
+    email: str = ""
+    cc: bool = False
+    me: bool = False
+    checked: bool = True
+    note: str = ""
+
+
+class ReportRecipientsResponse(BaseResponseDTO):
+    department: ReportDepartment
+    configured: bool = False  # False = the list by role
+    lines: list[ReportRecipientLineDTO] = Field(default_factory=list)
+
+
+class RecipientPersonDTO(BaseDTO):
+    username: str
+    display_name: str
+    email: str = ""
+
+
+class ReportRecipientSettingDTO(BaseDTO):
+    """BR-226 the list of one department (by role when not ``configured``)."""
+
+    department: ReportDepartment
+    configured: bool = False
+    to_users: list[str] = Field(default_factory=list)
+    to_addresses: list[str] = Field(default_factory=list)
+    cc_users: list[str] = Field(default_factory=list)
+    cc_addresses: list[str] = Field(default_factory=list)
+    updated_by_name: str = ""
+    updated_at: datetime | None = None
+
+
+class ReportRecipientSettingsResponse(BaseResponseDTO):
+    rows: list[ReportRecipientSettingDTO] = Field(default_factory=list)
+    people: list[RecipientPersonDTO] = Field(default_factory=list)
+
+
+class SaveReportRecipientsRequest(BaseRequestDTO):
+    department: ReportDepartment
+    to_users: list[str] = Field(default_factory=list, max_length=300)
+    to_addresses: list[str] = Field(default_factory=list, max_length=300)
+    cc_users: list[str] = Field(default_factory=list, max_length=300)
+    cc_addresses: list[str] = Field(default_factory=list, max_length=300)
+
+
+class ResetReportRecipientsRequest(BaseRequestDTO):
+    department: ReportDepartment
