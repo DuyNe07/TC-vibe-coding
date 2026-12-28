@@ -9,6 +9,7 @@ from frontend.features.woven_costing.components.errors import attempt
 from frontend.features.woven_costing.components.flash import set_flash, show_flash
 from frontend.features.woven_costing.components.i18n import data_table, st, stat_row
 from frontend.features.woven_costing.components.numbers import local_dt
+from frontend.features.woven_costing.components.report_recipients import report_recipients_box
 from frontend.features.woven_costing.components.woven_page import WovenPage
 
 
@@ -68,3 +69,4 @@ class RecipientEmailPage(WovenPage):
                            key=self.key("missing"))  # fmt: skip
             else:
                 st.write("Mọi người dùng đã có email.")
+        report_recipients_box(self, feature)  # UC-112 (2026-12-28)

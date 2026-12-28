@@ -7,7 +7,7 @@
 | Owner (Người phụ trách) | Phòng SO (sửa 2026-11-25: trước đây ghi Sales Woven (team FS)) |
 | Status (Trạng thái) | Implemented |
 | Run mode (Chạy ở đâu) | Server |
-| Last updated | 2026-12-25 |
+| Last updated | 2026-12-28 |
 
 > Phạm vi tài liệu này: **đợt 1** của ứng dụng "Tính giá vải dệt" (dữ liệu gốc + costsheet sales HCM / TCDN + duyệt +
 > danh sách tổng hợp + in nhãn). Đợt 2 (báo giá ngành Nhuộm TCDN), đợt 3 (NGC), đợt 4 (ngành xác nhận chi phí theo OC)
@@ -975,6 +975,17 @@ Một dòng = 1 năm. Chỉ dùng để đổi USD trên báo cáo doanh thu ng�
 | rate | decimal | Yes | > 0 | Tỷ giá VND/USD cho báo cáo ngành | 24200 |
 | updated_by, updated_at | text, datetime | Yes | | | SO, 21/12/2026 |
 
+### 4.42 Người nhận báo cáo doanh thu theo ngành (Revenue report recipients) (thêm 2026-12-28)
+Một dòng = 1 ngành (Nhuộm HCM / Nhuộm TCDN / Dệt HCM). Chưa có dòng = ngành đó dùng danh sách theo vai trò như trước
+(BR-226). Khi thêm bảng này chưa có dòng nào.
+| Field | Type | Required | Validation | Description | Example |
+|---|---|---|---|---|---|
+| department | list: Nhuộm HCM / Nhuộm TCDN / Dệt HCM | Yes | không trùng | Ngành | Nhuộm TCDN |
+| to_users | danh sách người dùng của app | Khi không có to_addresses | người có vai trò của app | Người nhận | Cao Thị Tựa |
+| to_addresses | danh sách email | Khi không có to_users | BR-153 | Địa chỉ người nhận gõ thêm, ngoài danh sách tài khoản | giamdoc@thanhcong.com.vn |
+| cc_users, cc_addresses | như trên | No | BR-153 | Người nhận cc | Phạm Thùy Dung |
+| updated_by, updated_at | text, datetime | Yes | | Người sửa gần nhất | Trần Thị Thanh Xuân, 28/12/2026 14:00 |
+
 ## 5. Input / output files (File nhập / xuất)
 
 Giới hạn chung cho mọi file nhập:
@@ -1652,7 +1663,8 @@ như hiện nay, ở cả hai ngôn ngữ. Nhãn F-07 giữ nguyên.
 - **Input:** ngành, tháng / năm, file F-13.
 - **Main flow:** đọc file (BR-120); ghép từng OC với phiếu (BR-120); lấy đơn giá đ/m từng khoản của ngành (BR-120); tính
   thành tiền, chênh lệch gia công (BR-122), loại hàng (BR-121); bước "Kiểm tra" chỉ xem trước, "Lưu báo cáo" lưu 4.30
-  (thay báo cáo Nháp cùng tháng; báo cáo Đã chốt thì không cho).
+  (thay báo cáo Nháp cùng tháng; báo cáo Đã chốt thì không cho). (thêm 2026-12-28) Trước khi lưu, kiểm tra người nhận
+  email (UC-113).
 - **Output:** "Đã lưu báo cáo doanh thu <ngành> tháng <MM>/<YYYY>: <n> OC, ghép được <m>, <k> OC chưa có đơn giá."
 - **Errors:** BR-120, BR-124, BR-70.
 - **Rules applied:** BR-119..BR-124, BR-171 (thêm 2026-12-09), BR-195, BR-196, BR-198, BR-199, BR-200 (thêm 2026-12-21), BR-212, BR-213, BR-214, BR-215 (thêm 2026-12-22 (d), ngành Dệt HCM)
@@ -1668,7 +1680,8 @@ như hiện nay, ở cả hai ngôn ngữ. Nhãn F-07 giữ nguyên.
 
 ### UC-67: Chốt tháng (thêm 2026-12-02)
 - **Actor:** như UC-65
-- **Main flow:** hỏi lại -> báo cáo thành "Đã chốt" (BR-124).
+- **Main flow:** hỏi lại -> báo cáo thành "Đã chốt" (BR-124). (sửa 2026-12-28: cửa sổ hỏi lại có danh sách người nhận,
+  UC-113; chốt xong gửi email bản chính thức, BR-229; trước đây không gửi email)
 - **Output:** "Đã chốt báo cáo doanh thu <ngành> tháng <MM>/<YYYY>."
 
 ### UC-68: Xuất Excel báo cáo doanh thu ngành (thêm 2026-12-02)
@@ -1855,7 +1868,8 @@ như hiện nay, ở cả hai ngôn ngữ. Nhãn F-07 giữ nguyên.
 ### UC-92: Gửi email khi có việc (thêm 2026-12-03)
 - **Actor:** ứng dụng, ngay sau khi việc chính đã lưu xong: UC-20, UC-21, UC-22, UC-47 (costsheet); UC-43, UC-48 (phiếu gia
   công); UC-58, UC-60, UC-63 (ngành); UC-87, UC-88 (yêu cầu báo giá); UC-77, UC-78 (báo giá); UC-73 (bảng đơn giá hóa
-  chất); UC-65 "Lưu báo cáo" (báo cáo doanh thu)
+  chất); UC-65 "Lưu báo cáo" (báo cáo doanh thu); (thêm 2026-12-28) UC-101, UC-67 (báo cáo doanh thu, người nhận theo
+  UC-113)
 - **Main flow:** xác định loại email và người nhận (BR-148); bỏ người làm việc đó, người chưa có email, người đã tắt loại
   này (BR-149); soạn nội dung (BR-151); gửi từ hộp thư theo BR-150; ghi 4.38.
 - **Output:** thông báo của việc chính giữ nguyên, thêm dòng "Đã gửi email cho <n> người." Không gửi được -> BR-152.
@@ -1931,7 +1945,7 @@ như hiện nay, ở cả hai ngôn ngữ. Nhãn F-07 giữ nguyên.
 - **Actor:** như UC-65
 - **Preconditions:** báo cáo tháng đó ở trạng thái Nháp (đã lưu ít nhất 1 lần).
 - **Trigger:** bấm "Tính lại báo cáo" (hiện cùng dòng nhắc BR-173, và luôn có ở báo cáo Nháp).
-- **Main flow:** lấy lại các dòng OC / sản lượng / cột của file đã tải ở lần lưu gần nhất (không phải tải file lại); ghép phiếu và đơn giá lại theo BR-120, BR-171; tính lại BR-121..BR-123; lưu đè báo cáo Nháp như "Lưu báo cáo" (gửi email E-12 "cập nhật lần n" theo BR-155).
+- **Main flow:** lấy lại các dòng OC / sản lượng / cột của file đã tải ở lần lưu gần nhất (không phải tải file lại); ghép phiếu và đơn giá lại theo BR-120, BR-171; tính lại BR-121..BR-123; lưu đè báo cáo Nháp như "Lưu báo cáo" (gửi email E-12 "cập nhật lần n" theo BR-155). (thêm 2026-12-28) Trước khi tính lại, kiểm tra người nhận email (UC-113).
 - **Output:** "Đã tính lại báo cáo doanh thu <ngành> tháng <MM>/<YYYY>: <n> OC, ghép được <m>, <k> OC chưa có đơn giá."
 - **Errors:** BR-124 (báo cáo đã chốt).
 - **Rules applied:** BR-120..BR-124, BR-155, BR-171, BR-173
@@ -2032,6 +2046,28 @@ như hiện nay, ở cả hai ngôn ngữ. Nhãn F-07 giữ nguyên.
   3. "Xác nhận duyệt" -> duyệt như UC-21 / UC-43 / UC-47 / UC-48 và ghi nhận (BR-221). "Không" -> không phiếu nào được duyệt.
 - **Errors:** BR-220.
 - **Rules applied:** BR-53, BR-99, BR-102, BR-217, BR-220, BR-221
+
+### UC-112: Cài người nhận mặc định của báo cáo doanh thu (thêm 2026-12-28)
+- **Actor:** SO
+- **Trigger:** Màn hình 16, khung "Người nhận báo cáo doanh thu".
+- **Main flow:** chọn ngành; chọn Người nhận và CC từ danh sách người dùng của app, gõ thêm địa chỉ khác (cách nhau bằng
+  dấu ";"); "Lưu danh sách". Nút "Dùng lại theo vai trò" (hỏi lại) bỏ danh sách đã cài của ngành (gắn cờ xoá, khôi phục
+  được), ngành quay về danh sách theo vai trò.
+- **Output:** "Đã lưu người nhận báo cáo doanh thu ngành <ngành>." / "Báo cáo doanh thu ngành <ngành> gửi theo vai trò."
+- **Errors:** BR-226, BR-153.
+- **Rules applied:** BR-153, BR-226, BR-228
+
+### UC-113: Kiểm tra người nhận trước khi gửi báo cáo doanh thu (thêm 2026-12-28)
+- **Actor:** như UC-65
+- **Trigger:** Màn hình 11, báo cáo Thực tế, bấm "Lưu báo cáo" (UC-65), "Tính lại báo cáo" (UC-101) hoặc "Chốt tháng" (UC-67).
+- **Main flow:**
+  1. App hiện cửa sổ "Email sẽ gửi cho" với danh sách mặc định của ngành đã tick sẵn (BR-227).
+  2. Người bấm bỏ tick người không muốn gửi, hoặc bấm "Chỉ gửi cho tôi" / "Chọn lại tất cả".
+  3. "Lưu và gửi email" (Chốt tháng: "Chốt và gửi email") -> lưu / chốt rồi gửi E-12 cho đúng người còn tick (BR-229).
+     "Lưu, không gửi email" (Chốt tháng: "Chốt, không gửi email") -> chỉ lưu / chốt. "Đóng" -> không làm gì.
+- **Output:** thông báo của việc chính như trước, thêm "Đã gửi email cho <n> người." hoặc "Không gửi email."
+- **Errors:** BR-227, BR-124, BR-152.
+- **Rules applied:** BR-149, BR-152, BR-155, BR-226, BR-227, BR-229
 
 ## 7. Business rules (Quy tắc nghiệp vụ)
 | ID | Rule | Error message shown to user (VI) |
@@ -2164,15 +2200,15 @@ như hiện nay, ở cả hai ngôn ngữ. Nhãn F-07 giữ nguyên.
 | BR-146 | **Khách hàng trong báo giá** (thêm 2026-12-03, người dùng chọn 7a vòng 1): khi tải F-17 tên khách hàng ghép với danh mục 4.9: trùng (không phân biệt hoa thường, dấu cách, dấu gạch) -> lấy; đúng 1 tên trong danh mục chứa tên trong file (hoặc ngược lại) -> lấy; còn lại hiện bảng "Khách hàng chưa ghép được" để người tải chọn khách hàng hoặc "Tất cả khách hàng" trước khi lưu. Ô trống = Tất cả khách hàng. (sửa 2026-12-03 khi thử file thật có 107 tên không có trong danh mục: chữ "TẤT CẢ KHÁCH HÀNG" / "TAT CA K.HANG"… = Tất cả khách hàng; có ô "Giữ nguyên tên như trong file cho các tên không chọn" – dòng giá giữ tên khách hàng như file, Sales chỉ thấy khi khách hàng của phiếu trùng tên) | Còn <n> tên khách hàng chưa ghép được. Chọn khách hàng cho từng tên rồi lưu lại. |
 | BR-147 | **Thuốc nhuộm đặc biệt (Cation / AK)** (thêm 2026-12-03, người dùng chọn 8a vòng giao diện; theo trang `Cation&AK`): loại báo giá hóa chất thứ 5, mã `TN-001…`, gồm mã hàng, màu, số bài thuốc (BT no.), quy trình chuẩn "Nhuộm tiêu chuẩn-<NL>-<cấp màu>" (4.5.10), g/m tính (mặc định 250) và các dòng (công đoạn Nhuộm cao áp / Nhuộm Kuster, hóa chất, nồng độ, đơn vị % hoặc g/l). Mỗi dòng: nước (lít / m) = g/m × tỷ lệ nước ÷ 1.000 × độ ép (cao áp: 10 và 100%; Kuster: 1 và 60%); lượng (kg / m) = (cao áp và đơn vị % : nồng độ ÷ 100 × g/m; còn lại: nồng độ × nước) ÷ 1.000 × 1,1; tiền = lượng × đơn giá đ/kg. Cộng 1 lần cho bài thuốc: hóa chất CPB theo nguyên liệu (4.5.11) × số lần "CPB" trong quy trình chuẩn, hóa chất Mercerzing (4.5.11) × số lần "Mercerzing", Suse = g/m × 10 ÷ 1.000 × 0,15 ÷ 1.000 × đơn giá ACETIC ACID (CH3COOH) 98% × số lần "Suse". Giá = Σ (đ/m cho vải g/m tính). Trạng thái, phiên bản, duyệt như BR-137, BR-138. Tải sẵn 2 bài thuốc đủ của file (EF23700219 Navy/White 2409052-00-0-A-00; EM25640020); dòng thiếu mã hàng bỏ qua kèm cảnh báo. Sales (phiếu TCDN chọn Phẩm nhuộm đặc biệt) bấm "Chọn giá" ở ô Giá hóa chất thuốc nhuộm: lọc theo mã vải và màu, chỉ dòng Đã duyệt; điền giá như BR-142 (giá này là đ/m cho vải 250 g/m như ô hiện có, BR-25 a) | Chưa có giá thuốc nhuộm đặc biệt cho mã <mã vải>. Bấm "Yêu cầu báo giá" để gửi ngành TCDN. |
 | BR-148 | **Các loại email và người nhận** (thêm 2026-12-03, người dùng chọn 1a..e vòng 1): E-01 costsheet chờ duyệt (UC-20, không gửi khi Duyệt tự động BR-35) -> người duyệt theo BR-53 trừ SO: trưởng team của team phiếu + trưởng đơn vị (phiếu team "SO": trưởng đơn vị); thêm 2026-12-14: người bấm gửi duyệt nhận một bản nếu đã tick "Nhận bản sao khi tôi gửi duyệt" (BR-191); team Dệt: trưởng team Dệt. E-02 costsheet đã duyệt / bị trả lại (UC-21, UC-22, UC-47) -> người lập; trả lại kèm lý do. E-03 phiếu gia công chờ duyệt (UC-43) -> như E-01 (kể cả bản cho người gửi duyệt, BR-191). E-04 phiếu gia công đã duyệt / bị trả lại (UC-43, UC-48) -> người lập. E-05 ngành từ chối (UC-58, UC-63) -> người lập phiếu, kèm ngành và lý do (phiếu Chờ duyệt chuyển Trả lại thì chỉ gửi E-05, không gửi thêm E-02). E-06 ngành gửi yêu cầu Sales (UC-60) -> Sales nhận. E-07 yêu cầu báo giá mới (UC-87) -> mọi người có vai trò báo giá đúng loại (BR-144). E-08 yêu cầu báo giá có kết quả "Đã có giá" / "Từ chối" (UC-88, BR-144) -> Sales gửi yêu cầu. E-09 báo giá hóa chất / báo giá từng mặt hàng chờ duyệt (UC-77, UC-79) -> mọi Trưởng ngành TCDN; 1 lần gửi duyệt nhiều dòng = 1 email. E-10 báo giá đã duyệt / trả lại (UC-78) -> người lập; 1 lần duyệt nhiều dòng = 1 email cho mỗi người lập. E-11 bảng đơn giá hóa chất mới (UC-73) -> người báo giá hóa chất + Trưởng ngành TCDN, kèm số báo giá Đã duyệt sẽ đổi giá nếu tính lại (như UC-79 xem trước). E-12 báo cáo doanh thu ngành (BR-155). E-13 Việc chờ tôi buổi sáng (BR-154). E-14 gửi bằng tay (BR-156). Người nhận trùng nhau chỉ nhận 1 email | - |
-| BR-149 | **Bỏ qua người nhận** (thêm 2026-12-03, người dùng chọn 7a vòng 1 và vòng 2): không gửi cho chính người làm việc dẫn tới email; người chưa có email (4.36) và người đã tắt loại email đó (4.37) bị bỏ qua, ghi vào 4.38 skipped. Sau khi bỏ không còn ai -> không gửi, 4.38 trạng thái "Không có người nhận". E-14 không áp dụng công tắc 4.37 (người gửi tự chọn) (sửa 2026-12-14: trừ BR-191 – E-01 / E-03 gửi cả người bấm gửi duyệt khi người đó đã tick nhận bản sao) | - |
+| BR-149 | **Bỏ qua người nhận** (thêm 2026-12-03, người dùng chọn 7a vòng 1 và vòng 2): không gửi cho chính người làm việc dẫn tới email; người chưa có email (4.36) và người đã tắt loại email đó (4.37) bị bỏ qua, ghi vào 4.38 skipped. Sau khi bỏ không còn ai -> không gửi, 4.38 trạng thái "Không có người nhận". E-14 không áp dụng công tắc 4.37 (người gửi tự chọn) (sửa 2026-12-14: trừ BR-191 – E-01 / E-03 gửi cả người bấm gửi duyệt khi người đó đã tick nhận bản sao) (sửa 2026-12-28, BR-227: email báo cáo doanh thu gửi cả người bấm khi người đó để tick dòng của mình) | - |
 | BR-150 | **Hộp thư gửi** (thêm 2026-12-03, người dùng chọn 4a vòng 1): mọi email gửi từ **hộp thư chung của ứng dụng** (quản trị viên điền trên trang quản trị, thẻ "Email ứng dụng"). Chưa có hộp thư chung: email gửi khi có việc và email gửi bằng tay đi bằng email riêng của người đang bấm (người đó tự điền ở "Email của tôi", menu trái dưới tên mình); email theo lịch (E-13) không có người bấm nên không gửi được (BR-152). Mọi email tự có dòng cuối "Email tự động từ app <đường dẫn ứng dụng>" | Chưa có hộp thư để gửi email: nhờ quản trị viên điền hộp thư chung của ứng dụng, hoặc tự điền email của bạn ở "Email của tôi". |
 | BR-151 | **Nội dung email** (thêm 2026-12-03, người dùng chọn 5a vòng 1): tiêu đề `[Tính giá vải dệt] <việc> <số phiếu / số báo giá / ngành tháng>` (ví dụ "[Tính giá vải dệt] Costsheet CS-ICHI-2026-00130 v1 chờ duyệt"). Nội dung ngắn: lời chào "Kính gửi anh/chị <họ tên>," (nhiều người nhận: "Kính gửi anh/chị,"), 1 câu nói việc gì, bảng thông tin chính (phiếu: số phiếu, phiên bản, mã vải, khách hàng, người lập, đơn giá đ/m, GP%; phiếu gia công: số phiếu, khách hàng, số dòng, tổng giá GC, %GP; yêu cầu: số yêu cầu, loại, mã vải, tên SY, khách hàng, lời nhắn; báo giá: mã, tên SY, khách hàng, giá đ/m), lý do (trả lại / từ chối), đường dẫn mở đúng trang và phiếu đó (người không có quyền xem phiếu thấy thông báo không có quyền như hiện nay). Bảng nhiều dòng tối đa 200 dòng, nhiều hơn thì ghi "còn <n> dòng, xem trong app" (sửa 2026-12-14: E-03 phiếu gia công chờ duyệt có thêm bảng giá chi tiết từng mã hàng BR-192 và phần ký tên BR-193; trước đây chỉ có bảng thông tin chính; sửa 2026-12-22: E-01 costsheet chờ duyệt có thêm Số lượng, Doanh thu cả đơn, GP cả đơn, bảng Chi phí từng ngành, Chi tiết sợi, Giá bán và lợi nhuận BR-205 và ký tên BR-206; sửa 2026-12-22 (b): đơn giá bán Sales nhập bằng USD ghi 2 số lẻ, ví dụ "2,26 USD", ở mọi email có dòng đơn giá, kể cả E-02 đã duyệt / bị trả lại) | - |
 | BR-152 | **Email không gửi được** (thêm 2026-12-03, người dùng chọn 5a vòng 2): email gửi khi có việc không làm hỏng việc chính: việc chính vẫn lưu xong, thông báo vàng "Đã lưu, nhưng chưa gửi được email: <lý do>. Xem ở Lịch sử email." 4.38 trạng thái "Không gửi được" kèm lý do bằng lời; không tự gửi lại (UC-96 gửi lại bằng tay) | Đã lưu, nhưng chưa gửi được email: <lý do>. Xem ở Lịch sử email. |
 | BR-153 | **Email người nhận hợp lệ** (thêm 2026-12-03): đúng dạng `ten@ten-mien.xx`, không dấu cách, ≤ 254 ký tự; mỗi người 1 địa chỉ; người dùng chỉ sửa email của mình, SO sửa của mọi người | Email "<giá trị>" không đúng dạng. Ví dụ đúng: ten@thanhcong.com.vn |
 | BR-154 | **Email "Việc chờ tôi" buổi sáng** (thêm 2026-12-03, người dùng chọn 2a vòng 1, sửa vòng 2: thứ Hai..thứ Sáu): 7:30 giờ Việt Nam, thứ Hai đến thứ Sáu, không gửi ngày lễ (4.8); chỉ chạy khi ứng dụng đặt trên máy chủ công ty và quản trị viên đã bật (thẻ "Tác vụ tự động"); mỗi ngày 1 lần; máy chủ tắt đúng giờ thì gửi bù trong ngày, không bù ngày cũ. Mỗi người có ≥ 1 việc trong các nhóm của Màn hình 3 nhận 1 email: tiêu đề "[Tính giá vải dệt] Việc chờ bạn ngày <dd/mm/yyyy>: <n> việc", bảng số việc theo nhóm, bảng các việc (tối đa 200 dòng), đường dẫn mở Việc chờ tôi. Chỉ gửi bằng hộp thư chung (BR-150) | - |
-| BR-155 | **Email báo cáo doanh thu ngành** (thêm 2026-12-03, người dùng sửa vòng 2: không gửi theo lịch): gửi khi ngành (hoặc SO) bấm **"Lưu báo cáo"** (UC-65) – không gửi ở bước "Kiểm tra", không gửi khi "Chốt tháng". Người nhận: người có vai trò của ngành đó (`NGANH_NHUOM_HCM` / `NGANH_NHUOM_TCDN` / `NGANH_DET_HCM`), Trưởng đơn vị, SO. Nội dung: ngành, tháng; 5 ô tổng (Sản lượng, DT hàng công ty, DT nhận gia công, Chênh lệch GC, Tổng doanh thu, VND và USD); bảng tổng 8 khoản; bảng "OC chưa có đơn giá" (tối đa 200 dòng); đính kèm F-14. Lưu lại báo cáo cùng tháng (khi chưa chốt) -> gửi email mới, tiêu đề thêm "– cập nhật lần <n>" (n = số email E-12 đã gửi cho ngành, tháng đó + 1) | - |
+| BR-155 | **Email báo cáo doanh thu ngành** (thêm 2026-12-03, người dùng sửa vòng 2: không gửi theo lịch): gửi khi ngành (hoặc SO) bấm **"Lưu báo cáo"** (UC-65) – không gửi ở bước "Kiểm tra", không gửi khi "Chốt tháng". Người nhận: người có vai trò của ngành đó (`NGANH_NHUOM_HCM` / `NGANH_NHUOM_TCDN` / `NGANH_DET_HCM`), Trưởng đơn vị, SO. Nội dung: ngành, tháng; 5 ô tổng (Sản lượng, DT hàng công ty, DT nhận gia công, Chênh lệch GC, Tổng doanh thu, VND và USD); bảng tổng 8 khoản; bảng "OC chưa có đơn giá" (tối đa 200 dòng); đính kèm F-14. Lưu lại báo cáo cùng tháng (khi chưa chốt) -> gửi email mới, tiêu đề thêm "– cập nhật lần <n>" (n = số email E-12 đã gửi cho ngành, tháng đó + 1) (sửa 2026-12-28, BR-226, BR-227, BR-229: người nhận theo danh sách cài cho từng ngành, chưa cài thì theo vai trò như trên; người bấm kiểm tra và bớt người nhận trước khi gửi; "Chốt tháng" nay cũng gửi email bản chính thức; trước đây gửi ngay cho tất cả và chốt tháng không gửi) | - |
 | BR-156 | **Gửi email bằng tay** (thêm 2026-12-03, người dùng chọn 6a vòng 1, 4a vòng 2): ≥ 1 người nhận; tổng người nhận (To + CC) ≤ 100; mỗi địa chỉ gõ thêm đúng dạng BR-153; file đính kèm ≤ 20 MB; lời nhắn ≤ 1.000 ký tự | Vui lòng chọn ít nhất 1 người nhận. / Email "<giá trị>" không đúng dạng. Ví dụ đúng: ten@thanhcong.com.vn / Tối đa 100 người nhận mỗi email. / Lời nhắn tối đa 1.000 ký tự. |
-| BR-157 | **Lịch sử email và gửi lại** (thêm 2026-12-03, người dùng chọn 6a vòng 2): mọi email (kể cả không gửi được, không có người nhận) có 1 dòng 4.38, lưu mãi; "Gửi lại" soạn lại theo số liệu hiện tại, cùng loại và người nhận tính lại theo BR-149, tiêu đề thêm "(gửi lại)"; E-14 gửi lại đúng người nhận, tiêu đề, lời nhắn cũ với file tạo lại | - |
+| BR-157 | **Lịch sử email và gửi lại** (thêm 2026-12-03, người dùng chọn 6a vòng 2): mọi email (kể cả không gửi được, không có người nhận) có 1 dòng 4.38, lưu mãi; "Gửi lại" soạn lại theo số liệu hiện tại, cùng loại và người nhận tính lại theo BR-149, tiêu đề thêm "(gửi lại)"; E-14 gửi lại đúng người nhận, tiêu đề, lời nhắn cũ với file tạo lại (sửa 2026-12-28: "Gửi lại" email báo cáo doanh thu gửi lại đúng Người nhận và CC của lần đó, không lấy danh sách mặc định hiện tại) | - |
 | BR-158 | **Quyền phần email** (thêm 2026-12-03): UC-90: SO. UC-91: mọi người có vai trò của app (chỉ của mình). UC-94: người tải được file đó. UC-95: SO xem tất cả; người khác xem dòng có mình là người nhận hoặc người gửi. UC-96: SO; người gửi của dòng E-14 | Bạn không có quyền xem / sửa email của người khác. |
 | BR-159 | **Sợi Ngang se chung nhiều sợi** (thêm 2026-12-04, người dùng chọn 1a 2a 3a 4a). Chỉ xét **sợi Ngang** tick Se (sợi Dọc giữ như BR-86). (a) Một nhóm se chung = từ 2 dòng sợi Ngang tick Se trở lên mà: mỗi dòng dùng trọn 1 sợi (tỷ lệ trong dòng 100%, không phải 1 sợi chia làm 2 dòng 50% như TC 45/2 hay AC 24/2); cùng chi số đọc từ tên sợi (theo BR-86) và chi số đó chỉ có 1 phần, chưa có "/k", không phải sợi carbon / spandex (BR-100 a), tên sợi không có dấu "+" (sợi ghép như "TENCEL 45 + P75" không tính); cùng độ săn; tỷ lệ gần bằng nhau = tỷ lệ lớn nhất không quá 1,1 lần tỷ lệ nhỏ nhất (chênh dưới 10%). Tên sợi khác nhau (EC 75D + EY 75D) hay giống nhau (EY 150D hai dòng) đều tính. (b) Nhóm se chung thành **1 dòng Se Ngang**, chi số = chi số 1 sợi + "/n" với n = số dòng (2 dòng -> "75D/2", "150D/2"; 3 dòng -> "75D/3"), SL = tổng SL Se ước tính các dòng; sợi carbon se chung với dòng này theo BR-86 -> "75D/2 + CB". (c) Cone theo BR-100 b. (d) Các dòng không đủ điều kiện (a) giữ như BR-86 (tỷ lệ chênh từ 10% trở lên; sợi chia 2 dòng 50%). (e) 2 dòng trở lên có tên sợi (sợi mua hoặc tên sợi trong dữ liệu mã vải) đã chứa "/k" (ví dụ DTY 75D/36F/2 + HICOOL 75D/48F/2), cùng độ săn, tỷ lệ gần bằng nhau: dòng Se giữ như BR-86 và hiện nhắc không chặn "Kiểm tra se chung: sợi ngang <tên 1>, <tên 2> cùng chi số, cùng độ săn, tỷ lệ gần bằng nhau. Sửa dòng Se nếu các sợi này se chung." (f) Khi app gộp theo (b), hiện nhắc không chặn ở đầu thẻ Ngành Dệt "Sợi ngang <tên 1>, <tên 2> được coi là se chung thành 1 sợi <chi số>. Sửa dòng Se / cone nếu không đúng." (g) Chỉ áp dụng cho dòng Se / cone còn là gợi ý của app (BR-86, BR-100 g): phiếu Chờ duyệt / Đã duyệt / Hủy giữ số đã lưu; dòng sales đã sửa hoặc tự thêm giữ nguyên; phiếu Nháp / Trả lại cập nhật ở lần tính tiếp theo; dòng Se gợi ý trùng hướng, chi số, độ săn với dòng sales đã gõ (ví dụ sales đã tự sửa thành "75D/2") thì không tạo thêm, để không tính trùng kg (thêm khi triển khai 2026-12-04, thử phiên bản 2 của CS-TOYO-2026-00013) | - |
 | BR-160 | **Thuế (%) từng dòng sợi** (thêm 2026-12-08, email sales + file Excel 2026 12 08 cột N; người dùng "ok" câu 4-6). Mỗi dòng sợi có tax_rate do Sales nhập (thuế nhập khẩu sợi cho đơn KDND, thuế chống bán phá giá…; app không tự tra mức thuế, không có ô xuất xứ): 0 ≤ tax_rate < 1, ô trống = 0. Tiền thuế dòng = Lượng sợi (BR-19, toàn bộ kg phải mua gồm tiêu hao và sợi cặn) × price_vnd × tax_rate; Thành tiền dòng (BR-19) cộng tiền thuế; tiền bán sợi cặn không nhân thuế. Tổng tiền thuế sợi = Σ tiền thuế dòng (đã nằm trong Tổng chi phí sợi). Gia công dệt: thành tiền sợi = 0 nên thuế = 0 (BR-89). Sao chép (UC-19) và phiên bản mới (UC-23) giữ thuế; dòng sợi lưu trước 2026-12-08 có thuế = 0 | Thuế (%) của sợi <tên sợi> phải từ 0 đến dưới 100. |
@@ -2241,6 +2277,10 @@ như hiện nay, ở cả hai ngôn ngữ. Nhãn F-07 giữ nguyên.
 | BR-223 | **Báo rõ khi tài khoản có 2 team** (thêm 2026-12-24 (b)): người không có SO, bị tick từ 2 team trở lên (FS1 / FS2 / Dệt / Gia công nhuộm), khi lập costsheet hoặc phiếu gia công nhuộm vẫn bị chặn như BR-51 nhưng câu báo nêu tên các team đang tick và cách sửa. Người chưa có team nào: câu báo như cũ | Tài khoản đang được tick <số> team cùng lúc (<tên các team>) nên app coi như chưa có team. Tài khoản của bạn chưa được gán team FS1 / FS2 / Dệt. Liên hệ quản trị viên. Cách sửa: chỉ giữ 1 team; người làm cả costsheet và gia công nhuộm thì giữ Team FS1 hoặc FS2 và tick thêm "Kiêm gia công nhuộm". |
 | BR-224 | **Hệ số theo khách hàng** (thêm 2026-12-25, người dùng chọn: chỉ Gia công dệt; ưu tiên hệ số khách rồi mới tới hệ số mã hàng): costsheet có khách hàng và hình thức bán thuộc một bảng 4.7a đang dùng -> lấy bảng có effective_from mới nhất ≤ ngày tính giá. Với từng cặp công đoạn + khoản mục: có dòng của khách và phiếu đủ điều kiện (nguyên liệu hồ, tổng canh BR-22 nhỏ hơn max_ends) -> định mức × multiplier + addition, không nhân thêm hệ số theo mã hàng (BR-24); không có dòng của khách, hoặc không đủ điều kiện -> dùng hệ số theo mã hàng nếu có, không có thì định mức gốc. Tính trước khi nhân số lượng và trước hệ số hóa chất hồ chung (size_chemical_factor), như BR-24. Phiếu có áp dụng thì thẻ ngành Dệt hiện dòng báo, người duyệt cũng thấy; không chặn gửi duyệt. Phiếu Đã duyệt / Đã chốt đơn giữ nguyên số đã tính; phiếu Nháp / Trả lại tính theo bảng mới khi tính lại | Đang áp dụng hệ số của khách <tên khách> (hiệu lực từ <dd/mm/yyyy>): <công đoạn – khoản mục ×hệ số + cộng thêm>; ... |
 | BR-225 | **Kiểm tra bảng hệ số theo khách hàng** (thêm 2026-12-25): khách có trong danh sách; ≥ 1 hình thức bán; ≥ 1 dòng; không trùng công đoạn + khoản mục trong một bảng; hệ số > 0; điều kiện nguyên liệu hồ / tổng canh chỉ dùng cho Mắc Hồ, nguyên liệu hồ phải có trong bảng định mức; không trùng ngày hiệu lực với bảng đang dùng khác của cùng khách | Vui lòng chọn khách hàng. / Vui lòng chọn ít nhất 1 hình thức bán. / Vui lòng nhập ít nhất 1 dòng hệ số. / Dòng <n>: trùng <công đoạn> – <khoản mục>. / Dòng <n>: hệ số nhân phải lớn hơn 0. / Dòng <n>: nguyên liệu hồ và tổng canh chỉ dùng cho Mắc Hồ. / Dòng <n>: nguyên liệu hồ "<x>" không có trong bảng định mức. / Khách <tên khách> đã có bảng hệ số hiệu lực từ <dd/mm/yyyy>. |
+| BR-226 | **Danh sách nhận báo cáo doanh thu theo ngành** (thêm 2026-12-28): mỗi ngành 1 danh sách mặc định (4.42) gồm Người nhận và CC, chọn từ người dùng của app hoặc gõ địa chỉ. Ngành chưa cài -> Người nhận theo vai trò như BR-155 (người của ngành, Trưởng đơn vị, SO), CC trống. Phải có ≥ 1 người nhận; tổng Người nhận + CC ≤ 100; một người / một địa chỉ chỉ xuất hiện 1 lần (có ở cả hai thì giữ ở Người nhận). Có tên trong danh sách chỉ để nhận email, không thêm quyền nào trong app | Vui lòng chọn ít nhất 1 người nhận. / Email "<giá trị>" không đúng dạng. Ví dụ đúng: ten@thanhcong.com.vn / Tối đa 100 người nhận mỗi email. |
+| BR-227 | **Bớt người nhận cho từng lần gửi** (thêm 2026-12-28, người dùng chọn 1a, 2a, 3a): trước khi lưu, tính lại hoặc chốt tháng, app hiện danh sách mặc định của ngành, tick sẵn tất cả. Người bấm chỉ được **bỏ bớt**, không thêm được người ngoài danh sách, trừ chính mình: người bấm luôn có 1 dòng "(tôi)" trong danh sách, tick sẵn khi có tên trong danh sách mặc định đã cài, không thì để trống. "Chỉ gửi cho tôi" = chỉ còn dòng đó. Bỏ tick chỉ có tác dụng cho lần đó, danh sách mặc định giữ nguyên. Người chưa có email hoặc đã tắt loại email này (BR-149) được ghi dưới bảng kèm lý do, không tick được; riêng dòng "(tôi)" chỉ cần có email. Bỏ hết người nhận mà còn CC -> phải chọn ít nhất 1 người nhận hoặc bấm nút không gửi email. Danh sách mặc định đổi trong lúc cửa sổ đang mở -> không gửi cho người không còn trong danh sách, báo mở lại | Vui lòng chọn ít nhất 1 người nhận, hoặc bấm nút không gửi email. / Danh sách người nhận vừa thay đổi. Vui lòng mở lại và kiểm tra. / Bạn chưa có email trong ứng dụng. Điền ở "Email của tôi" (Việc chờ tôi). |
+| BR-228 | **Quyền cài danh sách nhận báo cáo** (thêm 2026-12-28): chỉ SO xem và sửa khung "Người nhận báo cáo doanh thu". Người của ngành chỉ thấy danh sách của ngành mình trong cửa sổ UC-113 | Chỉ Phòng SO được sửa danh sách người nhận báo cáo doanh thu. |
+| BR-229 | **Bản nháp và bản chính thức** (thêm 2026-12-28, người dùng chọn 1a): email gửi khi "Lưu báo cáo" / "Tính lại báo cáo" có tiêu đề "[Tính giá vải dệt] BẢN NHÁP – Báo cáo doanh thu ngành <ngành> tháng <MM>/<YYYY>" (thêm "– cập nhật lần <n>" như BR-155) và câu "Đây là bản nháp, số liệu còn có thể thay đổi."; email gửi khi "Chốt tháng" có tiêu đề "[Tính giá vải dệt] BẢN CHÍNH THỨC – Báo cáo doanh thu ngành <ngành> tháng <MM>/<YYYY>" và câu "<người chốt> đã chốt báo cáo doanh thu ngành <ngành> tháng <MM>/<YYYY> (tỷ giá <số> đ/USD)." Nội dung còn lại và file F-14 như BR-155. Chốt tháng luôn xong trước, email không gửi được thì báo như BR-152 | - |
 
 ## 8. Screens (Màn hình)
 
@@ -2526,6 +2566,10 @@ Email (2026-12-03, người dùng "ok" toàn bộ đề xuất): nhóm menu "Ph�
   cửa sổ có Người nhận trong ứng dụng, Email khác, CC, Lời nhắn (tối đa 1.000 ký tự), nút "Gửi email" gửi ngay không hỏi
   lại, nút "Đóng". Sau mỗi thao tác có gửi email, thông báo xanh ghi thêm "Đã gửi email tới …" hoặc dòng vàng khi chưa gửi
   được.
+
+Người nhận báo cáo doanh thu (2026-12-28, người dùng "Đồng ý" mẫu cửa sổ): Màn hình 11 mở cửa sổ người nhận trước khi Lưu,
+Tính lại, Chốt tháng (2 nút "Chỉ gửi cho tôi", "Chọn lại tất cả"; bảng có ô tick Gửi; người không nhận được ghi 1 dòng dưới
+bảng kèm lý do; 3 nút dưới cùng). Màn hình 16 có khung "Người nhận báo cáo doanh thu" dưới mục "Chưa có email".
 
 (mở rộng 2026-12-08, thanh lý B/C + thuế sợi, người dùng chọn 5a = vòng giao diện):
 - Màn hình 2 thẻ Sợi: cột "Thuế (%)" sửa trong ô, ngay sau "Sợi cặn (%)" (0–99,99, 2 số lẻ, trống = 0); cột "Tiền thuế
@@ -2853,6 +2897,15 @@ Email (2026-12-03, người dùng "ok" toàn bộ đề xuất): nhóm menu "Ph�
     màu, GC?; Loại hàng "Hàng CTY" / "Hàng NGC" / "NGC se"; cột Chỗ lệch và ô lọc "Chỉ dòng lệch" dùng như báo cáo Nhuộm.
   - "Tải file mẫu" (F-13) thêm cột Giá nhận GC và ghi chú dòng NGC se.
 
+- **Sửa 2026-12-28 (UC-113, BR-227, BR-229):** "Lưu báo cáo", "Tính lại báo cáo", "Chốt tháng" mở cửa sổ **"Email sẽ gửi
+  cho"** (thay hộp hỏi lại cũ, câu hỏi cũ nằm ở đầu cửa sổ):
+  - Dòng nhắc: "Bản nháp. Bỏ tick người chưa cần nhận." (Chốt tháng: "Bản chính thức.").
+  - Bảng: ô tick Gửi, Họ tên, Email, Nhận dạng (Người nhận / CC); dòng của người bấm nằm đầu, có "(tôi)". Dưới bảng: "Không
+    nhận được: <tên> (chưa có email / đã tắt loại email này)."
+  - Trên bảng: "Chỉ gửi cho tôi", "Chọn lại tất cả". Dưới bảng: câu "Sẽ gửi cho <n> người.", nút chính "Lưu và gửi email",
+    nút "Lưu, không gửi email", nút "Đóng" (Chốt tháng: "Chốt và gửi email", "Chốt, không gửi email").
+  - Kế hoạch ("Lưu kế hoạch") giữ như cũ: không có cửa sổ này, không gửi email.
+
 ### Thay đổi màn hình cũ (thêm 2026-12-02)
 - **Màn hình 2 và 8:** dưới đầu phiếu có dòng **"Kiểm của ngành: Nhuộm <ngành> – <Chờ kiểm / Đã duyệt (người, lúc) / Từ
   chối: lý do>"** (phiếu gia công: theo từng dòng ở bảng dòng mã hàng, cột "Ngành").
@@ -2925,6 +2978,12 @@ Email (2026-12-03, người dùng "ok" toàn bộ đề xuất): nhóm menu "Ph�
   vai trò của app nhưng chưa có email, với ô gõ email ngay trên dòng và nút "Lưu các email đã nhập".
 - **Dòng nhắc:** khi chưa có hộp thư chung của ứng dụng: "Chưa có hộp thư chung của ứng dụng: email đang gửi bằng email riêng
   của người bấm, email buổi sáng chưa gửi được. Nhờ quản trị viên điền ở trang quản trị, thẻ "Email ứng dụng"."
+
+- **Sửa 2026-12-28 (UC-112, BR-226, BR-228):** dưới bảng email có khung **"Người nhận báo cáo doanh thu"**: bảng 3 dòng (Ngành,
+  Người nhận, CC, Đang dùng: "Danh sách đã cài" / "Theo vai trò", Người sửa, Ngày sửa); chọn 1 ngành -> ô chọn nhiều Người
+  nhận, ô Địa chỉ khác, ô chọn nhiều CC, ô Địa chỉ CC khác, nút "Lưu danh sách", nút "Dùng lại theo vai trò" (hỏi lại).
+  Ngành chưa cài thì các ô điền sẵn người theo vai trò hiện nay. Dòng nhắc: "Có tên ở đây chỉ để nhận email, không thêm
+  quyền trong ứng dụng."
 
 ### Screen 17: Lịch sử email (thêm 2026-12-03)
 - **Menu:** nhóm "Phòng SO": "Lịch sử email". Người xem: mọi người có vai trò của app (BR-158).
@@ -3360,7 +3419,7 @@ Email (2026-12-03, người dùng "ok" toàn bộ đề xuất): nhóm menu "Ph�
   giá khi tính lại.
 - [ ] AC-168 (BR-155): ngành Nhuộm TCDN "Kiểm tra" file sản lượng -> không có email; "Lưu báo cáo" tháng 11/2026 -> người của
   ngành TCDN, trưởng đơn vị, SO nhận email có 5 ô tổng và file `BCDT-…-T11-2026.xlsx`; ngành Dệt HCM không nhận; lưu lại lần
-  nữa -> tiêu đề "– cập nhật lần 2"; "Chốt tháng" -> không có email.
+  nữa -> tiêu đề "– cập nhật lần 2"; "Chốt tháng" -> không có email. (sửa 2026-12-28, BR-229: xem AC-310)
 - [ ] AC-169 (BR-154): thử với giờ chọn sẵn: thứ Hai 01/12/2026 7:30 -> người có 3 việc nhận 1 email "… 3 việc", người không
   có việc không nhận; thứ Bảy 06/12/2026 và một ngày lễ trong 4.8 -> không ai nhận; cùng ngày chạy 2 lần -> chỉ 1 email.
 - [ ] AC-170 (UC-94, BR-156): phiếu "Báo giá cho Sales" -> "Gửi email" chọn 1 người + gõ "khach@abc.com; sai-dia-chi" -> báo
@@ -3619,6 +3678,15 @@ Email (2026-12-03, người dùng "ok" toàn bộ đề xuất): nhóm menu "Ph�
 - [x] AC-302 (BR-24, BR-224): mã vải có hệ số riêng Dệt – Nhân công ×1,25 và Dệt – Vật tư ×1,12 + 231, khách Caimei -> Nhân công chỉ × 2, Vật tư vẫn × 1,12 + 231.
 - [x] AC-303 (BR-224): ngày tính giá trước ngày hiệu lực hoặc bảng đã ngừng dùng -> tính như trước; có 2 bảng -> lấy bảng mới nhất ≤ ngày tính giá; đổi tên khách thì phiếu nháp vẫn được áp dụng.
 - [x] AC-304 (hồi quy BR-22, BR-24): chưa có bảng 4.7a -> 4 costsheet thật và hệ số theo mã hàng ra đúng số cũ; phiếu đã duyệt không đổi số.
+- [x] AC-305 (UC-112, BR-226): SO cài ngành Nhuộm TCDN Người nhận A, B, CC C và địa chỉ gõ thêm -> "Đã lưu người nhận báo cáo doanh thu ngành Nhuộm TCDN."; mở lại thấy đủ; không chọn ai, địa chỉ sai dạng -> đúng câu báo; người có ở cả Người nhận và CC -> chỉ giữ ở Người nhận.
+- [x] AC-306 (BR-226, hồi quy BR-155): ngành chưa cài -> cửa sổ hiện người của ngành, Trưởng đơn vị, SO như trước; cài Nhuộm TCDN không đổi danh sách Nhuộm HCM, Dệt HCM; "Dùng lại theo vai trò" -> quay về danh sách theo vai trò.
+- [x] AC-307 (UC-113, BR-227): Nhuộm TCDN bấm "Lưu báo cáo" -> cửa sổ tick sẵn danh sách mặc định; bỏ tick B rồi gửi -> A và CC C nhận, B không nhận; lần lưu sau B lại được tick sẵn.
+- [x] AC-308 (BR-227): "Chỉ gửi cho tôi" -> chỉ người bấm nhận 1 email, kể cả khi không có tên trong danh sách mặc định; người bấm chưa có email -> đúng câu báo; "Lưu, không gửi email" -> báo cáo được lưu, không ai nhận, Lịch sử email không thêm dòng.
+- [x] AC-309 (BR-227): gửi cho người ngoài danh sách mặc định -> bị từ chối, báo cáo chưa lưu; bỏ hết người nhận -> đúng câu báo; người đã tắt loại email này -> ghi dưới bảng, không nhận.
+- [x] AC-310 (BR-229): email khi lưu nháp có "BẢN NHÁP", lần 2 có thêm "– cập nhật lần 2"; "Tính lại báo cáo" cũng mở cửa sổ người nhận; "Chốt và gửi email" -> báo cáo Đã chốt, email "BẢN CHÍNH THỨC" kèm F-14 cùng số với màn hình; hộp thư lỗi -> vẫn Đã chốt, thông báo vàng BR-152.
+- [x] AC-311 (BR-228): người của ngành không thấy khung cài danh sách và không lưu được; SO cài được cả 3 ngành.
+- [x] AC-312 (BR-157): "Gửi lại" email chỉ gửi cho 1 người -> chỉ người đó nhận lại; email có CC và địa chỉ gõ thêm -> gửi lại đủ.
+- [x] AC-313 (hồi quy BR-148, BR-203): "Lưu kế hoạch" không có cửa sổ, không gửi email; email costsheet, phiếu gia công, báo giá gửi cho đúng người như trước; tỷ giá và tổng trong email báo cáo vẫn theo tỷ giá năm (BR-200).
 
 ## 10. Open questions (Câu hỏi mở)
 - Giả định: Tham số chung: sales sửa được trên từng phiếu mọi tham số trừ độ co tối thiểu, ngưỡng GP / OP và số ngày
@@ -4067,6 +4135,14 @@ Email (2026-12-03, người dùng "ok" toàn bộ đề xuất): nhóm menu "Ph�
   - Giả định: hóa chất hồ của Caimei nhân 1,5 rồi mới nhân hệ số hóa chất hồ chung (1,11) như cách tính hệ số mã hàng.
   - Giả định: costsheet tải từ file Excel cũng được áp dụng; file không có hệ số này nên phần so sánh với file sẽ báo chênh lệch.
 
+- Mở rộng 2026-12-28 (người nhận báo cáo doanh thu theo ngành, kiểm tra trước khi gửi): 4.42, UC-112, UC-113, BR-226..BR-229
+  mới; BR-149, BR-155, BR-157, UC-65, UC-67, UC-92, UC-101, Màn hình 11, 16 sửa; AC-305..AC-313. Người dùng chọn 1a (chốt
+  tháng gửi bản chính thức), 2a (tick sẵn cả danh sách), 3a (chỉ bớt, không thêm). Kế hoạch:
+  `docs/plans/woven_costing-extension-20261228-nguoinhan.md`.
+  - Giả định: "Chỉ gửi cho tôi" gửi được cho cả người bấm không có tên trong danh sách mặc định.
+  - Giả định: chỉ email báo cáo doanh thu đổi; các nhóm email khác giữ người nhận theo vai trò.
+  - Giả định: người đã tự tắt loại email này vẫn không nhận, dù SO đưa vào danh sách.
+
 ## 11. Implementation map (filled by the AI)
 | Spec item | Code |
 |---|---|
@@ -4132,6 +4208,7 @@ Email (2026-12-03, người dùng "ok" toàn bộ đề xuất): nhóm menu "Ph�
 | Mở rộng 2026-12-24 (bảng chờ duyệt: bộ lọc, số trung bình, xác nhận GP dưới ngưỡng): 4.19a, UC-109, UC-110, BR-218..BR-221; UC-47, UC-48, Screen 2 / 3 / 8 sửa; AC-285..AC-292 | `models/approval.py`, `models/costsheet.py` + `models/dyeing_job.py` (`gp_confirmation`), `business/approval_table_business.py` (BR-218, BR-219), `business/approval_business.py` (`GpConfirmedRule`, `confirm_low_gp`, `confirmation_comment`), `services/filter_approvals_service.py`, `services/average_approvals_service.py`, 4 service duyệt, `builders/task_row_builder.py` (`ApprovalItemBuilder`); màn hình: `components/approval_table.py`, `components/dialogs.py`, `components/costsheet_toolbar.py`, `pages/my_tasks_page.py`, `pages/costsheet_page.py`, `pages/dyeing_job_page.py`; kiểm tra: `tests/test_gp_confirm_20261224.py`; dữ liệu cũ giữ nguyên |
 | Mở rộng 2026-12-24 (b) (Kiêm gia công nhuộm): BR-222, BR-223; BR-51, BR-52, BR-210, Screen 8 sửa; AC-293..AC-297 | `models/enums.py` (`RoleCode.KIEM_GCN`), `models/access.py` (nhãn), `business/access_business.py` (`makes_jobs_too`, `job_team`, `job_refusal`, `ensure_job_team`, `can_view`, `TeamRule.describe_violation`), `business/translation_texts.py`; kiểm tra: `tests/test_kiem_gcn_20261224.py`; không đổi bố cục màn hình, không đổi dữ liệu đã lưu |
 | Mở rộng 2026-12-25 (hệ số theo khách hàng): 4.7a, UC-111, BR-224, BR-225; BR-24, Screen 2 / 5 sửa; AC-298..AC-304 | `models/master.py` (`CustomerFactorTable`, `CustomerFactorLine`, `NamedCustomerFactors`, `AppliedCustomerFactors`), `models/costing_data.py`, `models/costing_context.py`, `models/costsheet_result.py` (`customer_factors`, trống với phiếu cũ), migration `0011`; BR-224: `business/customer_factor_business.py` (`table_for`, `lines_for`), `business/weaving_business.py::_factor`, `business/norm_lookup_business.py::apply_customer_factors`; BR-225: `ensure_customer`, `ensure_lines`, `ensure_date_free`; `services/save_customer_factors_service.py`, `services/list_customer_factors_service.py`, `dto/customer_factor_dto.py`; màn hình: `components/customer_factors.py`; kiểm tra: `tests/test_customer_factors_20261225.py` |
+| Mở rộng 2026-12-28 (người nhận báo cáo doanh thu theo ngành): 4.42, UC-112, UC-113, BR-226..BR-229; BR-149, BR-155, BR-157, UC-65, UC-67, UC-92, UC-101, Screen 11 / 16 sửa; AC-305..AC-313 | `models/email.py` (`RevenueRecipients`, `ReportRecipient`), migration `0012`; `business/revenue_recipient_business.py` (BR-226..BR-229), `business/email_business.py` (`resend`: gửi lại đúng người của lần đó); `repositories/email_repository.py` (`RevenueRecipientRepository`), `repositories/email_data.py` (`deliver_quietly`); `dto/email_dto.py`, `dto/revenue_dto.py` (`recipients`); services `list_/save_/reset_/get_report_recipients`, `save_/recalculate_/lock_revenue_report`; màn hình `components/report_recipients.py`, `revenue_report_page.py`, `recipient_email_page.py`; kiểm tra: `tests/test_report_recipients_20261228.py` |
 | Screen 1 | `frontend/features/woven_costing/pages/costsheet_list_page.py` |
 | Screen 2 | `pages/costsheet_page.py` + `components/costsheet_*.py` |
 | Screen 3 | `pages/my_tasks_page.py` |

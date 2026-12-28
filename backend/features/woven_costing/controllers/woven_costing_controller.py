@@ -75,9 +75,13 @@ from backend.features.woven_costing.dto.email_dto import (
     MyEmailSettingsResponse,
     RecipientListResponse,
     RecipientOptionsResponse,
+    ReportRecipientSettingsResponse,
+    ReportRecipientsResponse,
     ResendEmailRequest,
+    ResetReportRecipientsRequest,
     SaveMyEmailSettingsRequest,
     SaveRecipientEmailRequest,
+    SaveReportRecipientsRequest,
     SendManualEmailRequest,
 )
 from backend.features.woven_costing.dto.fabric_dto import (
@@ -246,6 +250,7 @@ from backend.features.woven_costing.services.get_my_email_settings_service impor
 from backend.features.woven_costing.services.get_my_language_service import GetMyLanguageService
 from backend.features.woven_costing.services.get_oc_upload_service import GetOcUploadService
 from backend.features.woven_costing.services.get_process_ref_service import GetProcessRefService
+from backend.features.woven_costing.services.get_report_recipients_service import GetReportRecipientsService
 from backend.features.woven_costing.services.get_revenue_report_service import GetRevenueReportService
 from backend.features.woven_costing.services.get_standard_processes_service import GetStandardProcessesService
 from backend.features.woven_costing.services.get_translations_service import GetTranslationsService
@@ -273,6 +278,7 @@ from backend.features.woven_costing.services.list_quote_options_service import L
 from backend.features.woven_costing.services.list_quote_requests_service import ListQuoteRequestsService
 from backend.features.woven_costing.services.list_recipient_emails_service import ListRecipientEmailsService
 from backend.features.woven_costing.services.list_report_rates_service import ListReportRatesService
+from backend.features.woven_costing.services.list_report_recipients_service import ListReportRecipientsService
 from backend.features.woven_costing.services.list_sales_requests_service import ListSalesRequestsService
 from backend.features.woven_costing.services.lock_revenue_report_service import LockRevenueReportService
 from backend.features.woven_costing.services.new_version_service import NewVersionService
@@ -295,6 +301,7 @@ from backend.features.woven_costing.services.recall_costsheet_service import Rec
 from backend.features.woven_costing.services.recall_dyeing_job_service import RecallDyeingJobService
 from backend.features.woven_costing.services.reprice_quotes_service import RepriceQuotesService
 from backend.features.woven_costing.services.resend_email_service import ResendEmailService
+from backend.features.woven_costing.services.reset_report_recipients_service import ResetReportRecipientsService
 from backend.features.woven_costing.services.return_costsheet_service import ReturnCostsheetService
 from backend.features.woven_costing.services.return_dyeing_job_service import ReturnDyeingJobService
 from backend.features.woven_costing.services.review_document_service import ReviewDocumentService
@@ -321,6 +328,7 @@ from backend.features.woven_costing.services.save_parameter_set_service import S
 from backend.features.woven_costing.services.save_process_ref_service import SaveProcessRefService
 from backend.features.woven_costing.services.save_recipient_email_service import SaveRecipientEmailService
 from backend.features.woven_costing.services.save_report_rate_service import SaveReportRateService
+from backend.features.woven_costing.services.save_report_recipients_service import SaveReportRecipientsService
 from backend.features.woven_costing.services.save_revenue_plan_service import SaveRevenuePlanService
 from backend.features.woven_costing.services.save_revenue_report_service import SaveRevenueReportService
 from backend.features.woven_costing.services.search_fabrics_service import SearchFabricsService
@@ -923,6 +931,23 @@ class WovenCostingController(BaseController):
     def resend_email(self, request: ResendEmailRequest) -> MessageResponse:
         """UC-96 Gửi lại email."""
         return ResendEmailService().handle(request)
+
+    # ---------- recipients of the revenue report (2026-12-28) ----------
+    def list_report_recipients(self, request: EmptyRequest) -> ReportRecipientSettingsResponse:
+        """UC-112 Người nhận báo cáo doanh thu của từng ngành (accounts change outside the app: not cached)."""
+        return ListReportRecipientsService().handle(request)
+
+    def save_report_recipients(self, request: SaveReportRecipientsRequest) -> MessageResponse:
+        """UC-112 Lưu danh sách người nhận của một ngành."""
+        return SaveReportRecipientsService().handle(request)
+
+    def reset_report_recipients(self, request: ResetReportRecipientsRequest) -> MessageResponse:
+        """UC-112 Dùng lại người nhận theo vai trò."""
+        return ResetReportRecipientsService().handle(request)
+
+    def get_report_recipients(self, request: RevenueReportRequest) -> ReportRecipientsResponse:
+        """UC-113 Người nhận của lần gửi này (depends on the user: not cached)."""
+        return GetReportRecipientsService().handle(request)
 
     def get_my_language(self, request: EmptyRequest) -> LanguageResponse:
         """UC-102 Ngôn ngữ đang chọn của tôi."""
