@@ -75,7 +75,7 @@ self.mailer.send(MailMessage(to=addresses, subject="Báo cáo sản xuất 03/12
   password field, no `.env` entry in a feature).
 - **Which mailbox** (`self.mailer.send(message, send_as=SendAs.AUTO)`): `AUTO` (default) = the app's mailbox when an
   administrator saved one on `/admin`, tab "Email ứng dụng" (app on the server: it sends in its own name), otherwise
-  the mailbox of the logged-in user, entered by themselves in "Email của tôi" in the sidebar (local app: the report
+  the mailbox of the logged-in user, entered by themselves in "Email của tôi" in the sidebar (the report then
   goes out under their name). `SendAs.USER` / `SendAs.APP` force one when the business document says so. No mailbox
   -> `MailError` telling the user where to enter it: let it reach the page (or catch it for the feature's own wording).
 - **Content:** `content` is a `str` (plain text) or a `MailContent` built from parts taken from the data:
@@ -95,11 +95,12 @@ self.mailer.send(MailMessage(to=addresses, subject="Báo cáo sản xuất 03/12
   test_mail.py` does it; a service takes `mailer: AppMailer | None = None` and uses `mailer or self.mailer`.
 - Stored mailboxes (`core__mail_account`): passwords encrypted with the key of the installation
   (`APP_MAIL_SECRET_KEY`, else the generated file `data/mail.key`); an installation reads only the mailboxes saved on
-  it, so a mailbox entered on a laptop is entered again on the server. The table has its own migration chain
+  it, so a mailbox entered on a laptop is entered again on the trial server and on the official server.
+  The table has its own migration chain
   `core_mail`: a later framework module never adds a revision to the `core` chain (it would stop every older checkout
   sharing the database).
 
-## Scheduled jobs (`backend/core/jobs/`) - server apps only
+## Scheduled jobs (`backend/core/jobs/`) - official server only
 ```python
 from backend.core.base import EmptyRequest
 from backend.core.jobs import scheduled
@@ -115,10 +116,10 @@ class DailyReportController(BaseController):
   `@cached_query`); a page may also call it from a button. Times are Việt Nam wall-clock times
   (`APP_JOBS_UTC_OFFSET_HOURS`, default 7). At most once a day: no hourly / every-N-minutes schedules. A wrong
   declaration fails when the app loads (`ConfigurationError`).
-- **Only where `APP_JOBS_ENABLED=true`** (the `.env` of the production server): one clock thread per server process;
-  every checkout shares the database, so a run is taken with an INSERT on the primary key of `core__job_run`
-  (`JobStore.claim`) and happens exactly once per job, runner and day. Laptops never run jobs: an app with `Run mode`
-  `Local` has no schedule - give it a button.
+- **Only where `APP_JOBS_ENABLED=true`** (the official server alone): one clock thread per server process; its replicas
+  share the database, so a run is taken with an INSERT on the primary key of `core__job_run` (`JobStore.claim`) and
+  happens exactly once per job, runner and day. Builders' machines and the trial server never run jobs: to try one
+  there, give the page a button that calls the same controller method.
 - **A job is OFF until someone switches it on** (and a job switched on after today's time starts the next time):
   - app job (default): ONE run per slot with NO logged-in user (`self.current_user` is `None`). An administrator of the
     app switches it on at `/admin`, tab "Tác vụ tự động". Mail goes from the app's mailbox (`SendAs.AUTO`); recipients
@@ -134,7 +135,7 @@ class DailyReportController(BaseController):
   could send the same mail twice; "Chạy ngay" runs it again by hand. A server that was down at the time runs the job
   later the same day; a missed day is not caught up. So a scheduled service must be safe to run late and should send
   its mail as its LAST step.
-- A scheduled mail has no browser to take the app's address from: `APP_PUBLIC_URL` must be set on the server.
+- A scheduled mail has no browser to take the app's address from: `APP_PUBLIC_URL` must be set on the official server.
 - Tests: `Scheduler(jobs_of(XxxController)).tick(now)` with a chosen `now` (no sleeping, no thread) - see
   `tests/core/test_jobs.py`; a service is tested as any other.
 - Tables `core__job_switch` / `core__job_run` have their own migration chain `core_jobs`.
@@ -194,7 +195,11 @@ Any other exception is shown as an unexpected error with its traceback, and logg
 ## Persistence
 Default storage = the app database: `class ItemRepository(SqlRepository[Item]): pass` stores every `Item` as one
 JSON document in table `<developer>__<feature_key>__item` (created automatically; `table_name = "..."` replaces `item`).
-- ONE PostgreSQL database is shared by every developer and every feature: each feature declares the GitHub username of
+- TWO separate PostgreSQL databases: the **trial database** is shared by every builder's machine and the trial server
+  (`dev`); the **official database** is used only by the official server (`prod`). A builder's machine never connects
+  to the official one. Rows entered and rights granted on the trial server do NOT reach the official server: they are
+  entered / granted again there.
+- Inside a database every developer and every feature live together: each feature declares the GitHub username of
   its developer in `backend/features/<key>/__init__.py`: `DEVELOPER = "Xuan2894"` -> tables `xuan2894__<key>__...`
   (lower case, `-` -> `_`, at most 63 characters). Set by `scripts/new_feature.py --developer`; checked by
   `tests/architecture/test_structure.py`. Never change it once data exists (the tables would start empty).
@@ -230,6 +235,16 @@ JSON document in table `<developer>__<feature_key>__item` (created automatically
   changed, a table no longer used. Until the schema is frozen ("chốt"), `APP_DB_AUTO_CREATE=true` (default) also
   creates new tables on first use; after "chốt" it is set to false and every new table needs a revision too
   (`create_document_table(ops.feature_table(key, "item"))`).
+- **Migrations and releases.** On both servers the pending revisions run automatically BEFORE the app is replaced; when
+  one fails, the old version keeps running.
+  - During the update the old version still works on the migrated data, so after every revision the running version must
+    still be able to read AND write: first add the new field with a default, remove the old field in a later release. A
+    rename is the same: add the new field and copy the values now, remove the old one in a later release.
+  - Never edit, renumber or delete a revision that is already in `dev`: write a new one.
+  - `run.ps1` applies the revisions of your branch to the shared trial database. Merge a branch with a new revision into
+    `dev` soon, otherwise the trial server may fail on a data version it does not know.
+  - The automatic checks migrate an EMPTY database only: problems caused by rows that already exist must be found on
+    the trial server, before the release to `prod`.
 
 ## Users and permissions (framework: `backend/core/access.py`, `backend/core/current_user.py`)
 - Login is required for every page. Built-in administrator: `u-admin` (first password `u-admin`).

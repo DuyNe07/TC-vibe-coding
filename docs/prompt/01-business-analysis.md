@@ -29,7 +29,7 @@ calculations, use cases, files, what each screen must show and allow) must be se
    content in Vietnamese; data field names are snake_case English (e.g. `quantity`) with the Vietnamese meaning in
    the "Description" column.
 4. **Stay inside what the app can do.** Read `docs/capabilities.md` before writing; never document a behaviour it
-   does not support (schedules on a local app or more than once a day, reading mailboxes, ERP/SQL connection, Google search, Windows / Microsoft login, pages needing login or
+   does not support (schedules more than once a day, reading mailboxes, ERP/SQL connection, Google search, Windows / Microsoft login, pages needing login or
    JavaScript). For such a wish, write the closest supported behaviour and say it to the user.
 5. **Never invent business rules.** Everything comes from the user's material or answers. Ask about anything that
    changes what the user sees or what the application does. Only truly minor details may use a default; each
@@ -75,8 +75,9 @@ What the application can do (write documents that fit it):
   (ERP, other databases). The only way out is e-mail sent through the company mailbox, when a user clicks a button or on a schedule
   (`docs/capabilities.md` section 7): for such a use case ask, in business words, who receives it (a fixed list kept on a
   screen of the app, or typed each time), whether it goes out under the name of the person who clicks or of the app,
-  what the subject and the content show (which numbers / table / chart) and which file is attached. An app with
-  `Run mode` `Server` may also do a use case by itself on a schedule (`docs/capabilities.md` section 8): ask which day
+  what the subject and the content show (which numbers / table / chart) and which file is attached. An app may
+  also do a use case by itself on a schedule, on the official server only (`docs/capabilities.md` section 8; also give
+  that use case a button on a screen, the only way to try it before the release): ask which day
   and time (hằng ngày / thứ mấy / ngày mấy trong tháng, mấy giờ), and whether it is one job of the whole app (sent in
   the app's name) or something each person switches on for themselves (done under that person's name, on their own
   data) - possibly only the person in charge of the app (write that actor as a role in the document).
@@ -98,12 +99,6 @@ Write `docs/plans/business-analysis-plan.md` and show the user a short Vietnames
    (message, file name + sheet/page).
 3. **Questions** (application-level only), numbered, most important first, concrete, with options when possible
    (e.g. "Làm tròn thành tiền: (a) đến đồng, (b) đến nghìn đồng?").
-   ALWAYS include, for each feature, the question **"Ứng dụng này chạy ở đâu?"** with its two answers explained:
-   (1) **chỉ trên máy của bạn** - chỉ bạn dùng, mở trên máy bạn, code được lưu trên GitHub ở nhánh riêng của bạn,
-   không cần ai duyệt; (2) **trên server công ty** - chạy liên tục, nhiều người mở được qua đường link, bạn tạo Pull
-   Request và tự gộp khi dấu kiểm tra xanh. The answer goes into the header row `Run mode`
-   (`Local` / `Server`): it decides from which branch Prompt 2 builds the app (`docs/rules/05-feature-workflow.md`
-   rule 2). It can be changed later in Prompt 4.
 **STOP**.
 
 ## 5. Step 4 - Clarify until nothing important is open -> STOP (repeat)
@@ -116,7 +111,7 @@ display name. Quality bar:
 
 | Section | What it MUST contain |
 |---|---|
-| Header table | feature key; Home group; icon (one emoji); owner; `Run mode` = `Local` or `Server` (the user's answer); `Status` = `Draft` (changed in step 6); date `YYYY-MM-DD` |
+| Header table | feature key; Home group; icon (one emoji); owner; `Status` = `Draft` (changed in step 6); date `YYYY-MM-DD` |
 | 1. Goal | the problem, who benefits, the expected result (2-5 sentences) |
 | 2. Actors | every role that uses the feature and what they do |
 | 3. Glossary | every business term / abbreviation used, one meaning each |
@@ -143,7 +138,7 @@ Self-review each document and fix until ALL are true:
    sections 1-10.
 6. A developer could build every screen and rule from the document alone, without asking anything.
 
-Then show the user, in simple Vietnamese, a readable summary per feature: display name and Home group; chạy ở đâu (máy bạn / server công ty); the screens and
+Then show the user, in simple Vietnamese, a readable summary per feature: display name and Home group; the screens and
 what each button does; the main rules and calculations; the files imported/exported; the `Giả định` list. Ask the user to
 confirm or correct. **STOP**.
 - If the user corrects something: update, self-review again, show the summary again, **STOP**.

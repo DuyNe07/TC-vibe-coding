@@ -262,14 +262,14 @@ Nguồn cột: các cột của `Cong viec` lấy từ mục 4.3; `Tong hop` tí
 
 ### UC-05: Dời ngày kế hoạch
 - **Actor:** Thành viên, Quản lý
-- **Trigger:** (a) tick một hoặc nhiều việc rồi bấm "Lùi 1 ngày", "Sớm 1 ngày", "Sang tuần sau", hoặc chọn ngày và bấm "Dời"; (b) sửa ngày kế hoạch ngay trong bảng rồi bấm "Lưu"; (c) bấm "−" (Sớm 1 ngày) hoặc "+" (Lùi 1 ngày) trên thẻ việc (thêm 2026-12-24)
+- **Trigger:** (a) tick một hoặc nhiều việc rồi bấm "Lùi 1 ngày", "Sớm 1 ngày", "Sang tuần sau", hoặc chọn ngày và bấm "Dời"; (b) sửa ngày kế hoạch ngay trong bảng rồi bấm "Lưu"; (c) bấm "−" (Sớm 1 ngày) hoặc "+" (Lùi 1 ngày) trên thẻ việc (thêm 2026-12-24); (d) ở Lịch, kéo một việc từ ngày này thả sang ngày khác (thêm 2026-12-28)
 - **Input:** danh sách việc hoặc bước (BR-48), cách dời hoặc ngày mới, giờ mới (không bắt buộc), lý do (khi cần theo BR-13); khi trùng giờ: ngày giờ mới của các phần việc bị ảnh hưởng, hoặc chọn vẫn để trùng (BR-47) (sửa 2026-12-25: trước đây chỉ có ngày của việc)
 - **Main flow:**
   1. Tính ngày mới của từng việc theo BR-12.
   2. Kiểm tra quyền, ngày mới, lý do.
   3. Lưu ngày mới và ghi lịch sử, chung một mã lần dời.
 - **Output:** "Đã dời <N> việc." (tính cả việc bị trùng được chỉnh theo) và, nếu có, "Có <M> việc nằm sau deadline."
-- **Errors / alternative flows:** có một việc sai thì không dời việc nào và hiện thông báo. Chưa chọn việc: "Hãy chọn ít nhất một việc." Lý do nhập một lần dùng cho mọi việc trong lần dời đó.
+- **Errors / alternative flows:** có một việc sai thì không dời việc nào và hiện thông báo. Chưa chọn việc: "Hãy chọn ít nhất một việc." Lý do nhập một lần dùng cho mọi việc trong lần dời đó. Kéo thả (thêm 2026-12-28): việc giữ nguyên giờ bắt đầu; việc bị trùng giờ tự dời đến chỗ trống app gợi ý ở BR-47, không hỏi, thông báo ghi tên và giờ mới của từng việc, "Hoàn tác" trả lại tất cả; chỉ hiện cửa sổ "Trùng giờ" khi có việc không tự dời được.
 - **Rules applied:** BR-05, BR-08, BR-12, BR-13, BR-14, BR-15, BR-45, BR-46, BR-47, BR-48, BR-54, BR-61
 
 ### UC-06: Hoàn tác lần dời gần nhất
@@ -461,7 +461,7 @@ Nguồn cột: các cột của `Cong viec` lấy từ mục 4.3; `Tong hop` tí
 | BR-32 | (thêm 2026-12-24) Số tóm tắt của Bảng việc: trễ hạn (BR-10); hạn hôm nay (việc đang mở có deadline = hôm nay); đang chờ người khác; đã xong (việc Hoàn thành đang hiện theo BR-11). Tính theo người đang lọc, không đổi khi lọc phân loại hoặc tìm tên việc | - |
 | BR-33 | (thêm 2026-12-24) Lịch tháng: cột thứ 2 đến thứ 6, đủ các tuần có ngày làm việc của tháng; việc nằm ở ngày kế hoạch; ngày của tháng khác hiện mờ; hôm nay được đánh dấu; ngày nghỉ ghi tên. Mỗi ngày hiện 4 việc đầu, nhiều hơn thì có nút "+<N> việc nữa" để xem hết. Quản lý thấy tên người trước tên việc | - |
 | BR-34 | (thêm 2026-12-24) Cả team hôm nay, mỗi thành viên đang làm một dòng: việc nhóm Trễ hạn và nhóm Hôm nay (BR-11); số giờ = tổng số giờ dự kiến của việc đang mở có ngày kế hoạch hôm nay, so với 8 giờ, quá tải theo BR-23; số việc trễ hạn; số việc đang mở | - |
-| BR-35 | (thêm 2026-12-24) Mỗi cột thẻ hiện 15 việc đầu, bấm "Xem thêm" thì hiện thêm 15 việc. Số ở đầu cột luôn là tổng số việc. Thứ tự thẻ: deadline tăng dần, rồi ưu tiên Cao, Trung bình, Thấp | - |
+| BR-35 | (thêm 2026-12-24) Mỗi cột thẻ hiện 15 việc đầu, bấm "Xem thêm" thì hiện thêm 15 việc. Số ở đầu cột luôn là tổng số việc. Cột có hơn 2 việc thì cuộn bên trong cột (thêm 2026-12-28). Thứ tự thẻ: deadline tăng dần, rồi ưu tiên Cao, Trung bình, Thấp | - |
 | BR-36 | (thêm 2026-12-24) Tiến độ theo tuần của dự án: mỗi việc không bị Hủy một dòng, mỗi cột một tuần (ghi ngày thứ 2), tuần này được đánh dấu. Ô được tô khi tuần đó có ngày nằm từ ngày kế hoạch đến deadline (ngày kế hoạch sau deadline thì chỉ tô tuần của ngày kế hoạch) và ghi trạng thái, trễ hạn thì ghi "Trễ" màu đỏ. Hiện 6 tuần liền nhau, bắt đầu từ tuần trước tuần này; dự án chưa bắt đầu thì từ tuần của ngày bắt đầu, dự án đã qua ngày kết thúc thì 6 tuần cuối; có nút xem các tuần trước và sau. Hiện 15 việc đầu theo ngày kế hoạch, bấm "Xem thêm" thì hiện thêm 15 việc | - |
 | BR-37 | (thêm 2026-12-24) Mọi thành viên đang làm xem được, không sửa được: Cả team, danh sách Việc định kỳ, Tổng quan của cả team, và chi tiết mọi việc mở từ các màn hình này. Người chưa có trong danh sách thành viên thì không xem được | Bạn chưa có trong danh sách thành viên. Hãy nhờ trưởng team thêm ở màn hình Cài đặt. |
 | BR-38 | (thêm 2026-12-24) Việc định kỳ hằng tuần: hạn gốc = thứ đã chọn của tuần; hạn gốc không phải ngày làm việc thì deadline là ngày làm việc liền trước trong cùng tuần; trước đó trong tuần không còn ngày làm việc thì lấy ngày làm việc đầu tiên sau đó trong tuần; cả tuần nghỉ thì tuần đó không có việc. Việc được tạo khi hôm nay từ (deadline − 6 ngày lịch) đến deadline. Mỗi khai báo chỉ có một việc cho mỗi tuần, kể cả khi việc đó đã Hủy. Tên việc = tên khai báo + " tuần dd/mm/yyyy" (ngày thứ 2 của tuần). Ngày kế hoạch = deadline. Phân loại, người làm, ưu tiên, số giờ như BR-19 | Hãy chọn thứ là hạn mỗi tuần, từ thứ 2 đến thứ 6. |
@@ -534,7 +534,9 @@ Quyền mở màn hình: Screen 1, 2, 3, 4, 5, 7 cấp cho cả 5 người; Scre
   - Tháng: "Tháng trước", "Hôm nay", "Tháng sau"; lưới ngày theo BR-33, việc có màu theo phân loại, chữ đỏ khi trễ hạn hoặc sau deadline, gạch ngang khi Hoàn thành; bấm tên việc để xem chi tiết. Khi trống: "Tháng này chưa có việc nào." Thêm 2026-12-25: mỗi mục là một phần việc (BR-46), có giờ thì ghi giờ trước tên, xếp theo BR-45.
   - Tuần: "Tuần trước", "Tuần này", "Tuần sau"; mỗi người một dòng, 5 cột thứ 2 đến thứ 6 có ngày; hôm nay được đánh dấu; mỗi việc ghi tên, trạng thái, deadline, màu theo phân loại, chữ đỏ khi trễ hạn hoặc sau deadline; mỗi ô có tổng giờ dự kiến và dấu "Quá tải" (BR-23). Tick một hoặc nhiều việc để dời ngày hoặc đổi trạng thái. Khi trống: "Tuần này chưa có việc nào." Thêm 2026-12-25: mỗi mục là một phần việc (BR-46), dòng đầu ghi "8:30-11:30", xếp theo BR-45, có dấu "Trùng giờ"; hàng nút dời ngày có thêm ô "Giờ mới" cạnh "Dời đến ngày", chỉ dùng khi tick một mục. Thêm 2026-12-27: mỗi ô ghi "9,5/10 giờ" và "Tăng ca 2 giờ" khi có khai; cột thứ 7, Chủ nhật theo BR-54.
   - Nút "Tăng ca" (thêm 2026-12-27) mở cửa sổ: chọn tháng; tổng giờ đã khai của mình; danh sách Ngày, Người, Bắt đầu, Thời lượng, Ghi chú; ô khai thêm; nút "Sửa", "Bỏ" ở dòng mình được sửa. Khi trống: "Tháng này chưa ai khai tăng ca."
-- **Actions:** mở, đổi kiểu xem, đổi tháng, đổi tuần, lọc -> UC-09; các nút dời ngày -> UC-05; "Hoàn tác" -> UC-06; "Đổi trạng thái" -> UC-04; chọn một việc -> UC-08, sửa -> UC-03, "Gửi ghi chú" -> UC-07; "Thêm việc" -> UC-02.
+  - Kéo thả (thêm 2026-12-28): ở cả hai kiểu xem, kéo một việc đang mở mà mình được dời sang ngày khác; ở kiểu Tuần chỉ thả được trong dòng của cùng một người. Kiểu Tháng có thêm nút "Hoàn tác".
+  - Trình bày (sửa 2026-12-28): hai kiểu xem là lưới có kẻ ô, dòng tiêu đề luôn hiện khi cuộn, hôm nay và ngày nghỉ có nền riêng; mỗi việc là một thẻ gọn có vạch màu theo phân loại, chữ đỏ khi trễ hạn hoặc sau deadline, tên dài hiện 2 dòng; mỗi ô hiện 4 việc đầu, còn lại ở "+<N> việc nữa".
+- **Actions:** mở, đổi kiểu xem, đổi tháng, đổi tuần, lọc -> UC-09; các nút dời ngày, kéo thả -> UC-05; "Hoàn tác" -> UC-06; "Đổi trạng thái" -> UC-04; chọn một việc -> UC-08, sửa -> UC-03, "Gửi ghi chú" -> UC-07; "Thêm việc" -> UC-02.
 
 ### Screen 3: Dự án
 (sửa 2026-12-24: trước đây danh sách dự án là bảng, chưa có tiến độ theo tuần và thẻ việc)
@@ -746,7 +748,7 @@ Không còn câu hỏi mở. Các giả định đã được người dùng xá
 - Giả định: Dự án còn việc chưa xong thì chưa đóng được.
 - Giả định: Người không có việc hôm nay và việc trễ thì không nhận email nhắc việc.
 - Giả định: Hai người sửa cùng một việc thì lần lưu sau cùng được giữ.
-- Giả định: Việc định kỳ theo tháng và theo tuần, chưa có theo quý (sửa 2026-12-24: trước đây chỉ theo tháng). Kéo thả bổ sung sau.
+- Giả định: Việc định kỳ theo tháng và theo tuần, chưa có theo quý (sửa 2026-12-24: trước đây chỉ theo tháng). Kéo thả bổ sung sau (đã có từ 2026-12-28, UC-05).
 - Bổ sung theo yêu cầu người dùng (2026-12-24): mỗi việc có danh sách đường dẫn (4.8, UC-22, UC-23, BR-28, BR-29). Hình ảnh và email để trên SharePoint rồi dán link; ứng dụng không lưu file.
 - Giả định (triển khai): Trong bảng, việc trễ hạn hoặc có ngày kế hoạch sau deadline có nhãn đỏ ở cột Cảnh báo ghi rõ lý do; trong lịch tuần thì tên việc hiện chữ đỏ.
 - Giả định (triển khai): Đổi ngày kế hoạch trong cửa sổ chi tiết hoặc bảng kế hoạch dự án cũng tính là một lần dời và hoàn tác được.
@@ -758,7 +760,7 @@ Không còn câu hỏi mở. Các giả định đã được người dùng xá
 - Giả định (người dùng xác nhận 2026-12-24): Quản lý mở ứng dụng thấy việc của cả team, Thành viên thấy việc của mình; mặc định xếp theo trạng thái.
 - Giả định (người dùng xác nhận 2026-12-24): Lịch mặc định theo tháng, vẫn giữ kiểu xem Tuần để thấy quá tải cả tuần.
 - Giả định (người dùng xác nhận 2026-12-24): "Hoàn tác" chỉ cho dời ngày; đổi nhầm trạng thái thì bấm nút trạng thái khác trên thẻ. Bấm "Chờ" đổi ngay, ghi đang chờ ai ở chi tiết việc.
-- Giả định (người dùng xác nhận 2026-12-24): Màu sắc và menu theo kiểu chung của các ứng dụng công ty; chưa có kéo thả; tiến độ dự án là bảng theo tuần, bấm được tên việc (người dùng chọn "cách 1").
+- Giả định (người dùng xác nhận 2026-12-24): Màu sắc và menu theo kiểu chung của các ứng dụng công ty; chưa có kéo thả (đã có từ 2026-12-28, UC-05); tiến độ dự án là bảng theo tuần, bấm được tên việc (người dùng chọn "cách 1").
 - Giả định (triển khai): Tên việc dài quá một dòng trên thẻ và trong lịch được canh giữa, vì tên việc là nút bấm.
 - Giả định (triển khai): Khi bảng kế hoạch dự án có thay đổi chưa lưu, các nút trên thẻ việc của dự án tạm khóa để không mất phần đang gõ.
 - Giả định (triển khai): Trong bảng tiến độ theo tuần, trạng thái Chờ người khác ghi gọn là "Đang chờ".

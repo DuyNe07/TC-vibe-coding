@@ -15,8 +15,10 @@ without losing a single stored row. The user is NOT a programmer: simple Vietnam
    never edit a test to accommodate the extension - add new ones.
 2. **IDs only grow.** New use cases / rules / criteria take the next free number (`UC-07`, `BR-15`, `AC-21`...). Never
    renumber or reuse an ID; a removed item is marked `(bỏ từ <yyyy-mm-dd>)`, not deleted.
-3. **Stored data stays.** The database is shared by every machine and app version: new fields get defaults, a renamed /
-   removed field or a changed format needs a migration revision, deleting = the delete flag. Never delete rows, tables,
+3. **Stored data stays.** Every builder's machine and the trial server share one trial database, the official server has
+   its own, and during an update the old version still runs on the migrated data: new fields get defaults, a renamed /
+   removed field or a changed format needs a migration revision and the old field goes only in a later release
+   (`docs/rules/02-backend-architecture.md`, "Migrations and releases"), deleting = the delete flag. Never delete rows, tables,
    `data/<key>/`.
 4. **Stay inside the feature and inside `docs/capabilities.md`.** Never edit the framework, another feature or the
    sample. A wish the app cannot do: say so and offer the closest supported way.
@@ -77,10 +79,10 @@ touched screens). No screen change: skip this step. From here on never ask anyth
 ## 7. Step 6 - Build in place
 Open the gate: `echo <key> > .gate-unlock`. Then the branch, exactly as `docs/prompt/02-implement-feature.md` Step 1
 item 0b: this feature's own `vibe/...` branch if it exists on this machine and is not merged yet, otherwise a NEW
-branch `vibe/<prefix>-<key>-<ddmm>` from the base of its `Run mode`: `origin/dev` for `Server` (the feature is in
-`dev` once its Pull Request was merged), `<name>_local` for `Local` (merged back into it at the end, Prompt 2 Step 6
-item 0). Never on `main` / `dev` / `<name>_local` directly, never on another feature's branch, never a fork or a new
-clone, never push, never create a Pull Request.
+branch `vibe/<prefix>-<key>-<ddmm>` from `origin/dev` (the feature is in `dev` once its Pull Request was merged). The
+feature is neither in `dev` nor on a `vibe/...` branch, only on an older personal branch: first move it to its own branch
+as section 5 of `docs/prompt/04-sync-to-server.md` says. Never on `main` / `dev` / `prod` directly, never on another
+feature's branch, never a fork or a new clone, never push, never create a Pull Request.
 Then follow `docs/prompt/02-implement-feature.md` sections 3 (commands),
 4 (rules), 7-13 (build, roles, pitfalls, verify) in **existing-feature mode**: never scaffold, never delete folders,
 update in place. In the plan of Step 4 add the traceability rows of the NEW / CHANGED items only, plus one row
@@ -89,12 +91,11 @@ changes -> business (+ tests) -> repositories -> builders -> dto -> services (+ 
 read-only) -> pages / manifest. Run the full quality gate early (baseline) and after each layer.
 Done = `scripts/check.py` -> `ALL CHECKS PASSED` (old AND new tests), `scripts/migrate.py status` -> up to date,
 `scripts/doctor.py` -> `APP IS HEALTHY`, and with a browser tool: the old main scenario still works and every new AC
-passes. Then fill section 11, set `Status` = `Implemented`; `Local` app: commit and merge into `<name>_local` exactly
-as Prompt 2 Step 6 item 0; then `rm .gate-unlock`.
+passes. Then fill section 11, set `Status` = `Implemented`, then `rm .gate-unlock` (no commit, no push: Prompt 4 does it).
 
 ## 8. Step 7 - Final report (Vietnamese, simple words, no questions)
 1. Đã thêm / thay đổi gì: per screen, where it is and what the new buttons / columns / files do.
 2. Những gì giữ nguyên và đã kiểm tra lại (các chức năng cũ vẫn chạy); dữ liệu cũ được xử lý thế nào.
 3. Cách dùng phần mới: `powershell -ExecutionPolicy Bypass -File .\run.ps1`, then click-by-click.
 4. Kết quả kiểm tra: last lines of `scripts/check.py` and `scripts/doctor.py`; numbers of new UC / BR / AC tested.
-5. Giả định khi triển khai, if any. Lưu lên GitHub / gửi lên server: `docs/prompt/04-sync-to-server.md`.
+5. Giả định khi triển khai, if any. Lưu lên GitHub và gửi lên bản dùng thử: `docs/prompt/04-sync-to-server.md`.

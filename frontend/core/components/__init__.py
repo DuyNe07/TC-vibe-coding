@@ -2,6 +2,7 @@
 to ``frontend/features/<key>/components/`` instead of here.
 """
 
+from frontend.core.components.align import align_text
 from frontend.core.components.charts import (
     bar_chart,
     box_chart,
@@ -17,14 +18,19 @@ from frontend.core.components.charts import (
     waterfall_chart,
 )
 from frontend.core.components.data_table import data_table, editable_table, frame_to_records
+from frontend.core.components.drag_board import DragBoard, Drop
 from frontend.core.components.feedback import show_error, show_success, show_unexpected_error
 from frontend.core.components.files import download_button, file_upload
 from frontend.core.components.footer import render_footer
 from frontend.core.components.header import page_header
 from frontend.core.components.panel import empty_state, panel, section_title, stat_row
+from frontend.core.components.ruled_grid import ruled_grid
 from frontend.core.components.sidebar_nav import render_sidebar_nav
 
 __all__ = [
+    "DragBoard",
+    "Drop",
+    "align_text",
     "bar_chart",
     "box_chart",
     "combo_chart",
@@ -44,6 +50,7 @@ __all__ = [
     "pyplot_chart",
     "render_footer",
     "render_sidebar_nav",
+    "ruled_grid",
     "scatter_chart",
     "section_title",
     "show_error",

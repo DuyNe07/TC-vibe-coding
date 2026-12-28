@@ -31,7 +31,7 @@ từ dữ liệu đã lưu, phân kỳ bằng một trường kỳ / trạng th�
 
 | Làm được | Ở đâu |
 |---|---|
-| Lưu danh sách/bản ghi lâu dài (thêm, sửa, xoá, tìm, lọc) trong cơ sở dữ liệu PostgreSQL của ứng dụng | `SqlRepository` -> bảng `<github người làm>__<chức_năng>__<tên>` (một cơ sở dữ liệu dùng chung cho mọi người) |
+| Lưu danh sách/bản ghi lâu dài (thêm, sửa, xoá, tìm, lọc) trong cơ sở dữ liệu PostgreSQL của ứng dụng | `SqlRepository` -> bảng `<github người làm>__<chức_năng>__<tên>` (dùng chung cho mọi người; bản dùng thử và bản chính thức có hai cơ sở dữ liệu riêng, dữ liệu không tự chuyển từ bản này sang bản kia) |
 | Xoá không mất dữ liệu: bản ghi bị xoá chỉ được đánh dấu (cờ xoá, ai xoá, lúc nào), có thể khôi phục / làm màn hình "Thùng rác" | `repository.delete` / `restore` / `list_deleted` |
 | Trạng thái và luồng duyệt (ví dụ Nháp -> Đã gửi -> Đã duyệt) | enum trong `models/` + quy tắc chuyển trạng thái trong `business/` |
 | Lịch sử thay đổi (ai sửa, lúc nào) nếu nghiệp vụ cần | thêm trường vào model, lấy người đang đăng nhập từ `self.current_user` |
@@ -45,6 +45,9 @@ từ dữ liệu đã lưu, phân kỳ bằng một trường kỳ / trạng th�
 | Chọn một dòng để xem chi tiết / sửa | `data_table(selection="single")` |
 | Form nhập liệu (chữ, số, ngày, chọn một / nhiều, bật tắt) | `st.text_input`, `st.number_input`, `st.date_input`, `st.selectbox`... |
 | Ô số liệu tổng hợp (KPI); biểu đồ cột / đường / vùng / tròn, kết hợp cột + đường (2 trục), điểm / bong bóng, phân bố (histogram, hộp, violin), bản đồ nhiệt, thác nước, phễu, cây (treemap / sunburst), và mọi biểu đồ của seaborn / matplotlib (dạng ảnh); hiện số ngay trên cột / điểm (`labels=True`); tự gộp nhóm nhỏ vào "Khác", tự rút gọn khi quá nhiều điểm | `stat_row`, `bar_chart`, `line_chart`, `pie_chart`, `combo_chart`, `scatter_chart`, `histogram_chart`, `box_chart`, `heatmap_chart`, `waterfall_chart`, `funnel_chart`, `treemap_chart`, `pyplot_chart` |
+| Kéo thả giống Trello: kéo một thẻ từ cột / ngày này sang cột / ngày khác, hoặc đổi thứ tự trong cột (dùng chuột; vẫn nên có nút làm cùng việc đó) | `DragBoard` |
+| Lịch tháng / tuần, thời khoá biểu có kẻ ô, tiêu đề ghim khi cuộn, thẻ màu theo loại | `ruled_grid` + `DragBoard` |
+| Căn chữ trái / giữa / phải trong nút bấm và ô nhập, cho một ô, một khối hoặc cả trang | `align_text` |
 | Tải file lên, tải file về | `file_upload`, `download_button` |
 | Hộp thoại xác nhận, tab, khối gấp gọn | `st.dialog`, `st.tabs`, `st.expander` |
 | Mỗi chức năng là một ứng dụng: một thẻ ở Trang chủ, bấm vào thì menu bên trái hiện các màn hình của ứng dụng đó | `manifest.py` (`pages=(...)`) |
@@ -93,9 +96,9 @@ Chưa làm được, và cách đi đường khác:
 | Giới hạn an toàn: tối đa 100 người nhận và 20 MB file đính kèm mỗi email, bảng trong email tối đa 200 dòng (nhiều hơn thì đính kèm Excel) | `APP_MAIL_MAX_RECIPIENTS`, `APP_MAIL_MAX_ATTACHMENT_MB`, `MAIL_TABLE_MAX_ROWS` |
 | Không làm được: đọc hộp thư đến, gửi Zalo / Teams, gửi bằng dịch vụ email ngoài công ty | - |
 
-## 8. Tự chạy theo lịch (chỉ trên máy chủ)
-Ứng dụng đặt trên máy chủ của công ty có thể tự làm một việc đúng lịch, không cần ai mở ứng dụng. Ứng dụng chỉ chạy
-trên máy cá nhân thì **không** có khả năng này (ở đó người dùng bấm nút).
+## 8. Tự chạy theo lịch (chỉ ở bản chính thức)
+Ở bản chính thức, ứng dụng có thể tự làm một việc đúng lịch, không cần ai mở ứng dụng. Máy người làm và bản dùng thử
+**không** chạy lịch: muốn thử thì trên màn hình phải có nút bấm làm cùng việc đó.
 
 | Làm được | Ở đâu |
 |---|---|
@@ -104,13 +107,13 @@ trên máy cá nhân thì **không** có khả năng này (ở đó người dù
 | Việc **theo từng người**: mỗi người tự bật cho mình ở "Lịch tự động của tôi" (menu trái), việc chạy dưới tên người đó và gửi bằng hộp thư người đó tự điền (ví dụ cuối ngày tổng hợp các phiếu tôi tạo rồi gửi đi). Có thể giới hạn cho người giữ một vai trò của ứng dụng (ví dụ chỉ "người phụ trách") | `per_user=True`, `role="..."` |
 | Xem lần chạy gần nhất, kết quả, lỗi; bấm "Chạy ngay" để chạy lại bằng tay | `/admin` thẻ "Tác vụ tự động"; mỗi người xem việc của mình ở "Lịch tự động của tôi" |
 | Giới hạn: mỗi việc chạy đúng một lần mỗi kỳ; lỗi thì **không tự chạy lại** (tránh gửi trùng email) mà hiện rõ để bấm "Chạy ngay"; máy chủ tắt đúng giờ hẹn thì chạy bù trong cùng ngày, không bù ngày cũ; việc vừa bật sau giờ hẹn thì bắt đầu từ kỳ sau | có sẵn trong khung sườn |
-| Không làm được: lịch dày hơn một lần mỗi ngày (mỗi giờ, mỗi 5 phút), chạy theo lịch trên máy cá nhân | - |
+| Không làm được: lịch dày hơn một lần mỗi ngày (mỗi giờ, mỗi 5 phút), chạy theo lịch trên máy người làm hoặc ở bản dùng thử | - |
 
 ## 9. Những việc ứng dụng không làm (đừng hứa với người dùng)
 | Việc | Vì sao / thay thế |
 |---|---|
 | Gửi Zalo/Teams tự động, đọc email đến | Không có. Gửi email đi thì được (mục 7) |
-| Chạy tự động nhiều lần trong ngày, hoặc theo lịch trên máy cá nhân | Lịch ngày / tuần / tháng chỉ có trên máy chủ (mục 8). Thay bằng: người dùng bấm nút khi cần |
+| Chạy tự động nhiều lần trong ngày, hoặc theo lịch trên máy người làm / bản dùng thử | Lịch ngày / tuần / tháng chỉ có ở bản chính thức (mục 8). Thay bằng: người dùng bấm nút khi cần |
 | Nối trực tiếp vào ERP / SQL / Google Sheets | Chưa có. Thay bằng: xuất file từ hệ thống kia rồi tải lên đây |
 | Dùng cho hàng triệu dòng dữ liệu | Mỗi bản ghi lưu dạng một tài liệu JSON trong PostgreSQL, lọc trong Python; phù hợp đến khoảng 200 nghìn dòng mỗi bảng. Có giới hạn an toàn: file Excel tối đa 200 nghìn dòng, bảng hiển thị tối đa 200 nghìn dòng (bảng chọn dòng 10 nghìn, bảng sửa trực tiếp 5 nghìn), biểu đồ tự rút gọn |
 | Đăng nhập bằng tài khoản Windows / Microsoft (SSO) | Chưa có. Tài khoản do quản trị viên tạo trong ứng dụng |

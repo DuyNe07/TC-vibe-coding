@@ -9,19 +9,21 @@ from backend.features.so_tasks import SoTasksController
 from backend.features.so_tasks.dto.week_dto import GetWeekRequest, MonthDTO, WeekResponse
 from frontend.core.base_page import BasePage
 from frontend.core.components import empty_state, panel
+from frontend.features.so_tasks.components.day_board import LEGEND, DayBoard
 from frontend.features.so_tasks.components.dialog_state import open_dialog
 from frontend.features.so_tasks.components.display import date_text, today_vn
 from frontend.features.so_tasks.components.feedback import nonce, show_flash
 from frontend.features.so_tasks.components.filters import category_filter, chosen_member, member_filter
 from frontend.features.so_tasks.components.month_grid import month_grid
 from frontend.features.so_tasks.components.overtime_dialog import overtime_window
-from frontend.features.so_tasks.components.task_actions import task_actions
+from frontend.features.so_tasks.components.task_actions import task_actions, undo_button, undo_move
 from frontend.features.so_tasks.components.task_dialogs import add_task_button, render_task_dialog
 from frontend.features.so_tasks.components.week_grid import week_grid
 
 ANY_DAY = "week.any_day"  # a day of the week on screen, None = this week
 ANY_MONTH = "month.any_day"  # a day of the month on screen, None = this month
 MONTH, WEEK = "Tháng", "Tuần"
+DRAG_HINT = "Kéo một việc sang ngày khác để dời lịch; việc bị trùng giờ ở ngày đó tự dời theo."
 
 
 class WeekPage(BasePage):
@@ -57,6 +59,7 @@ class WeekPage(BasePage):
                 month=(self.state.get(ANY_MONTH) or today_vn()) if by_month else None,
             )
         )
+        undo = False
         with top:
             add_task_button(self, week.options)
             if (week.options.is_member or week.options.is_manager) and st.button(
@@ -65,18 +68,25 @@ class WeekPage(BasePage):
                 shown = week.month.first if week.month is not None else week.friday
                 open_dialog(self, "overtime", month=shown.replace(day=1))
             if week.month is not None:
+                undo = not week.notice and undo_button(self, key=self.key("undo_month"))
                 self._month_buttons(week.month)
             else:
                 self._week_buttons(week)
         if week.options.is_manager:
             with right:
                 member_filter(self, week.options)
+        if undo:
+            undo_move(self, feature)
         if week.notice:
             st.info(week.notice)
         elif week.month is not None:
             if week.month.task_count == 0:
                 empty_state("Tháng này chưa có việc nào.")
-            month_grid(self, week.month, show_person=week.options.is_manager)
+            st.markdown(f":small[{LEGEND} · {DRAG_HINT}]")
+            place, board = st.container(), DayBoard(self, "month")
+            month_grid(self, board, week.month, show_person=week.options.is_manager)
+            with place:
+                board.move_dropped(feature)
         else:
             mark = f"{nonce(self)}.{week.monday:%Y%m%d}.{category.name if category else ''}.{member_id or ''}"
             self._grid(feature, week, mark)
@@ -118,12 +128,16 @@ class WeekPage(BasePage):
         bar = st.container(border=True)
         if week.task_count == 0:
             empty_state("Tuần này chưa có việc nào.")
-        selected = week_grid(self, week, mark=mark) if week.rows else []
+        st.markdown(f":small[{LEGEND}]")
+        place, board = st.container(), DayBoard(self, "week")
+        selected = week_grid(self, board, week, mark=mark) if week.rows else []
+        with place:
+            board.move_dropped(feature)
         with bar:
             task_actions(
                 self,
                 feature,
                 selected,
-                hint="Tick vào ô của việc cần dời ngày hoặc đổi trạng thái. Bấm vào tên việc để xem chi tiết.",
+                hint=f"{DRAG_HINT} Hoặc tick vào ô của việc cần dời ngày, đổi trạng thái. Bấm tên việc để xem chi tiết.",
                 with_time=True,
             )

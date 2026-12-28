@@ -58,6 +58,8 @@ Never write a password, a key or any setting's VALUE in it. Encode both texts fo
 Then answer with this text, the link on its own line:
 "**Bấm link dưới đây, trang GitHub mở ra, rồi bấm nút *Create pull request*. Xong là phần việc của bạn đã hết.** Người phụ
 trách sẽ đọc và duyệt; khoảng 10 phút sau khi duyệt, bản chính thức có thay đổi mới.
+**Dữ liệu đã nhập và quyền đã cấp ở bản dùng thử không tự sang bản chính thức:** khi có thay đổi mới, bạn nhập lại dữ liệu
+cần dùng ở đó và nhờ quản trị viên cấp quyền ở trang `/admin` của bản chính thức.
 Nếu trang hiện *View pull request* thì đã có người gửi trước rồi, bạn không cần làm gì thêm."
 
 `https://github.com/<owner>/<repo>/compare/prod...dev?expand=1&title=<encoded title>&body=<encoded description>`

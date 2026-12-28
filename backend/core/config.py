@@ -55,8 +55,8 @@ class Settings(BaseSettings):
     public_url: str = ""
 
     # Scheduled jobs (backend/core/jobs): use cases marked @scheduled run by themselves ONLY where this is true.
-    # Set it in the .env of the production server alone: every checkout shares the database, and a laptop or a
-    # test server with this on would take the runs (and send the mails) of the real one.
+    # Set it on the official server alone: a builder's machine or the trial server with this on would run the jobs
+    # (and send the mails) a second time.
     jobs_enabled: bool = False
     jobs_utc_offset_hours: float = 7  # the clock schedules are written in (7 = Việt Nam, no summer time)
     jobs_poll_seconds: int = 30  # how often the clock looks for a job that is due
