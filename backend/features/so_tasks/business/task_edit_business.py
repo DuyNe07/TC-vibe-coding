@@ -1,24 +1,30 @@
 """Adding and changing tasks (UC-02, UC-03, UC-12): which rules apply to which change."""
 
+import datetime as dt
 from collections.abc import Collection
 
 from backend.core.base import BaseBusiness, RuleViolation
 from backend.core.exceptions import BusinessRuleViolation
 from backend.features.so_tasks.business.board_business import BoardBusiness
+from backend.features.so_tasks.business.schedule_business import DayEndRule
 from backend.features.so_tasks.business.task_rules import (
     AssignmentRule,
     CategoryRule,
     CoWorkerRule,
     DueAfterPlanRule,
+    DurationRule,
     HoursRule,
     MovableRule,
     ReasonRule,
+    StepDatesRule,
+    StepHoursRule,
     TitleRule,
     to_hours,
 )
 from backend.features.so_tasks.constants import DESCRIPTION_MAX
 from backend.features.so_tasks.models.checks import Assignment, CategoryChoice, DateSpan, TaskValues, TeamChoice
-from backend.features.so_tasks.models.entities import Task
+from backend.features.so_tasks.models.clock import WorkSpan
+from backend.features.so_tasks.models.entities import Given, Task
 from backend.features.so_tasks.models.enums import TaskCategory
 
 ALL_FIELDS = frozenset(TaskValues.model_fields)
@@ -43,6 +49,29 @@ class TaskEditBusiness(BaseBusiness[TaskValues]):
             left = [person for person in new.co_worker_ids if person != new.assignee_id]
             return new.model_copy(update={"co_worker_ids": left})
         return new
+
+    def given(self, new: Task, old: Task | None, at: dt.datetime) -> Task:
+        """BR-55 who gets the task from somebody else, and when."""
+        me, had = self.board.viewer, old.people if old else ()
+        added = [p for p in new.people if p not in had and p != me.member_id]
+        kept = [g for g in new.given if g.member_id in new.people and g.member_id not in added]
+        if not added and len(kept) == len(new.given):
+            return new
+        lines = [*kept, *(Given(member_id=p, at=at, by_name=me.name) for p in added)]
+        return new.model_copy(update={"given": lines})
+
+    def rights(self, task: Task, changed: Collection[str]) -> frozenset[str]:
+        """BR-50 who may plan a task may also say how long it takes, as long as nobody did."""
+        filled = {"estimated_hours"} if task.estimated_hours is None else set()
+        return frozenset(changed) - filled | ({"planned_date"} if filled & set(changed) else set())
+
+    def settled(self, task: Task, values: TaskValues) -> TaskValues:
+        """BR-46 the screens show the hours of the steps: sent back unchanged they are no change of the task."""
+        shown = self.board.step_hours(task.id)
+        if shown is None or to_hours(values.estimated_hours) != shown:
+            return values
+        typed = float(task.estimated_hours) if task.estimated_hours is not None else None
+        return values.model_copy(update={"estimated_hours": typed})
 
     def changed(self, task: Task, values: TaskValues) -> frozenset[str]:
         """BR-08 only what really changes needs the right to change it."""
@@ -74,6 +103,13 @@ class TaskEditBusiness(BaseBusiness[TaskValues]):
         found += self._date_violations(values, changed, task)
         if "estimated_hours" in changed:
             found.append(HoursRule().evaluate(to_hours(values.estimated_hours)))
+            if task is not None:
+                found.append(StepHoursRule().evaluate(board.step_hours(task.id)))
+        if {"start_time", "estimated_hours"} & set(changed) and values.start_time is not None:
+            found.append(DayEndRule().evaluate(WorkSpan(start=values.start_time, hours=values.estimated_hours)))
+        dated = task is not None and board.dated_steps(task.id)
+        if {"planned_date", "start_time", "estimated_hours"} & set(changed) and not dated:
+            found.append(DurationRule().evaluate((values.start_time, values.estimated_hours)))
         return [v for v in found if v is not None]
 
     def _co_worker_violation(self, values: TaskValues, task: Task | None, *, moved: bool) -> RuleViolation | None:
@@ -98,12 +134,16 @@ class TaskEditBusiness(BaseBusiness[TaskValues]):
         self, values: TaskValues, changed: Collection[str], task: Task | None
     ) -> list[RuleViolation | None]:
         found: list[RuleViolation | None] = []
+        if task is not None and {"planned_date", "start_time"} & set(changed):
+            found.append(StepDatesRule().evaluate(len(self.board.dated_steps(task.id))))
         if values.planned_date is None:
             found.append(_missing("planned_date", "Hãy nhập ngày kế hoạch."))
         elif "planned_date" in changed:
-            found.append(self.board.calendar.working_day.evaluate(values.planned_date))
+            found.append(self.board.day_violation(self._people(values, task), values.planned_date))
             if task is not None:
                 found.append(MovableRule().evaluate(task))
+        elif task is not None and {"assignee_id", "co_worker_ids"} & set(changed):
+            found += self._day_off_violations(values, task)
         if values.due_date is None:
             found.append(_missing("due_date", "Hãy nhập deadline."))
         elif task is None and values.planned_date is not None:
@@ -111,6 +151,23 @@ class TaskEditBusiness(BaseBusiness[TaskValues]):
                 DueAfterPlanRule().evaluate(DateSpan(planned_date=values.planned_date, due_date=values.due_date))
             )
         return found
+
+    @staticmethod
+    def _people(values: TaskValues, task: Task | None) -> list[str]:
+        """Who will do the task with these values."""
+        team = values.co_worker_ids if values.co_worker_ids is not None else (task.co_worker_ids if task else [])
+        others = team if _project_id(values) is not None else []
+        return list(dict.fromkeys(p for p in (values.assignee_id, *others) if p))
+
+    def _day_off_violations(self, values: TaskValues, task: Task) -> list[RuleViolation | None]:
+        """BR-54 other people on a day off that the ones before had declared."""
+        people = self._people(values, task)
+        found = []
+        for part in self.board.parts_of(task):
+            doers = [part.step.assignee_id] if part.step and part.step.assignee_id in people else people
+            if part.is_open and self.board.day_violation(part.people, part.date) is None:
+                found.append(self.board.day_violation(doers, part.date))
+        return found[:1] if not any(found) else [next(v for v in found if v)]
 
     def ensure_reason(self, new: Task, changed: Collection[str], reason: str) -> None:
         """BR-13 moving the planned date after the deadline needs a reason."""
@@ -141,6 +198,7 @@ class TaskEditBusiness(BaseBusiness[TaskValues]):
             "project_id": project_id,
             "assignee_id": values.assignee_id,
             "planned_date": values.planned_date,
+            "start_time": values.start_time,
             "due_date": values.due_date,
             "priority": values.priority,
             "estimated_hours": to_hours(values.estimated_hours),

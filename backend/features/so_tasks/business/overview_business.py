@@ -63,7 +63,7 @@ class OverviewBusiness(BaseBusiness[Task]):
             ad_hoc=by_category[TaskCategory.AD_HOC],
             recurring=by_category[TaskCategory.RECURRING],
             project=by_category[TaskCategory.PROJECT],
-            hours=float(sum((t.estimated_hours or Decimal(0) for t in tasks), Decimal(0))),
+            hours=float(sum((self.board.hours_of(t) or Decimal(0) for t in tasks), Decimal(0))),
         )
 
     def overview(
@@ -84,8 +84,10 @@ class OverviewBusiness(BaseBusiness[Task]):
         return Overview(
             date_from=start,
             date_to=end,
-            team=self.summary(TEAM_LABEL, tasks),
-            members=[self.summary(names[m.id], own.get(m.id, [])) for m in people],
+            team=self._with_overtime(self.summary(TEAM_LABEL, tasks), {m.id for m in people}, start, end),
+            members=[
+                self._with_overtime(self.summary(names[m.id], own.get(m.id, [])), {m.id}, start, end) for m in people
+            ],
             by_member_status=[
                 StatusCount(full_name=names[m.id], status=s, count=sum(t.status == s for t in own.get(m.id, [])))
                 for m in people
@@ -94,6 +96,12 @@ class OverviewBusiness(BaseBusiness[Task]):
             tasks=self.board.views(tasks),
             late_tasks=self.board.views(t for t in tasks if self.board.day.is_late(t)),
         )
+
+    def _with_overtime(self, summary: Summary, people: set[str], start: dt.date, end: dt.date) -> Summary:
+        """BR-53 the hours declared for the days of the period."""
+        days = self.board.overtime.items()
+        hours = sum((o.hours for (person, day), o in days if person in people and start <= day <= end), Decimal(0))
+        return summary.model_copy(update={"overtime_hours": float(hours)})
 
     def _labels(self) -> dict[str, str]:
         """Name of each member; "Tên (username)" when several share it, so their rows and bars never merge."""

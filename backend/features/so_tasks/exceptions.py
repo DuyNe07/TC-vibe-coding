@@ -1,5 +1,8 @@
 """Errors of feature "Công việc phòng SO". Messages are shown to users."""
 
+from collections.abc import Sequence
+from typing import Any
+
 from backend.core.exceptions import AppError, BusinessRuleViolation, InvalidInputError, NotFoundError
 
 
@@ -32,6 +35,14 @@ class StepNotFoundError(NotFoundError):
     default_message = "Không tìm thấy bước này. Hãy tải lại màn hình."
 
 
+class OvertimeNotFoundError(NotFoundError):
+    default_message = "Không tìm thấy ngày tăng ca này. Hãy tải lại màn hình."
+
+
+class TemplateNotFoundError(NotFoundError):
+    default_message = "Không tìm thấy mẫu email này. Hãy tải lại màn hình."
+
+
 class NothingSelectedError(InvalidInputError):
     default_message = "Hãy chọn ít nhất một việc."
 
@@ -55,6 +66,35 @@ class StepsLeftError(BusinessRuleViolation):
     """BR-42: the page recognises ``code``, asks "finish anyway?" and calls the same use case again."""
 
     code = "STEPS_LEFT"
+
+
+class TimeClashError(BusinessRuleViolation):
+    """BR-47: the page recognises ``code``, shows ``clashes`` with a new time for each and calls the same use case again."""
+
+    code = "TIME_CLASH"
+
+    def __init__(self, violations: Sequence[Any], clashes: Sequence[Any]) -> None:
+        super().__init__(violations)
+        self.clashes = list(clashes)
+
+
+class EmailConfirmError(SoTasksError):
+    """BR-62: the page recognises ``code``, shows the message, asks "send now?" and calls the same use case again."""
+
+    code = "EMAIL_CONFIRM"
+
+
+class NoMailboxError(SoTasksError):
+    code = "NO_MAILBOX"
+    default_message = 'Hãy điền hộp thư của bạn ở "Email của tôi" trước khi gửi.'
+
+
+class EmailNotSentError(SoTasksError):
+    code = "EMAIL_NOT_SENT"
+    default_message = (
+        "Chưa gửi được email, bước này vẫn là chưa xong. "
+        'Hãy kiểm tra "Email của tôi" và địa chỉ người nhận rồi gửi lại.'
+    )
 
 
 class RowErrors(BusinessRuleViolation):

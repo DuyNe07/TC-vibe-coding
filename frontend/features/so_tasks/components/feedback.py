@@ -15,6 +15,7 @@ from frontend.features.so_tasks.components.display import md_escape
 T = TypeVar("T")
 
 REASON_REQUIRED = "REASON_REQUIRED"  # code of the backend error that asks for a reason (BR-13)
+TIME_CLASH = "TIME_CLASH"  # code of the backend error that asks for other times (BR-47)
 STEPS_LEFT = "STEPS_LEFT"  # code of the backend error that asks "finish anyway?" (BR-42)
 REASON_MAX = 500
 WRONG_INPUT = "Thông tin nhập chưa đúng. Hãy kiểm tra lại các ô vừa nhập."
@@ -61,6 +62,8 @@ def plain_lines(message: str) -> str:
 
 def show_problem(exc: AppError) -> None:
     show_error(AppError(plain_lines(exc.message)))  # without the technical details of the rule
+    if any(getattr(v, "rule_code", "") == "BR-05" for v in getattr(exc, "violations", ())):
+        st.caption("Muốn làm ngày nghỉ thì khai tăng ca trước: màn hình Lịch, nút Tăng ca.")
 
 
 def attempt(call: Callable[[], T]) -> tuple[T | None, AppError | None]:

@@ -37,6 +37,7 @@ class MemberSummaryDTO(BaseDTO):
     recurring: int
     project: int
     hours: float
+    overtime_hours: float = 0  # BR-53 declared for the days of the period
 
 
 class OverviewResponse(BaseResponseDTO):

@@ -9,6 +9,7 @@ from frontend.core.base_page import BasePage
 from frontend.features.so_tasks.components.dialog_state import open_dialog
 from frontend.features.so_tasks.components.display import (
     CATEGORY_COLORS,
+    CLASH,
     PLAN_AFTER_DUE,
     day_month,
     md_escape,
@@ -86,11 +87,24 @@ def _progress(task: TaskRowDTO) -> None:
 def _planned_date(page: BasePage, feature: SoTasksController, task: TaskRowDTO, locked: bool, copy: str) -> None:
     if task.plan_after_due:
         st.markdown(f":small[:red[{PLAN_AFTER_DUE}]]")
+    if task.clashes:
+        st.markdown(f":small[:red[{CLASH}]]")
     row = st.container(horizontal=True, horizontal_alignment="distribute", vertical_alignment="center", gap="xxsmall")
-    day = day_month(task.planned_date)
-    row.markdown(f":small[Làm\u00a0{day}]", width="content")
+    when = f"Làm\u00a0{day_month(task.part_date)}" + (f", {task.time_text}" if task.time_text else "")
     if not task.can_edit_plan:
+        row.markdown(f":small[{when}]", width="content")
         return
+    row.button(
+        f":small[{when}]",
+        type="tertiary",
+        width="content",
+        help="Đổi ngày và giờ",
+        disabled=locked,
+        key=page.key(f"card.when.{task.id}{copy}"),
+        on_click=open_dialog,
+        args=(page, "move"),
+        kwargs={"task": task},
+    )
     with row.container(horizontal=True, wrap=False, width="content", gap="xxsmall"):  # both buttons stay together
         for mode, icon, help_text in (
             (MoveMode.PREVIOUS_DAY, ":material/remove:", "Làm sớm 1 ngày"),

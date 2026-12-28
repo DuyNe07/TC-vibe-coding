@@ -33,4 +33,5 @@ class ListMyTasksService(BaseService[ListMyTasksRequest, MyTasksResponse]):
             [t.id for t in board.day.ordered(t for tasks in groups.values() for t in tasks)],
             team.summary(scope),
             team.people_today(request.member_id) if whole_team or request.team_view else [],
+            board.risks(board.data.tasks) if whole_team or request.team_view else [],
         ).build()

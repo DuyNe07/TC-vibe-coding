@@ -27,4 +27,5 @@ class GetProjectsService(BaseService[GetProjectsRequest, ProjectsResponse]):
             business.view(selected) if selected else None,
             board.views(business.tasks_of(selected)) if selected else [],
             business.timeline(selected, request.first_week) if selected else None,
+            board.risks(business.tasks_of(selected)) if selected else [],
         ).build()

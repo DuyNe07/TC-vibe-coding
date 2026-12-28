@@ -25,6 +25,7 @@ from frontend.features.so_tasks.components.project_blocks import (
     project_window,
     set_open_project,
 )
+from frontend.features.so_tasks.components.risk_list import risk_list
 from frontend.features.so_tasks.components.task_actions import task_actions
 from frontend.features.so_tasks.components.task_dialogs import render_task_dialog
 from frontend.features.so_tasks.components.task_table import NAME, WARNING, task_table
@@ -99,6 +100,8 @@ class ProjectPage(BasePage):
             st.badge(project.status.value, color=PROJECT_STATUS_COLORS[project.status])
             if project.late_count:
                 st.badge(f"{project.late_count} việc trễ", color="red", icon=":material/warning:")
+            if project.risk_count:
+                st.badge(f"{project.risk_count} việc dự kiến trễ", color="red")
         st.caption(_owner_text(project))
         st.caption(f"{date_text(project.start_date)} - {date_text(project.end_date)}")
         done = f"{project.done_count}/{project.task_count} việc xong, {project.progress_percent}%"
@@ -116,6 +119,7 @@ class ProjectPage(BasePage):
     def _project(self, feature: SoTasksController, data: ProjectsResponse, project: ProjectRowDTO) -> None:
         with panel():
             self._project_head(project)
+            risk_list(self, data.risks)
             if not project.can_plan:
                 st.caption("Bạn dời ngày và đổi trạng thái được việc của mình.")
                 cards, tasks = st.tabs(["Bảng việc", "Dời nhiều việc"])
