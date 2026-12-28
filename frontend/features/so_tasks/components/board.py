@@ -15,6 +15,7 @@ from frontend.features.so_tasks.components.task_card import task_card
 
 STEP = 15  # BR-35: cards shown first, and added by every "Xem thêm"
 LANES_PER_ROW = 5
+LANE_CARDS, LANE_HEIGHT = 2, 620  # a lane with more cards scrolls inside this height (px)
 BOARD_STATUSES = (TaskStatus.TODO, TaskStatus.DOING, TaskStatus.WAITING, TaskStatus.DONE)
 
 
@@ -44,7 +45,7 @@ def board(page: BasePage, feature: SoTasksController, lanes: Sequence[Lane], *, 
     for first in range(0, len(lanes), LANES_PER_ROW):
         row = lanes[first : first + LANES_PER_ROW]
         for column, lane in zip(st.columns(len(row), gap="small"), row, strict=True):
-            with column:
+            with column, st.container(border=True, height="stretch", gap="small"):
                 _lane(page, feature, lane, locked)
 
 
@@ -70,9 +71,11 @@ def _lane(page: BasePage, feature: SoTasksController, lane: Lane, locked: bool) 
         st.markdown(lane.note)
     if not lane.tasks:
         st.caption("Không có việc")
-    for task in lane.tasks[: limit_of(page, lane.code)]:
-        task_card(page, feature, task, locked=locked, copy=f".{lane.code}" if lane.personal else "")
-    more_button(page, lane.code, len(lane.tasks))
+    height = LANE_HEIGHT if len(lane.tasks) > LANE_CARDS else "content"
+    with st.container(height=height, border=False, gap="small"):
+        for task in lane.tasks[: limit_of(page, lane.code)]:
+            task_card(page, feature, task, locked=locked, copy=f".{lane.code}" if lane.personal else "")
+        more_button(page, lane.code, len(lane.tasks))
     if lane.add is not None:
         st.button(
             "Thêm việc",

@@ -45,6 +45,9 @@ từ dữ liệu đã lưu, phân kỳ bằng một trường kỳ / trạng th�
 | Chọn một dòng để xem chi tiết / sửa | `data_table(selection="single")` |
 | Form nhập liệu (chữ, số, ngày, chọn một / nhiều, bật tắt) | `st.text_input`, `st.number_input`, `st.date_input`, `st.selectbox`... |
 | Ô số liệu tổng hợp (KPI); biểu đồ cột / đường / vùng / tròn, kết hợp cột + đường (2 trục), điểm / bong bóng, phân bố (histogram, hộp, violin), bản đồ nhiệt, thác nước, phễu, cây (treemap / sunburst), và mọi biểu đồ của seaborn / matplotlib (dạng ảnh); hiện số ngay trên cột / điểm (`labels=True`); tự gộp nhóm nhỏ vào "Khác", tự rút gọn khi quá nhiều điểm | `stat_row`, `bar_chart`, `line_chart`, `pie_chart`, `combo_chart`, `scatter_chart`, `histogram_chart`, `box_chart`, `heatmap_chart`, `waterfall_chart`, `funnel_chart`, `treemap_chart`, `pyplot_chart` |
+| Kéo thả giống Trello: kéo một thẻ từ cột / ngày này sang cột / ngày khác, hoặc đổi thứ tự trong cột (dùng chuột; vẫn nên có nút làm cùng việc đó) | `DragBoard` |
+| Lịch tháng / tuần, thời khoá biểu có kẻ ô, tiêu đề ghim khi cuộn, thẻ màu theo loại | `ruled_grid` + `DragBoard` |
+| Căn chữ trái / giữa / phải trong nút bấm và ô nhập, cho một ô, một khối hoặc cả trang | `align_text` |
 | Tải file lên, tải file về | `file_upload`, `download_button` |
 | Hộp thoại xác nhận, tab, khối gấp gọn | `st.dialog`, `st.tabs`, `st.expander` |
 | Mỗi chức năng là một ứng dụng: một thẻ ở Trang chủ, bấm vào thì menu bên trái hiện các màn hình của ứng dụng đó | `manifest.py` (`pages=(...)`) |

@@ -74,6 +74,9 @@ else:
 | `file_upload(label, types=, key=)` | returns `UploadedFileDTO` (bytes) or None |
 | `download_button(file_dto, label=, key=)` | download a `FileDownloadDTO` already built |
 | `download_button(lambda: feature.export(req), label=, key=, file_name="x.xlsx")` | build the file only when the user clicks (reruns stay fast). It runs off-screen: only for exports that cannot raise an `AppError` (inputs already checked); otherwise build it inside `if st.button(...)` |
+| `DragBoard(key, sortable=)` | drag and drop like Trello (see below): `zone(id)` = where cards are dropped, `card(id, locked=)` = what is dragged, `dropped()` -> `Drop(card, source, zone, before)` or None |
+| `ruled_grid(key=)` | calendar / timetable with ruled lines: rows of `st.columns` inside it, the first row = shaded header that stays in view. Show 3-5 entries per cell, the rest in `st.popover("+3 nữa")` |
+| `align_text("left" / "center" / "right", key=)` | container that sets where the text stands inside its buttons and input fields: `with align_text("right", key=self.key("numbers")): st.number_input(...)`. Around one widget, a block or a whole page; an inner one wins |
 | `empty_state(msg, hint)`, `section_title(text)` | helpers |
 | `show_error(exc)`, `show_success(msg)` | feedback |
 | `render_sidebar_nav`, `render_footer` | used by AppShell only |
@@ -96,6 +99,25 @@ of the business document (agreed with the user at the start of Prompt 2) decides
 | Quick choices / filters | `st.segmented_control`, `st.pills`, `st.selectbox`, `st.multiselect`, `st.date_input`, `st.toggle` |
 | Charts | the `*_chart` components of `frontend.core.components` (Charts below) |
 | Files | `file_upload(...)` / `download_button(...)` (shared components) |
+
+### Drag and drop (`DragBoard`)
+```python
+board = DragBoard(self.key("plan"))
+for column, day in zip(st.columns(5), days, strict=True):
+    with column, board.zone(day.isoformat(), border=True, height="stretch"):
+        for task in tasks[day]:
+            with board.card(task.id, locked=not task.can_edit, border=True):
+                st.button(task.title, key=self.key(f"open.{task.id}"))  # any widget keeps working inside a card
+if drop := board.dropped():  # once, after every zone is drawn
+    feature.move_task(MoveTaskRequest(task_id=drop.card, day=drop.zone))
+    st.rerun()
+```
+- The board only reports the drop; the backend checks the rules and saves, the rerun shows the result.
+- `zone(..., group="x")`: cards stay among the zones of the same group (e.g. the row of one person).
+  `DragBoard(..., sortable=True)`: cards may also change order; `drop.before` = the card it was dropped on.
+- Inside `ruled_grid` a board looks like a calendar: `zone(..., tone="today" / "off")` shades the cell,
+  `card(..., tone="orange")` (blue, orange, violet, green, red, gray) = a compact card with a coloured edge.
+- Mouse only: always keep a button or a field that does the same, and offer an undo when the backend has one.
 
 ### Look & feel: native Streamlit 1.64 only (less code, faster, matches the theme)
 The brand theme (TC logo colours, font Be Vietnam Pro, radius, table header colour) lives in `.streamlit/config.toml`
