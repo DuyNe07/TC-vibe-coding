@@ -27,6 +27,7 @@ MEMBER_FIELDS = {
     "Email": "email",
     "Nhận nhắc việc": "receives_reminder",
     "Nhận tổng hợp": "receives_summary",
+    "Nhận tổng kết tuần": "receives_weekly",
     "Thứ tự": "sort_order",
     "Còn làm": "is_active",
 }
@@ -44,7 +45,10 @@ class SettingsPage(BasePage):
         show_flash(self.state)
         feature = gateway.open(SoTasksController)
         data = feature.get_settings_view(EmptyRequest())
-        st.caption("Email nhắc việc gửi lúc 07:30, thứ 2 đến thứ 6, trừ ngày nghỉ.")
+        st.caption(
+            "Email nhắc việc gửi lúc 07:30, thứ 2 đến thứ 6, trừ ngày nghỉ. "
+            "Tổng kết tuần gửi cùng lúc vào ngày làm việc đầu tiên của tuần."
+        )
         with panel("Thành viên", icon="👥"):
             self._members(feature, data.members)
         with panel("Ngày nghỉ", icon="🏖️"):
@@ -65,6 +69,9 @@ class SettingsPage(BasePage):
                 "Email": st.column_config.TextColumn(max_chars=200, width="medium"),
                 "Nhận nhắc việc": st.column_config.CheckboxColumn(default=True),
                 "Nhận tổng hợp": st.column_config.CheckboxColumn(default=False),
+                "Nhận tổng kết tuần": st.column_config.CheckboxColumn(
+                    default=False, help="Đã xong tuần trước, đang trễ, công việc dự kiến tuần này"
+                ),
                 "Trưởng phòng / Trưởng team": st.column_config.CheckboxColumn(
                     default=False, help="Được chọn làm người phụ trách dự án; nhân viên không giao việc cho người này"
                 ),

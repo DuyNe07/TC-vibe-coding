@@ -1,4 +1,4 @@
-"""Tab "Các bước" of the window "Chi tiết việc" (BR-42)."""
+"""Tab "Các bước" of the window "Chi tiết việc" (BR-42), with the day, start and hours of each step (BR-46)."""
 
 from collections.abc import Callable
 from typing import Any
@@ -13,15 +13,16 @@ from frontend.features.so_tasks.components.display import (
     DATE_FORMAT,
     datetime_text,
     day_month,
+    hours_text,
     md_escape,
     member_labels,
 )
-from frontend.features.so_tasks.components.feedback import guarded
-from frontend.features.so_tasks.components.task_fields import TaskFields
+from frontend.features.so_tasks.components.step_table import step_input, step_table, typed_steps
+from frontend.features.so_tasks.components.submit import submit
+from frontend.features.so_tasks.components.task_fields import TaskFields, duration_input, start_input
 
 STEP_MAX = 200
-WIDTHS = [5, 3, 1]
-
+WIDTHS = [4.2, 2.3, 2.6, 1]
 Save = Callable[..., None]  # keeps the window open and shows the message in it
 
 
@@ -32,8 +33,7 @@ def steps_tab(
 
     def save(message: str, **changes: Any) -> None:
         request = UpdateTaskRequest(task_id=detail.task.id, **_as_stored(detail.task), **changes)
-        if guarded(lambda: feature.update_task(request)) is not None:
-            done(message)
+        submit(window.page, feature, request, in_window=True, done=lambda _: done(message))
 
     people = _people(detail)
     if detail.steps:
@@ -43,8 +43,10 @@ def steps_tab(
         st.caption("Chưa có bước nào." + (" Chia nhỏ việc để biết đang làm tới đâu." if detail.can_edit_steps else ""))
     for number, step in enumerate(detail.steps):
         _step(window, detail, number, step, people, save)
+    _totals(detail)
     if detail.can_edit_steps:
-        _new_steps(window, people, save)
+        _table(window, detail.steps, save)
+        _quick_steps(window, people, save)
     elif detail.steps and detail.task.can_edit_plan:
         st.caption("Việc đã xong hoặc đã hủy. Mở lại việc để sửa các bước.")
 
@@ -64,15 +66,17 @@ def _people(detail: TaskDetailResponse) -> dict[str, str]:
 def _step(
     window: Window, detail: TaskDetailResponse, number: int, step: StepDTO, people: dict[str, str], save: Save
 ) -> None:
-    title, info, more = st.columns(WIDTHS, gap="small", vertical_alignment="center")
+    title, when, info, more = st.columns(WIDTHS, gap="small", vertical_alignment="center")
     name = md_escape(step.title)
     # the state is part of the key: a tick refused or changed by a colleague shows what is stored
     ticked = title.checkbox(
         f"~~{name}~~" if step.is_done else name,
         step.is_done,
-        disabled=not detail.can_edit_steps,
+        disabled=not detail.can_edit_steps or step.is_email,
+        help="Bước này xong khi email đã gửi, ở phần Email" if step.is_email else None,
         key=window.key(f"step.{step.id}.{int(step.is_done)}"),
     )
+    when.markdown(f":small[{_when(step)}]")
     info.markdown(f":small[{_info(step)}]")
     if detail.can_edit_steps:
         with more.popover("Sửa", type="tertiary", key=window.key(f"step_more.{step.id}")):
@@ -81,12 +85,50 @@ def _step(
         save("Đã đánh dấu xong bước." if ticked else "Đã bỏ đánh dấu xong bước.", steps_done={step.id: ticked})
 
 
+def _when(step: StepDTO) -> str:
+    """BR-46: "05/01, 8:00-14:00 · 5 giờ"."""
+    day = day_month(step.planned_date) if step.planned_date else ""
+    parts = [f"{day}, {step.time_text}" if day and step.time_text else day]
+    parts.append(f"{hours_text(step.estimated_hours)} giờ" if step.estimated_hours else "")
+    return " · ".join(part for part in parts if part) or ":gray[Chưa xếp ngày]"
+
+
+def _totals(detail: TaskDetailResponse) -> None:
+    hours = sum(s.estimated_hours or 0 for s in detail.steps)
+    parts = [f"Tổng {hours_text(hours)} giờ"] if hours else []
+    if detail.unplanned_hours:
+        parts.append(f"Còn {hours_text(detail.unplanned_hours)} giờ chưa xếp ngày")
+    if any(s.planned_date and not s.estimated_hours and not s.is_done for s in detail.steps):
+        parts.append("Bước chưa ghi số giờ thì chưa tính vào tải của ngày")
+    if parts:
+        st.caption(" · ".join(parts))
+
+
+def _table(window: Window, steps: list[StepDTO], save: Save) -> None:
+    """Every step that is left and new ones, typed like in Excel; a row taken out of the table removes the step."""
+    left = [s for s in steps if not s.is_done]
+    count = window.note("steps.count", 0)
+    st.markdown("**Nhập các bước** :small[:gray[(gõ thêm dòng ở cuối bảng)]]")
+    rows = step_table(left, key=window.key(f"step_table.{count}"))
+    if st.button("Lưu bảng", type="primary", key=window.key("save_table")):
+        changed, wrong = typed_steps(rows, left)
+        kept = {row.get("id") for row in rows}
+        removed = [s.id for s in left if s.id not in kept]
+        if wrong:
+            st.warning(md_escape(wrong))
+        elif changed or removed:
+            save("Đã lưu các bước.", steps=changed, removed_steps=removed)
+        else:
+            st.info("Chưa đổi gì trong bảng.")
+
+
 def _info(step: StepDTO) -> str:
     if step.is_done:
         return f":green[{md_escape(step.done_by)} xong {datetime_text(step.done_at)}]"
     due = f"hạn {day_month(step.due_date)}" if step.due_date else ""
-    parts = [md_escape(step.assignee_name), f":red[{due}]" if step.is_late else due]
-    return " · ".join(part for part in parts if part) or ":gray[Chưa có người và hạn]"
+    mail = ":material/mail: gửi ở phần Email" if step.is_email else ""
+    parts = [mail, md_escape(step.assignee_name), f":red[{due}]" if step.is_late else due]
+    return " · ".join(part for part in parts if part) or ("" if step.planned_date else ":gray[Chưa có người và hạn]")
 
 
 def _edit(window: Window, steps: list[StepDTO], number: int, people: dict[str, str], save: Save) -> None:
@@ -98,10 +140,21 @@ def _edit(window: Window, steps: list[StepDTO], number: int, people: dict[str, s
 
     title = st.text_input("Tên bước", step.title, max_chars=STEP_MAX, key=key("title"))
     person = _person(people, step.assignee_id, key=key("person"))
-    due = st.date_input("Hạn", step.due_date, format=DATE_FORMAT, key=key("due"))
+    day = st.date_input("Ngày làm", step.planned_date, format=DATE_FORMAT, key=key("day"))
+    start = start_input(step.start_time, key=key("start"))
+    hours = duration_input(step.estimated_hours, key=key("hours"))
+    due = st.date_input("Hạn của bước", step.due_date, format=DATE_FORMAT, key=key("due"))
     with st.container(horizontal=True, gap="small"):
         if st.button("Lưu", type="primary", key=key("save")):
-            edit = StepInputDTO(id=step.id, title=title, assignee_id=person, due_date=due)
+            edit = step_input(
+                step,
+                title=title,
+                assignee_id=person,
+                due_date=due,
+                planned_date=day,
+                start_time=start,
+                estimated_hours=hours,
+            )
             save("Đã lưu bước.", steps=[edit])
         if st.button("Lên", icon=":material/arrow_upward:", disabled=number == 0, key=key("up")):
             save("Đã đổi thứ tự.", steps=_swapped(steps, number, number - 1))
@@ -115,10 +168,7 @@ def _swapped(steps: list[StepDTO], first: int, second: int) -> list[StepInputDTO
     """Every step gets its new number, so that equal or missing numbers never matter."""
     order = list(steps)
     order[first], order[second] = order[second], order[first]
-    return [
-        StepInputDTO(id=s.id, title=s.title, assignee_id=s.assignee_id, due_date=s.due_date, position=i)
-        for i, s in enumerate(order, start=1)
-    ]
+    return [step_input(s, position=i) for i, s in enumerate(order, start=1)]
 
 
 def _person(people: dict[str, str], value: str | None, *, key: str) -> str | None:
@@ -133,9 +183,10 @@ def _person(people: dict[str, str], value: str | None, *, key: str) -> str | Non
     )
 
 
-def _new_steps(window: Window, people: dict[str, str], save: Save) -> None:
+def _quick_steps(window: Window, people: dict[str, str], save: Save) -> None:
+    """Many names at once, without days."""
     count = window.note("steps.count", 0)
-    with st.container(border=True, gap="small"):
+    with st.expander("Gõ nhanh nhiều tên bước"):
         text = st.text_area(
             "Thêm bước",
             placeholder="Mỗi dòng là một bước, ví dụ:\nTính toán ở Excel\nCheck lại với ngành",

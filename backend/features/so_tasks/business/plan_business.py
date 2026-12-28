@@ -1,51 +1,19 @@
-"""Moving dates (UC-05) and saving the plan table of a project (UC-12): all rows or none."""
-
-import datetime as dt
-from collections.abc import Mapping
+"""Saving the plan table of a project (UC-12): all rows or none."""
 
 from backend.core.base import BaseBusiness, RuleViolation
-from backend.core.exceptions import InvalidInputError
 from backend.features.so_tasks.business.board_business import BoardBusiness
 from backend.features.so_tasks.business.row_errors import RowErrorBusiness
 from backend.features.so_tasks.business.task_edit_business import TaskEditBusiness
-from backend.features.so_tasks.business.task_rules import MovableRule, ReasonRule
+from backend.features.so_tasks.business.task_rules import ReasonRule
 from backend.features.so_tasks.exceptions import ReasonRequiredError
 from backend.features.so_tasks.models.checks import PlanRow
 from backend.features.so_tasks.models.entities import Task
-from backend.features.so_tasks.models.enums import MoveMode
 
 
 class PlanBusiness(BaseBusiness[Task]):
     def __init__(self, board: BoardBusiness) -> None:
         self.board = board
         self.edit = TaskEditBusiness(board)
-
-    # ---- UC-05 ----
-    def moved(
-        self, mode: MoveMode, tasks: list[Task], target: dt.date | None, dates: Mapping[str, dt.date], reason: str
-    ) -> list[Task]:
-        """The tasks with their new planned date (only those whose date really changes)."""
-        result = []
-        for task in tasks:
-            new_date = dates[task.id] if mode == MoveMode.EACH else self._new_date(mode, task, target)
-            if mode == MoveMode.EACH and new_date == task.planned_date:
-                continue  # a row of the table nobody touched
-            self.board.ensure_editable(task, ["planned_date"])
-            MovableRule().check(task)
-            if new_date != task.planned_date:
-                self.board.calendar.ensure_valid(new_date)
-                result.append(task.model_copy(update={"planned_date": new_date}))
-        for task in result:  # last: everything else is right, only the reason may be missing
-            ReasonRule().check(self.edit.span(task, reason))
-        return result
-
-    def _new_date(self, mode: MoveMode, task: Task, target: dt.date | None) -> dt.date:
-        """BR-12."""
-        if mode != MoveMode.PICK_DATE:
-            return self.board.calendar.step(mode, task.planned_date)
-        if target is None:
-            raise InvalidInputError("Hãy chọn ngày mới.")
-        return target
 
     # ---- UC-12 ----
     def plan(self, project_id: str, rows: list[PlanRow], reason: str) -> tuple[list[Task], list[tuple[Task, Task]]]:
@@ -70,7 +38,9 @@ class PlanBusiness(BaseBusiness[Task]):
             seen.add(task.id)
             if not task.is_open:
                 continue  # finished and cancelled tasks stay as they are
-            values = row.values.model_copy(update={"description": task.description})
+            values = self.edit.settled(
+                task, row.values.model_copy(update={"description": task.description, "start_time": task.start_time})
+            )
             changed = self.edit.changed(task, values)
             violations = self.edit.violations(values, changed, task)
             if changed and (refused := self.board.edit_violation(task, changed)):

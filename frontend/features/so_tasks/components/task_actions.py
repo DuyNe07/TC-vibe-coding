@@ -1,5 +1,6 @@
 """Buttons for the ticked tasks: move the planned date, undo, change the status (Screens 1, 2, 3)."""
 
+import datetime as dt
 from collections.abc import Sequence
 
 import streamlit as st
@@ -16,10 +17,11 @@ from frontend.features.so_tasks.components.feedback import (
     attempt,
     finish,
     guarded,
-    needs_reason,
     nonce,
     show_problem,
 )
+from frontend.features.so_tasks.components.submit import submit
+from frontend.features.so_tasks.components.task_fields import start_input
 
 WAITING_MAX = 200
 HINT = "Tick vào ô đầu dòng để chọn việc cần dời ngày hoặc đổi trạng thái."
@@ -33,18 +35,19 @@ def task_actions(
     blocked: str = "",
     can_undo: bool = True,
     hint: str = HINT,
+    with_time: bool = False,
 ) -> None:
-    """``blocked`` = why the ticked tasks cannot be changed right now. "Hoàn tác" needs no tick: see ``can_undo``."""
+    """``with_time``: also a new start, for one ticked line (BR-48). ``blocked`` = why the ticked tasks cannot be changed right now. "Hoàn tác" needs no tick: see ``can_undo``."""
     st.caption(blocked or (f"Đã chọn {len(selected)} việc" if selected else hint))
-    ids = [t.id for t in selected]
-    move, undo = _move_buttons(page, ids, locked=bool(blocked), can_undo=can_undo)
+    ids = list(dict.fromkeys(t.id for t in selected))
+    move, undo = _move_buttons(page, selected, locked=bool(blocked), can_undo=can_undo, with_time=with_time)
     status, waiting_for = _status_fields(page, locked=bool(blocked))
     if move is not None:
         move_tasks(page, feature, move)
     elif undo:
         undo_move(page, feature)
     elif status == TaskStatus.CANCELLED and ids:
-        open_dialog(page, "cancel", task_ids=ids, titles=[t.title for t in selected])
+        open_dialog(page, "cancel", task_ids=ids, titles=list({t.id: t.title for t in selected}.values()))
     elif status is not None:
         request = ChangeStatusRequest(task_ids=ids, status=status, waiting_for=waiting_for)
         change_status(page, feature, request)
@@ -82,23 +85,21 @@ def undo_move(page: BasePage, feature: SoTasksController) -> None:
 
 
 def move_tasks(page: BasePage, feature: SoTasksController, request: MoveTasksRequest) -> None:
-    result, problem = attempt(lambda: feature.move_tasks(request))
-    if result is not None:
-        finish(page, result.message)
-    if needs_reason(problem):
-        open_dialog(page, "reason", request=request, message=problem.message)
-    else:
-        show_problem(problem)
+    submit(page, feature, request)
 
 
 def _move_buttons(
-    page: BasePage, ids: list[str], *, locked: bool, can_undo: bool
+    page: BasePage, selected: Sequence[TaskRowDTO], *, locked: bool, can_undo: bool, with_time: bool
 ) -> tuple[MoveTasksRequest | None, bool]:
     """(the move asked for in this run, whether "Hoàn tác" was clicked)."""
 
     def key(name: str) -> str:
         return page.key(f"{name}.{nonce(page)}")
 
+    ids = {
+        "task_ids": [t.id for t in selected if not t.step_id],
+        "step_ids": [t.step_id for t in selected if t.step_id],
+    }
     request = None
     with st.container(horizontal=True, vertical_alignment="bottom", gap="small"):
         for mode, icon, help_text in (
@@ -107,14 +108,29 @@ def _move_buttons(
             (MoveMode.NEXT_WEEK, ":material/next_week:", "Cùng thứ của tuần sau"),
         ):
             if st.button(mode.value, icon=icon, help=help_text, disabled=locked, key=key(mode.name)):
-                request = MoveTasksRequest(mode=mode, task_ids=ids)
+                request = MoveTasksRequest(mode=mode, **ids)
         target = st.date_input(
             "Dời đến ngày", value=None, format=DATE_FORMAT, width=150, disabled=locked, key=key("target")
         )
-        if st.button("Dời", disabled=locked or target is None, help="Hãy chọn ngày trước", key=key("pick_date")):
-            request = MoveTasksRequest(mode=MoveMode.PICK_DATE, task_ids=ids, target_date=target)
+        start = _new_start(key("target_time"), locked or len(selected) != 1) if with_time else None
+        ready = target is not None or start is not None
+        if st.button("Dời", disabled=locked or not ready, help="Hãy chọn ngày hoặc giờ trước", key=key("pick_date")):
+            request = MoveTasksRequest(
+                mode=MoveMode.PICK_DATE,
+                **ids,
+                target_date=target,
+                change_time=start is not None,
+                target_time=start,
+            )
         undo = undo_button(page, key=key("undo"), disabled=not can_undo)
     return request, undo
+
+
+def _new_start(key: str, disabled: bool) -> dt.time | None:
+    """Only for one ticked line; what was typed before counts for nothing while it is off."""
+    with st.container(width=130):
+        start = start_input(None, key=key, disabled=disabled, label="Giờ mới")
+    return None if disabled else start
 
 
 def _status_fields(page: BasePage, *, locked: bool) -> tuple[TaskStatus | None, str]:

@@ -1,5 +1,6 @@
-"""UC-09: the week table, one row per person, and the month when asked (BR-07, BR-10, BR-23, BR-33)."""
+"""UC-09: the week table, one row per person, and the month when asked (BR-07, BR-10, BR-23, BR-33, BR-53)."""
 
+import calendar
 import datetime as dt
 
 from backend.core.base import BaseService
@@ -22,4 +23,10 @@ class GetWeekService(BaseService[GetWeekRequest, WeekResponse]):
         month = business.month(request.month, request.category, request.member_id) if request.month else None
         notice = "" if board.viewer.is_manager or board.viewer.member_id else NOT_A_MEMBER
         self.logger.info("UC-09 week of %s: %s rows", week.monday, len(week.rows))
-        return WeekResponseBuilder(board.options(), week, notice, month).build()
+        overtime = []
+        if request.overtime_month:
+            board.ensure_reader(team_view=True)
+            first = request.overtime_month.replace(day=1)
+            last = first.replace(day=calendar.monthrange(first.year, first.month)[1])
+            overtime = board.overtime_views(first, last)
+        return WeekResponseBuilder(board.options(), week, notice, month, overtime).build()

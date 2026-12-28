@@ -166,6 +166,39 @@ class MovableRule(BaseBusinessRule[Task]):
         return f"Việc '{target.title}' đã xong hoặc đã hủy nên không dời ngày được."
 
 
+class StepDatesRule(BaseBusinessRule[int]):
+    """``target`` = how many steps of the task have a day."""
+
+    code = "BR-46"
+    message = "Việc này đã xếp ngày cho từng bước. Hãy đổi ngày ở bước."
+    field = "planned_date"
+
+    def is_satisfied_by(self, target: int) -> bool:
+        return target == 0
+
+
+class StepHoursRule(BaseBusinessRule[Decimal | None]):
+    """``target`` = the hours of the steps of the task."""
+
+    code = "BR-46"
+    message = "Số giờ của việc này là tổng số giờ các bước. Hãy sửa số giờ ở bước."
+    field = "estimated_hours"
+
+    def is_satisfied_by(self, target: Decimal | None) -> bool:
+        return target is None
+
+
+class DurationRule(BaseBusinessRule[tuple[dt.time | None, float | None]]):
+    """(start, hours) of a task or a step."""
+
+    code = "BR-50"
+    message = "Hãy chọn thời lượng cho việc có giờ bắt đầu."
+    field = "estimated_hours"
+
+    def is_satisfied_by(self, target: tuple[dt.time | None, float | None]) -> bool:
+        return target[0] is None or bool(target[1])
+
+
 class HoursRule(BaseBusinessRule[Decimal | None]):
     code = "BR-22"
     message = "Số giờ dự kiến phải lớn hơn 0 và không quá 200."

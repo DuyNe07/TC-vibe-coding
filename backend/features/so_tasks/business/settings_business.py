@@ -135,7 +135,7 @@ class MemberBusiness(BaseBusiness[MemberCheck]):
     def _fields(row: MemberRow, old: Member | None) -> dict[str, Any]:
         """An empty cell of a flag or of the order keeps the stored value (new row: the default of section 4.1)."""
         defaults = old or Member(username="-", full_name="-")
-        flags = ("receives_reminder", "receives_summary", "is_lead", "sort_order", "is_active")
+        flags = ("receives_reminder", "receives_summary", "receives_weekly", "is_lead", "sort_order", "is_active")
         kept = {f: getattr(defaults, f) if getattr(row, f) is None else getattr(row, f) for f in flags}
         return {"username": row.username, "full_name": row.full_name, "email": row.email, **kept}
 

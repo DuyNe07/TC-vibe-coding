@@ -3,7 +3,7 @@
 import datetime as dt
 
 from backend.core.base import BaseDTO, BaseRequestDTO, BaseResponseDTO
-from backend.features.so_tasks.dto.common_dto import FormOptionsDTO, TaskRowDTO
+from backend.features.so_tasks.dto.common_dto import FormOptionsDTO, RiskDTO, TaskRowDTO
 from backend.features.so_tasks.models.enums import Priority, ProjectStatus
 
 
@@ -23,6 +23,7 @@ class ProjectRowDTO(BaseDTO):
     status: ProjectStatus
     task_count: int  # cancelled tasks are not counted
     late_count: int
+    risk_count: int = 0  # BR-51
     progress_percent: int
     done_count: int = 0
     people: list[str] = []  # who has tasks in the project
@@ -52,6 +53,7 @@ class ProjectsResponse(BaseResponseDTO):
     selected: ProjectRowDTO | None = None
     tasks: list[TaskRowDTO] = []  # every task of the selected project, finished and cancelled ones too
     progress: ProgressDTO | None = None
+    risks: list[RiskDTO] = []  # of the selected project
 
 
 class SaveProjectRequest(BaseRequestDTO):

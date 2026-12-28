@@ -127,12 +127,16 @@ class ProjectBusiness(BaseBusiness[ProjectCheck]):
                 ProgressRow(
                     task=self.board.view(t),
                     weeks=[
-                        _monday(t.planned_date) <= week <= _monday(max(t.planned_date, t.due_date)) for week in mondays
+                        _monday(self._begin(t)) <= week <= _monday(max(self._begin(t), t.due_date)) for week in mondays
                     ],
                 )
                 for t in tasks
             ],
         )
+
+    def _begin(self, task: Task) -> dt.date:
+        """BR-46 the first day of all its dated steps, done or not."""
+        return min(part.date for part in self.board.parts_of(task))
 
     def _first_week(self, project: Project) -> dt.date:
         """BR-36 last week; the start of a project to come; the last weeks of a project that is over."""
@@ -155,6 +159,7 @@ class ProjectBusiness(BaseBusiness[ProjectCheck]):
             can_close=CloseProjectRule().is_satisfied_by(access),
             task_count=sum(not t.is_cancelled for t in tasks),
             late_count=sum(self.board.day.is_late(t) for t in tasks),
+            risk_count=len(self.board.risks(tasks)),
             progress_percent=self.progress(tasks),
             done_count=sum(t.status == TaskStatus.DONE for t in tasks),
             people=[m.full_name for m in sort_members(m for m in self.board.data.members if m.id in busy)],

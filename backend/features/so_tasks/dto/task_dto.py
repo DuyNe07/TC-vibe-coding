@@ -5,7 +5,8 @@ Requests carry no limits of their own: the business rules answer with the Vietna
 import datetime as dt
 
 from backend.core.base import BaseDTO, BaseRequestDTO, BaseResponseDTO
-from backend.features.so_tasks.dto.common_dto import FormOptionsDTO, PersonTodayDTO, TaskRowDTO
+from backend.features.so_tasks.dto.common_dto import FormOptionsDTO, PersonTodayDTO, RiskDTO, TaskRowDTO
+from backend.features.so_tasks.dto.email_dto import EmailActionDTO, TaskEmailDTO
 from backend.features.so_tasks.models.enums import (
     DateKind,
     MoveMode,
@@ -48,6 +49,24 @@ class MyTasksResponse(BaseResponseDTO):
     tasks: list[TaskRowDTO] = []  # the tasks of every group in one list, in the order of BR-35
     summary: BoardSummaryDTO = BoardSummaryDTO()
     people: list[PersonTodayDTO] = []  # whole_team only
+    risks: list[RiskDTO] = []  # of the whole team, together with ``people``
+
+
+class PartMoveDTO(BaseDTO):
+    part_id: str  # a step, or a task without dated steps
+    new_date: dt.date | None = None
+    new_start: dt.time | None = None
+
+
+class StepInputDTO(BaseDTO):
+    id: str | None = None  # None = a new step
+    title: str = ""
+    assignee_id: str | None = None
+    due_date: dt.date | None = None
+    position: int | None = None  # None = keep its place, a new one goes last
+    planned_date: dt.date | None = None  # BR-46
+    start_time: dt.time | None = None
+    estimated_hours: float | None = None
 
 
 class AddTaskRequest(BaseRequestDTO):
@@ -61,18 +80,18 @@ class AddTaskRequest(BaseRequestDTO):
     due_date: dt.date | None
     priority: Priority = Priority.MEDIUM
     estimated_hours: float | None = None
-
-
-class StepInputDTO(BaseDTO):
-    id: str | None = None  # None = a new step
-    title: str = ""
-    assignee_id: str | None = None
-    due_date: dt.date | None = None
-    position: int | None = None  # None = keep its place, a new one goes last
+    start_time: dt.time | None = None
+    steps: list[StepInputDTO] = []  # BR-42
+    reason: str = ""  # BR-13, for the steps and the adjustments
+    adjustments: list[PartMoveDTO] = []  # BR-47 new times of the other tasks in the way
+    allow_clash: bool = False  # BR-47 "Vẫn để trùng"
 
 
 class UpdateTaskRequest(BaseRequestDTO):
+    """With ``email``: only the mail of the task (BR-61, BR-62), the other values are not looked at."""
+
     task_id: str
+    email: EmailActionDTO | None = None
     title: str
     description: str = ""
     category: TaskCategory
@@ -87,6 +106,9 @@ class UpdateTaskRequest(BaseRequestDTO):
     steps: list[StepInputDTO] = []  # BR-42 only the steps to add or change
     removed_steps: list[str] = []
     steps_done: dict[str, bool] = {}  # step id -> ticked
+    start_time: dt.time | None = None
+    adjustments: list[PartMoveDTO] = []  # BR-47 new times of the other tasks in the way
+    allow_clash: bool = False  # BR-47 "Vẫn để trùng"
 
 
 class ChangeStatusRequest(BaseRequestDTO):
@@ -104,9 +126,15 @@ class TaskDateDTO(BaseDTO):
 class MoveTasksRequest(BaseRequestDTO):
     mode: MoveMode
     task_ids: list[str] = []
+    step_ids: list[str] = []  # BR-48
     target_date: dt.date | None = None  # PICK_DATE
+    change_time: bool = False  # PICK_DATE: also give them ``target_time`` (None = no start any more)
+    target_time: dt.time | None = None
+    target_hours: float | None = None  # BR-50 for a task that has no duration yet
     items: list[TaskDateDTO] = []  # EACH
     reason: str = ""
+    adjustments: list[PartMoveDTO] = []  # BR-47 new times of the other tasks in the way
+    allow_clash: bool = False  # BR-47 "Vẫn để trùng"
 
 
 class MoveTasksResponse(BaseResponseDTO):
@@ -143,6 +171,11 @@ class StepDTO(BaseDTO):
     is_done: bool
     done_by: str
     done_at: dt.datetime | None
+    planned_date: dt.date | None = None
+    start_time: dt.time | None = None
+    estimated_hours: float | None = None
+    time_text: str = ""
+    is_email: bool = False  # BR-61
 
 
 class DateChangeDTO(BaseDTO):
@@ -153,6 +186,9 @@ class DateChangeDTO(BaseDTO):
     new_date: dt.date
     reason: str
     is_undone: bool
+    step_title: str = ""
+    old_time: dt.time | None = None
+    new_time: dt.time | None = None
 
 
 class LinkDTO(BaseDTO):
@@ -172,9 +208,11 @@ class TaskDetailResponse(BaseResponseDTO):
     can_add_note: bool = True
     can_edit_steps: bool = False
     steps: list[StepDTO] = []
+    unplanned_hours: float = 0  # BR-46 of the steps left that have no day
     notes: list[NoteDTO]
     history: list[DateChangeDTO]
     links: list[LinkDTO]
+    email: TaskEmailDTO | None = None  # the part "Email", when a step sends one
 
 
 class AddLinkRequest(BaseRequestDTO):

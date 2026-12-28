@@ -7,7 +7,7 @@ from backend.features.so_tasks.business.board_business import BoardBusiness
 from backend.features.so_tasks.business.recurring_business import RecurringBusiness
 from backend.features.so_tasks.dto.common_dto import MessageResponse
 from backend.features.so_tasks.repositories.master_repositories import RecurringTaskRepository
-from backend.features.so_tasks.repositories.task_repositories import TaskRepository
+from backend.features.so_tasks.repositories.task_repositories import TaskRepository, TaskStepRepository
 from backend.features.so_tasks.repositories.workspace_data import load_workspace, vietnam_today
 
 
@@ -19,7 +19,9 @@ class CreateDueRecurringService(BaseService[EmptyRequest, MessageResponse]):
         board = BoardBusiness(load_workspace(), self.current_user, self.today)
         board.ensure_manager()
         items = [r for r in RecurringTaskRepository().list_all() if r.is_active]
-        tasks = RecurringBusiness(board).all_missing(items)
+        business = RecurringBusiness(board)
+        tasks = business.all_missing(items)
+        TaskStepRepository().save_many(business.steps_of(items, tasks))  # first: a task is never without its steps
         TaskRepository().save_many(tasks)
         self.logger.info("UC-15 %s active declarations, %s tasks created", len(items), len(tasks))
         message = f"Đã tạo {len(tasks)} việc định kỳ." if tasks else "Chưa có việc định kỳ nào đến lúc tạo."

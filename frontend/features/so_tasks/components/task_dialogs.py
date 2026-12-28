@@ -1,4 +1,4 @@
-"""Windows about tasks: add, detail, reason of a move, confirm a cancellation. Opened by ``render_task_dialog``."""
+"""Windows about tasks: add, detail, confirm a cancellation, and those of ``schedule_dialogs``. Opened by ``render_task_dialog``."""
 
 from collections.abc import Callable, Sequence
 
@@ -10,7 +10,6 @@ from backend.features.so_tasks.dto.task_dto import (
     AddTaskRequest,
     ChangeStatusRequest,
     GetTaskRequest,
-    MoveTasksRequest,
 )
 from frontend.core.base_page import BasePage
 from frontend.features.so_tasks.components.dialog_state import Window, open_dialog, take_dialog
@@ -22,11 +21,15 @@ from frontend.features.so_tasks.components.display import (
     md_escape,
     warnings_of,
 )
-from frontend.features.so_tasks.components.feedback import REASON_MAX, finish, guarded, plain_lines
+from frontend.features.so_tasks.components.feedback import finish, guarded, plain_lines
+from frontend.features.so_tasks.components.schedule_dialogs import clash_window, move_window, reason_window
+from frontend.features.so_tasks.components.step_table import step_table, typed_steps
+from frontend.features.so_tasks.components.submit import submit
 from frontend.features.so_tasks.components.task_detail_tabs import (
     history_tab,
     info_tab,
     links_tab,
+    mail_tab,
     notes_tab,
     step_list_tab,
 )
@@ -69,7 +72,14 @@ def _add_window(window: Window, feature: SoTasksController, options: FormOptions
         names=(options.my_name, ""),
         assign=True,
     )
+    with st.expander("Các bước (không bắt buộc)"):
+        st.caption("Mỗi dòng một bước. Có xếp ngày cho bước thì việc nằm trên Lịch theo ngày của từng bước.")
+        rows = step_table([], key=window.key("new_steps"))
     if not st.button("Lưu", type="primary", key=window.key("save")):
+        return
+    steps, wrong = typed_steps(rows)
+    if wrong:
+        st.warning(md_escape(wrong))
         return
     if fields.planned_date is None or fields.due_date is None:
         st.warning("Hãy chọn ngày kế hoạch và deadline.")
@@ -77,9 +87,7 @@ def _add_window(window: Window, feature: SoTasksController, options: FormOptions
     if fields.assignee_id is None:
         st.warning("Hãy chọn người làm.")
         return
-    result = guarded(lambda: feature.add_task(AddTaskRequest(**vars(fields))))
-    if result is not None:
-        finish(window.page, result.message)
+    submit(window.page, feature, AddTaskRequest(**vars(fields), steps=steps), in_window=True)
 
 
 @st.dialog("Chi tiết việc", width="large", icon=":material/task:", on_dismiss="rerun")
@@ -91,9 +99,13 @@ def _detail_window(window: Window, feature: SoTasksController, options: FormOpti
     if detail is None:
         return
     _detail_head(detail.task)
-    info, steps, notes, links, history = st.tabs(
-        ["Thông tin", "Các bước", "Tiến trình", "Đường dẫn", "Lịch sử đổi ngày"], key=window.key("tabs")
-    )
+    names = ["Thông tin", "Các bước", "Tiến trình", "Đường dẫn", "Lịch sử đổi ngày"]
+    if detail.email is not None:
+        names.insert(2, "Email")
+    info, steps, *mail, notes, links, history = st.tabs(names, key=window.key("tabs"))
+    for tab in mail:
+        with tab:
+            mail_tab(window, feature, detail)
     with info:
         info_tab(window, feature, detail)
     with steps:
@@ -121,22 +133,6 @@ def _detail_head(task: TaskRowDTO) -> None:
         f"Đang chờ: {md_escape(task.waiting_for)}" if task.waiting_for else "",
     ]
     st.caption(" · ".join(part for part in parts if part))
-
-
-@st.dialog("Ngày mới nằm sau deadline", icon=":material/event_busy:")
-def _reason_window(window: Window, feature: SoTasksController, options: FormOptionsDTO) -> None:
-    request: MoveTasksRequest = window.data["request"]
-    st.markdown(plain_lines(window.data["message"]))
-    reason = st.text_area("Lý do", max_chars=REASON_MAX, key=window.key("reason"))
-    with st.container(horizontal=True, gap="small"):
-        save = st.button("Dời ngày", type="primary", key=window.key("save"))
-        close = st.button("Đóng", key=window.key("close"))
-    if save:
-        result = guarded(lambda: feature.move_tasks(request.model_copy(update={"reason": reason})))
-        if result is not None:
-            finish(window.page, result.message)
-    if close:
-        st.rerun()
 
 
 @st.dialog("Hủy việc", icon=":material/cancel:")
@@ -178,7 +174,9 @@ def _steps_left_window(window: Window, feature: SoTasksController, options: Form
 WINDOWS: dict[str, WindowBody] = {
     "add": _add_window,
     "detail": _detail_window,
-    "reason": _reason_window,
+    "reason": reason_window,
+    "clash": clash_window,
+    "move": move_window,
     "cancel": _cancel_window,
     "steps_left": _steps_left_window,
 }

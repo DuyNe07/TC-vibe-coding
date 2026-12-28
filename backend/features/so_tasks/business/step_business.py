@@ -2,12 +2,17 @@
 
 import datetime as dt
 from collections.abc import Iterable
+from decimal import Decimal
 
 from backend.core.base import BaseBusiness, BaseBusinessRule
+from backend.core.exceptions import BusinessRuleViolation, InvalidInputError
 from backend.features.so_tasks.business.board_business import BoardBusiness
+from backend.features.so_tasks.business.schedule_business import DayEndRule
+from backend.features.so_tasks.business.task_rules import DurationRule, HoursRule, to_hours
 from backend.features.so_tasks.constants import STEP_TITLE_MAX, STEP_TITLE_MIN, STEPS_PER_TASK
 from backend.features.so_tasks.exceptions import StepNotFoundError, StepsLeftError
 from backend.features.so_tasks.models.checks import StepChanges, StepCheck, StepValues
+from backend.features.so_tasks.models.clock import WorkSpan
 from backend.features.so_tasks.models.entities import Task, TaskStep
 from backend.features.so_tasks.models.enums import TaskStatus
 from backend.features.so_tasks.models.views import StepSaving, StepView
@@ -36,6 +41,18 @@ class OpenForStepsRule(BaseBusinessRule[Task]):
 
     def is_satisfied_by(self, target: Task) -> bool:
         return target.is_open
+
+
+class EmailStepRule(BaseBusinessRule[tuple[TaskStep, bool]]):
+    """(the step, the tick asked for)."""
+
+    code = "BR-61"
+    message = "Bước này xong khi email đã gửi. Hãy mở phần Email."
+    field = "steps"
+
+    def is_satisfied_by(self, target: tuple[TaskStep, bool]) -> bool:
+        step, done = target
+        return not step.email_id or step.is_done == done
 
 
 class StepsLeftRule(BaseBusinessRule[tuple[Task, int]]):
@@ -77,6 +94,7 @@ class StepBusiness(BaseBusiness[StepCheck]):
                     total=total if old is None else 1,
                 )
             )
+            self._ensure_schedule(task, old, values)
             if old is None:
                 last += 1
                 added.append(self._new(task, values, last))
@@ -85,6 +103,7 @@ class StepBusiness(BaseBusiness[StepCheck]):
         lines = []
         for step_id, done in changes.done.items():
             step = self._step(kept, step_id)
+            EmailStepRule().check((step, done))
             if step.is_done == done:
                 continue  # a colleague was faster
             name = self.board.viewer.name if done else ""
@@ -92,6 +111,32 @@ class StepBusiness(BaseBusiness[StepCheck]):
             lines.append(f'{"Xong bước" if done else "Bỏ đánh dấu xong bước"} "{step.title}"')
         saved = [s for i, s in kept.items() if s != before[i]]
         return StepSaving(saved=[*saved, *added], removed=changes.removed, lines=lines)
+
+    def _ensure_schedule(self, task: Task, old: TaskStep | None, values: StepValues) -> None:
+        """BR-05, BR-22, BR-45, BR-46, BR-50, BR-54 of the day, the start and the hours of one step."""
+        HoursRule().check(to_hours(values.estimated_hours))
+        if values.planned_date is None:
+            if old is not None and old.email_id:
+                raise InvalidInputError("Bước gửi email phải có ngày làm.")
+            if values.start_time is not None:
+                raise InvalidInputError("Hãy chọn ngày làm của bước trước khi chọn giờ bắt đầu.")
+            return
+        people = (values.assignee_id,) if values.assignee_id in task.people else task.people
+        before = (old.planned_date, old.assignee_id) if old else None
+        if before != (values.planned_date, values.assignee_id or None) and (
+            refused := self.board.day_violation(people, values.planned_date)
+        ):
+            raise BusinessRuleViolation([refused])
+        now = (values.planned_date, values.start_time, to_hours(values.estimated_hours))
+        if old is None or now != (old.planned_date, old.start_time, old.estimated_hours):
+            DurationRule().check((values.start_time, values.estimated_hours))
+        if values.start_time is not None:
+            DayEndRule().check(WorkSpan(start=values.start_time, hours=values.estimated_hours))
+
+    def unplanned_hours(self, task: Task) -> float:
+        """BR-46 hours of the steps left that have no day yet."""
+        left = [s for s in self.board.steps_of(task.id) if not s.is_done and s.planned_date is None]
+        return float(sum((s.estimated_hours for s in left if s.estimated_hours), Decimal(0)))
 
     def started(self, task: Task, changes: StepChanges) -> Task | None:
         """BR-42 the first tick starts the task; None = its status stays."""
@@ -111,8 +156,13 @@ class StepBusiness(BaseBusiness[StepCheck]):
         names = {m: self.board.members[m].full_name for m in task.people if m in self.board.members}
         return [
             StepView(
-                **step.model_dump(include={"id", "title", "due_date", "done_by", "done_at"}),
+                **step.model_dump(
+                    include={"id", "title", "due_date", "done_by", "done_at", "planned_date", "start_time"}
+                ),
+                estimated_hours=float(step.estimated_hours) if step.estimated_hours else None,
+                time_text=_time_text(step),
                 is_done=step.is_done,
+                is_email=bool(step.email_id) and step.template_id in self.board.templates,
                 assignee_id=step.assignee_id if step.assignee_id in names else None,
                 assignee_name=names.get(step.assignee_id or "", ""),
                 is_late=not step.is_done and step.due_date is not None and step.due_date < self.board.today,
@@ -135,5 +185,15 @@ class StepBusiness(BaseBusiness[StepCheck]):
             "title": values.title.strip(),
             "assignee_id": values.assignee_id or None,
             "due_date": values.due_date,
+            "planned_date": values.planned_date,
+            "start_time": values.start_time,
+            "estimated_hours": to_hours(values.estimated_hours),
             "position": position if values.position is None else values.position,
         }
+
+
+def _time_text(step: TaskStep) -> str:
+    if step.start_time is None:
+        return ""
+    hours = float(step.estimated_hours) if step.estimated_hours else None
+    return WorkSpan(start=step.start_time, hours=hours).text

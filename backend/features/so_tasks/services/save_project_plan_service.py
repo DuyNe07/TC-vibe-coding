@@ -9,6 +9,7 @@ from backend.features.so_tasks.business.board_business import BoardBusiness
 from backend.features.so_tasks.business.move_business import MoveBusiness
 from backend.features.so_tasks.business.plan_business import PlanBusiness
 from backend.features.so_tasks.business.project_business import ProjectBusiness
+from backend.features.so_tasks.business.task_edit_business import TaskEditBusiness
 from backend.features.so_tasks.dto.common_dto import MessageResponse
 from backend.features.so_tasks.dto.project_dto import SaveProjectPlanRequest
 from backend.features.so_tasks.exceptions import ProjectNotFoundError
@@ -39,7 +40,9 @@ class SaveProjectPlanService(BaseService[SaveProjectPlanRequest, MessageResponse
                 old, new, reason=request.reason, viewer=board.viewer, at=now, batch=batch
             )
         ]
-        TaskRepository().save_many([*added, *(new for _, new in edited)])
+        editing = TaskEditBusiness(board)
+        given = [editing.given(new, old, now) for old, new in [*((None, t) for t in added), *edited]]  # BR-55
+        TaskRepository().save_many(given)
         if history:
             DateChangeRepository().save_many(history)
         self.logger.info("UC-12 project %s: %s added, %s changed", request.project_id, len(added), len(edited))

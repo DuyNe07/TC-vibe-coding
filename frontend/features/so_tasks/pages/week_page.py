@@ -9,10 +9,12 @@ from backend.features.so_tasks import SoTasksController
 from backend.features.so_tasks.dto.week_dto import GetWeekRequest, MonthDTO, WeekResponse
 from frontend.core.base_page import BasePage
 from frontend.core.components import empty_state, panel
+from frontend.features.so_tasks.components.dialog_state import open_dialog
 from frontend.features.so_tasks.components.display import date_text, today_vn
 from frontend.features.so_tasks.components.feedback import nonce, show_flash
 from frontend.features.so_tasks.components.filters import category_filter, chosen_member, member_filter
 from frontend.features.so_tasks.components.month_grid import month_grid
+from frontend.features.so_tasks.components.overtime_dialog import overtime_window
 from frontend.features.so_tasks.components.task_actions import task_actions
 from frontend.features.so_tasks.components.task_dialogs import add_task_button, render_task_dialog
 from frontend.features.so_tasks.components.week_grid import week_grid
@@ -57,6 +59,11 @@ class WeekPage(BasePage):
         )
         with top:
             add_task_button(self, week.options)
+            if (week.options.is_member or week.options.is_manager) and st.button(
+                "Tăng ca", icon=":material/more_time:", key=self.key("overtime")
+            ):
+                shown = week.month.first if week.month is not None else week.friday
+                open_dialog(self, "overtime", month=shown.replace(day=1))
             if week.month is not None:
                 self._month_buttons(week.month)
             else:
@@ -73,7 +80,7 @@ class WeekPage(BasePage):
         else:
             mark = f"{nonce(self)}.{week.monday:%Y%m%d}.{category.name if category else ''}.{member_id or ''}"
             self._grid(feature, week, mark)
-        render_task_dialog(self, feature, week.options)
+        render_task_dialog(self, feature, week.options, {"overtime": overtime_window})
 
     def _month_buttons(self, month: MonthDTO) -> None:
         for label, icon, day, disabled in (
@@ -118,4 +125,5 @@ class WeekPage(BasePage):
                 feature,
                 selected,
                 hint="Tick vào ô của việc cần dời ngày hoặc đổi trạng thái. Bấm vào tên việc để xem chi tiết.",
+                with_time=True,
             )

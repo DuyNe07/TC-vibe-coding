@@ -10,17 +10,17 @@ from backend.features.so_tasks.models.entities import Member, Project, Task
 from backend.features.so_tasks.models.enums import RoleCode, TaskCategory, TaskStatus
 
 # What a member may change on a task somebody else gave them (BR-08)
-PLAN_FIELDS = frozenset({"planned_date", "status", "waiting_for", "steps"})
+PLAN_FIELDS = frozenset({"planned_date", "start_time", "status", "waiting_for", "steps"})
 
 
 def self_added(viewer: Viewer, task: Task) -> bool:
-    """ "Việc tự thêm": made by its own assignee. A recurring task never is, whoever declared it."""
+    """ "Việc tự thêm": made by its own assignee; a recurring one only when they declared it for themselves (BR-56)."""
+    maker = task.declared_by if task.category == TaskCategory.RECURRING else task.created_by
     return (
         viewer.member_id is not None
         and task.assignee_id == viewer.member_id
-        and task.category != TaskCategory.RECURRING
-        and task.created_by != ""
-        and task.created_by == viewer.username
+        and maker != ""
+        and maker == viewer.username
     )
 
 
