@@ -25,6 +25,10 @@ from backend.features.woven_costing.dto.costsheet_import_dto import (
     CostsheetImportResponse,
     CostsheetImportViewResponse,
 )
+from backend.features.woven_costing.dto.customer_factor_dto import (
+    CustomerFactorListResponse,
+    SaveCustomerFactorsRequest,
+)
 from backend.features.woven_costing.dto.department_dto import (
     BulkReviewItemsRequest,
     BulkReviewRequest,
@@ -248,6 +252,7 @@ from backend.features.woven_costing.services.get_translations_service import Get
 from backend.features.woven_costing.services.import_quote_file_service import ImportQuoteFileService
 from backend.features.woven_costing.services.list_chemical_quotes_service import ListChemicalQuotesService
 from backend.features.woven_costing.services.list_costsheets_service import ListCostsheetsService
+from backend.features.woven_costing.services.list_customer_factors_service import ListCustomerFactorsService
 from backend.features.woven_costing.services.list_customers_service import ListCustomersService
 from backend.features.woven_costing.services.list_department_reviews_service import ListDepartmentReviewsService
 from backend.features.woven_costing.services.list_dyeing_jobs_service import ListDyeingJobsService
@@ -298,6 +303,7 @@ from backend.features.woven_costing.services.review_revenue_lines_service import
 from backend.features.woven_costing.services.save_chemical_blends_service import SaveChemicalBlendsService
 from backend.features.woven_costing.services.save_chemical_prices_service import SaveChemicalPricesService
 from backend.features.woven_costing.services.save_chemical_quote_service import SaveChemicalQuoteService
+from backend.features.woven_costing.services.save_customer_factors_service import SaveCustomerFactorsService
 from backend.features.woven_costing.services.save_customer_import_service import SaveCustomerImportService
 from backend.features.woven_costing.services.save_draft_service import SaveDraftService
 from backend.features.woven_costing.services.save_dyeing_job_service import SaveDyeingJobService
@@ -379,6 +385,10 @@ class WovenCostingController(BaseController):
     def save_fabric_factor(self, request: SaveFabricFactorRequest) -> MessageResponse:
         """UC-10 Quản lý hệ số theo mã hàng."""
         return SaveFabricFactorService().handle(request)
+
+    def save_customer_factors(self, request: SaveCustomerFactorsRequest) -> MessageResponse:
+        """UC-111 Quản lý hệ số theo khách hàng."""
+        return SaveCustomerFactorsService().handle(request)
 
     def save_holiday(self, request: SaveHolidayRequest) -> MessageResponse:
         """UC-11 Quản lý ngày lễ."""
@@ -486,6 +496,11 @@ class WovenCostingController(BaseController):
     def list_fabric_factors(self, request: EmptyRequest) -> FabricFactorListResponse:
         """UC-33 Xem hệ số theo mã hàng."""
         return ListFabricFactorsService().handle(request)
+
+    @cached_query
+    def list_customer_factors(self, request: EmptyRequest) -> CustomerFactorListResponse:
+        """UC-111 Xem hệ số theo khách hàng."""
+        return ListCustomerFactorsService().handle(request)
 
     @cached_query
     def list_holidays(self, request: EmptyRequest) -> HolidayListResponse:

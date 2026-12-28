@@ -15,7 +15,7 @@ from backend.features.woven_costing.constants import (
 )
 from backend.features.woven_costing.models.cost_items import CostItems
 from backend.features.woven_costing.models.enums import CostItem, FactorStage
-from backend.features.woven_costing.models.master import FabricFactor
+from backend.features.woven_costing.models.master import CustomerFactorLine, FabricFactor
 from backend.features.woven_costing.models.norm_set import (
     HcmFeatureNorm,
     HcmStageNorm,
@@ -127,6 +127,14 @@ class NormLookupBusiness(BaseBusiness[NormTables]):
             if factor.active and factor.tcfno == tcfno and factor.stage == stage and factor.effective_from <= on:
                 field = ITEM_FIELDS[factor.cost_item]
                 values[field] = values[field] * factor.multiplier + factor.addition
+        return CostItems(**values)
+
+    def apply_customer_factors(self, items: CostItems, lines: list[CustomerFactorLine]) -> CostItems:
+        """BR-224: norm of the cost item = norm x multiplier + addition of the customer line."""
+        values = items.as_dict()
+        for line in lines:
+            field = ITEM_FIELDS[line.cost_item]
+            values[field] = values[field] * line.multiplier + line.addition
         return CostItems(**values)
 
     def twist_converted(self, count: str) -> Decimal | None:

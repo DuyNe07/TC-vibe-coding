@@ -7,6 +7,7 @@ from pydantic import Field
 
 from backend.core.base import BaseDTO, BaseRequestDTO, BaseResponseDTO
 from backend.features.woven_costing.dto.common_dto import WarningDTO
+from backend.features.woven_costing.dto.customer_factor_dto import AppliedCustomerFactorsDTO
 from backend.features.woven_costing.dto.fabric_dto import FabricSpecsDTO, FabricYarnDTO
 from backend.features.woven_costing.dto.master_dto import ParameterValueDTO
 from backend.features.woven_costing.models.approval import GpConfirmation
@@ -434,6 +435,7 @@ class CostsheetResultDTO(BaseDTO):
     dyeing_lines: list[DyeingLineDTO] = Field(default_factory=list)
     profit_rows: list[ProfitRowDTO] = Field(default_factory=list)
     demand_chain: list[DemandStepDTO] = Field(default_factory=list)
+    customer_factors: AppliedCustomerFactorsDTO | None = None  # BR-224 (2026-12-25)
 
 
 class VersionDTO(BaseDTO):
