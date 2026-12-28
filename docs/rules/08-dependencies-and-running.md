@@ -39,22 +39,36 @@ Rules:
    `docs/capabilities.md`.
 3. After adding one, run `run.ps1` again (it auto-installs) or `.venv/Scripts/python.exe -m pip install -r requirements.txt`.
 
-## Server deployment (Docker)
-Everything lives in `packaging/`. `./packaging/build.sh -v <version>` builds image `tc-vibe-coding:<version>` from
-`packaging/Dockerfile` (Python 3.13, `requirements.txt`; build context = repository root). `./packaging/deploy.sh -v
-<version>` runs `packaging/docker-compose.yml`: migrates the database once (service `migrate`), recreates the 3 app
-replicas `tc-vibe-coding-1..3` (`.env`, shared `data/` volume, one `logs/` volume each, no published port), waits until
-each answers `/_stcore/script-health-check` (it runs `frontend/app.py` without a browser, so a replica nobody opened
-yet starts the clock of the scheduled jobs, and a replica whose app or database is broken is unhealthy), then recreates nginx (`packaging/nginx.conf`: sticky `ip_hash`, WebSocket) - the ONLY
-published port (80, `PORT=` to change). `build.sh ... --deploy` runs `deploy.sh` right after the build. `build.sh`
-writes `packaging/RELEASE` (version, branch, commit, built_at; git-ignored), `deploy.sh` adds `deployed_version` /
-`deployed_at` once the replicas are healthy.
-`.dockerignore` keeps `.env`, `.venv`, `data/`, `logs/` and `.git` out of the image. `run.ps1` stays the launcher on a developer PC.
+## Server deployment (Jenkins)
+- **Automatic.** Jenkins (`Jenkinsfile`) builds the image from `packaging/Dockerfile` (Python 3.13, `requirements.txt`;
+  build context = repository root) and updates the trial server when `dev` changes, the official server when `prod`
+  changes. Nobody sets a tag, starts a job in Jenkins or runs a command on a server.
+- The official server runs on Kubernetes, 3 replicas side by side on the official database.
+- Migrations run before the app is replaced; when one fails, the old version keeps running (rules 02, "Migrations and
+  releases").
+- **Nobody, the AI included, deploys by hand.** The former build / deploy scripts, the docker compose file and the nginx
+  configuration were removed: never bring them back, they would start a second official version on the same official
+  database.
+- What the app needs from the server it runs on (set outside this repository):
+  - one user always reaches the same replica (a Streamlit session lives in the RAM of one replica), WebSocket passes
+    through, uploads up to 200 MB are accepted (`maxUploadSize` in `.streamlit/config.toml`);
+  - each replica is health-checked on `/_stcore/script-health-check` (port 8501): it runs `frontend/app.py` without a
+    browser, so a replica whose app or database is broken is unhealthy, and the clock of the scheduled jobs starts even
+    when nobody has opened the app yet;
+  - `MIGRATE=0` on the replicas when a separate step already ran `scripts/migrate.py` (the image migrates at start by
+    default); the same `APP_MAIL_SECRET_KEY` on every replica (without it each one creates its own `data/mail.key`).
+- `packaging/Dockerfile` and `Jenkinsfile` are in use: never delete or rename them. `deployBranch: 'dev'` in
+  `Jenkinsfile` is the branch of the trial server; that value is right.
+- The settings of both servers are kept by the framework owner, outside this repository. New environment variable: name
+  and meaning in the Pull Request description, and the framework owner told before merging (rules 05, rule 2).
+- `.dockerignore` keeps `.env`, `.venv`, `data/`, `logs/` and `.git` out of the image. `run.ps1` stays the launcher on a
+  builder's machine.
 
 ## Configuration
 - `.env` (created from `.env.example`, git-ignored): `APP_NAME`, `APP_ENV`, `APP_LOG_LEVEL`, `APP_DATA_DIR`, `APP_PORT`,
   and the database: `POSTGRES_IP`, `POSTGRES_PORT`, `POSTGRES_DB`, `POSTGRES_USER`, `POSTGRES_PASSWORD` (empty = local
-  SQLite file `data/app.db`). Never commit the password. `APP_SESSION_HOURS` (default 12) = how long a login
+  SQLite file `data/app.db`). On a builder's machine they always point at the trial database, never at the official
+  one. Never commit the password. `APP_SESSION_HOURS` (default 12) = how long a login
   survives page reloads. `APP_MASTER_PASSWORD` = first password of the master account `u-master` (created at start
   when set; never reset afterwards). Volume caps: `APP_DB_WARN_ROWS`, `APP_EXCEL_MAX_ROWS`, `APP_TABLE_MAX_ROWS`,
   `APP_SELECT_MAX_ROWS`, `APP_EDIT_MAX_ROWS`, `APP_CHART_MAX_POINTS`, `APP_CHART_MAX_CATEGORIES`
@@ -66,9 +80,8 @@ writes `packaging/RELEASE` (version, branch, commit, built_at; git-ignored), `de
   empty = key file `data/mail.key`, never committed, never deleted), `APP_PUBLIC_URL` (address in the link at the end
   of every mail; empty = the address in the sender's browser). Mailbox passwords are never in `.env`: users and
   administrators enter them in the app.
-- Scheduled jobs (`backend/core/jobs`, rules 02 "Scheduled jobs"): `APP_JOBS_ENABLED` (default false; true ONLY in
-  the `.env` of the production server - never in a `.env` given to builders, never on a test server that shares or
-  copies the production database), `APP_JOBS_UTC_OFFSET_HOURS` (7), `APP_JOBS_POLL_SECONDS` (30). With jobs on,
+- Scheduled jobs (`backend/core/jobs`, rules 02 "Scheduled jobs"): `APP_JOBS_ENABLED` (default false; true ONLY on
+  the official server - never in a `.env` given to builders, never on the trial server), `APP_JOBS_UTC_OFFSET_HOURS` (7), `APP_JOBS_POLL_SECONDS` (30). With jobs on,
   `APP_PUBLIC_URL` is required for scheduled mails.
 - Read settings with `get_settings()` (`backend/core/config.py`). New settings go there with a default.
 - Streamlit options: `.streamlit/config.toml`.

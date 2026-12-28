@@ -269,7 +269,7 @@ class SqlRepository(BaseRepository[TEntity]):
         class ProductRepository(SqlRepository[Product]):
             pass  # table "<developer>__sample_product_import__product"; table_name = "..." replaces "product"
 
-    One database is shared by every developer: a feature's tables start with the GitHub username declared in
+    A database holds the tables of every developer: a feature's tables start with the GitHub username declared in
     ``backend/features/<key>/__init__.py`` as ``DEVELOPER = "<github username>"``.
 
     Same API as ``JsonFileRepository``. Reads come from a RAM cache of the whole table (``db.cached_table``), so a

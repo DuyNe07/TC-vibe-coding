@@ -5,7 +5,7 @@ Two kinds:
     app   the mailbox of ONE app (an administrator enters it on /admin): the server sends in the app's name
 
 The password is encrypted (Fernet) with the key of THIS installation: ``APP_MAIL_SECRET_KEY``, or a key file
-``data/mail.key`` generated on first use. Every checkout shares one database, so a row carries the fingerprint of its
+``data/mail.key`` generated on first use. Installations can share a database, so a row carries the fingerprint of its
 key (``key_id``) and an installation reads only its own rows: a mailbox saved on a laptop is never used, nor
 overwritten, by the server - it is simply entered again there.
 """

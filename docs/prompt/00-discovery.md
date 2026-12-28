@@ -42,8 +42,8 @@ tra/xuất/file mẫu), Word và PDF, lưu dữ liệu trong app (thêm/sửa/xo
 chỉ xem hoặc sửa trực tiếp, bộ lọc, ô số liệu, biểu đồ, tải lên / tải về), tính toán bằng Python (công thức, làm tròn,
 đối chiếu, tổng hợp), lấy dữ liệu từ trang web công khai (tải trang, lấy bảng, tải file trên mạng về), gửi email bằng
 hộp thư công ty (dưới tên người dùng hoặc tên ứng dụng, kèm bảng số liệu, biểu đồ và file), tự chạy theo lịch hằng
-ngày / tuần / tháng nếu ứng dụng đặt trên máy chủ (ví dụ cuối ngày tự tổng hợp rồi gửi báo cáo), và những việc
-**không** làm được (tự chạy theo lịch trên máy cá nhân hoặc nhiều lần trong ngày, nối trực tiếp ERP/SQL, tìm kiếm Google tự
+ngày / tuần / tháng ở bản chính thức (ví dụ cuối ngày tự tổng hợp rồi gửi báo cáo), và những việc
+**không** làm được (tự chạy theo lịch nhiều lần trong ngày, nối trực tiếp ERP/SQL, tìm kiếm Google tự
 động, trang cần đăng nhập hoặc chạy JavaScript, dữ liệu hàng triệu dòng).
 Stress the strongest point: dữ liệu được **lưu lại trên máy chủ của công ty** - tắt máy, đổi máy, tháng sau mở lại vẫn
 còn; nhiều người cùng xem; không phải tải lại cùng một file mỗi lần; xem lại lịch sử, so sánh với lần trước.

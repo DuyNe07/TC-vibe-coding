@@ -1,6 +1,6 @@
 # Basic checks on every Pull Request: lint + tests (scripts/check.py), then the app really starts (scripts/doctor.py).
 # No secrets, no company database: tests use throw-away SQLite, the app check uses a fresh data/app.db.
-# Build + deploy stay local (packaging/build.sh --deploy).
+# Build + deploy are done by Jenkins (Jenkinsfile): dev -> trial server, prod -> official server.
 name: checks
 
 on:

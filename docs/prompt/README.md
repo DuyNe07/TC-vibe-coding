@@ -15,7 +15,7 @@ Cursor...). Không cần sửa gì trong prompt. Nếu công cụ không cho dá
 | Khi nào | Prompt | Bạn làm gì | Kết quả |
 |---|---|---|---|
 | Có lỗi (màn hình báo lỗi, kết quả sai, app không chạy, không đăng nhập được) | [03-fix-error.md](03-fix-error.md) | Dán prompt kèm mô tả: bấm gì, màn hình hiện gì, hoặc ảnh chụp | AI tự tìm nguyên nhân thật (thư viện trên máy, file `.env`, cơ sở dữ liệu, hay lỗi trong chức năng), sửa phần được phép sửa, kiểm tra lại, và nói rõ ai cần làm gì nếu không phải lỗi của chức năng |
-| Lưu code lên GitHub, cập nhật bản mới nhất, gửi lên server | [04-sync-to-server.md](04-sync-to-server.md) | Trả lời **một lượt**: mỗi ứng dụng **(1) chỉ chạy trên máy bạn** hay **(2) chạy trên server công ty** (chạy liên tục, nhiều người dùng), mô tả ngắn, cách đăng nhập GitHub (đăng nhập sẵn trên máy, mã truy cập, hoặc tự push) | (1) AI gom mọi ứng dụng chạy trên máy của bạn vào nhánh riêng `<tên-github>_local`, lấy bản chung mới nhất (`main`), kiểm tra rồi lưu nhánh đó lên GitHub - không cần Pull Request. (2) Với từng ứng dụng: AI đặt lên bản mới nhất của nhóm (`dev`), sửa cho hợp khung sườn mới, kiểm tra, đẩy lên và **đưa link tạo Pull Request: bạn tự bấm link rồi bấm *Create pull request*** (AI không tự tạo) |
+| Lưu code lên GitHub, cập nhật bản mới nhất, gửi lên bản dùng thử | [04-sync-to-server.md](04-sync-to-server.md) | Trả lời **một lượt**: mô tả ngắn, cách đăng nhập GitHub (đăng nhập sẵn trên máy, mã truy cập, hoặc tự push). Sau đó bấm link, bấm *Create pull request*, đợi dấu kiểm tra xanh rồi bấm *Merge pull request* | Với từng ứng dụng: AI đặt lên bản mới nhất của nhóm (`dev`), sửa cho hợp khung sườn mới, kiểm tra, đẩy lên và **đưa link tạo Pull Request** (AI không tự tạo, không tự gộp). Gộp xong, bản dùng thử tự cập nhật |
 | Đưa bản dùng thử lên bản chính thức | [06-release-to-prod.md](06-release-to-prod.md) | Xác nhận mọi người đã dùng thử, bấm link rồi bấm *Create pull request* | Người phụ trách đọc và duyệt, bản chính thức tự cập nhật |
 | Muốn thêm vào một chức năng đã xong | [05-extend-feature.md](05-extend-feature.md) | AI đọc chức năng cũ, kể lại nó đang làm gì, rồi hỏi bạn muốn thêm gì. Trả lời câu hỏi, "đồng ý" ở bản tóm tắt, một lượt về giao diện | Tài liệu được cập nhật, phần mới được làm ngay trong chức năng cũ; phần cũ và dữ liệu cũ giữ nguyên |
 | Chỉ muốn đổi giao diện | [02-implement-feature.md](02-implement-feature.md) | Gõ `Đổi giao diện chức năng <tên>` rồi dán prompt 2 trong cùng tin nhắn | Chỉ giao diện thay đổi, nghiệp vụ giữ nguyên |
@@ -24,27 +24,34 @@ Cấp quyền cho người dùng không cần prompt: quản trị viên làm tr
 (chọn ứng dụng, tick màn hình cho từng người / nhóm).
 
 ## Các nhánh
-- `main`: bản ổn định để giới thiệu trên GitHub; chỉ người phụ trách khung sườn cập nhật (gộp từ `dev`).
-- `dev`: nhánh chung của nhóm = bản dùng thử trên server công ty, gộp vào qua Pull Request (người làm tự gộp khi
-  dấu kiểm tra xanh). Việc làm dở thì đừng gộp vào đây.
-- `prod`: bản chính thức; chỉ nhận toàn bộ `dev` qua Pull Request của prompt 6, người phụ trách đọc và gộp.
-- `<tên-github>_local` (ví dụ `xuan2894_local`): nhánh riêng của mỗi người, dựa trên `main`, gom **mọi ứng dụng chỉ
-  chạy trên máy người đó** để lưu code trên GitHub. Không bao giờ gộp vào `dev`, không cần Pull Request.
+Mọi ứng dụng đi **một đường duy nhất**: máy người làm → `dev` (bản dùng thử) → `prod` (bản chính thức).
 - **Mỗi chức năng một nhánh riêng ngay trong repo này** - không fork repo trên GitHub, không clone lại, không chép thư
-  mục. Ở bước 1 bạn chọn ứng dụng chạy ở đâu; ở bước 2 AI tự tạo nhánh `vibe/<tên-người-làm>-<chức-năng>-<ngàytháng>`:
-  chạy trên server -> tạo từ `dev`; chỉ chạy trên máy bạn -> tạo từ nhánh `<tên-github>_local` của bạn và làm xong thì
-  AI gộp lại vào đó (mở app ở nhánh đó là thấy mọi ứng dụng của bạn). Phát triển thêm (prompt 5) theo cùng cách.
-- Prompt 4: ứng dụng chạy trên máy -> AI lưu nhánh `<tên-github>_local` lên GitHub; ứng dụng chạy trên server -> AI
-  đưa **link** tạo Pull Request vào `dev`. **Bạn tự bấm link rồi bấm *Create pull request*** (AI không tự tạo Pull
-  Request), đợi dấu kiểm tra xanh rồi tự bấm *Merge pull request*.
+  mục. Ở bước 2 AI tự tạo nhánh `vibe/<tên-người-làm>-<chức-năng>-<ngàytháng>` từ `dev`. Phát triển thêm (prompt 5) theo
+  cùng cách. Việc làm dở hoặc chỉ thử cho biết thì để ở nhánh này, không gửi Pull Request.
+- `dev`: nhánh chung của nhóm = bản dùng thử trên server công ty, chỉ nhận qua Pull Request (không cần ai duyệt, người làm
+  tự gộp khi dấu kiểm tra xanh). Chỉ gộp thứ đã dùng được.
+- `prod`: bản chính thức; chỉ nhận **toàn bộ** `dev` qua Pull Request của prompt 6, người phụ trách đọc và gộp khi dấu
+  kiểm tra xanh.
+- `main`: không nằm trong đường đi này, chỉ người phụ trách khung sườn cập nhật. Không tạo nhánh từ `main`, không gửi Pull
+  Request vào `main`.
+- Không ai đẩy thẳng vào `main`, `dev`, `prod`.
+- Prompt 4: AI đưa **link** tạo Pull Request vào `dev`. **Bạn tự bấm link rồi bấm *Create pull request*** (AI không tự tạo
+  Pull Request), đợi dấu kiểm tra xanh rồi tự bấm *Merge pull request*. Dấu kiểm tra đỏ: dán prompt 3, rồi dán lại
+  prompt 4 để gửi lại đúng nhánh đó.
 - Prompt 6: AI đưa **link** tạo Pull Request từ `dev` lên `prod`; người phụ trách đọc và gộp.
-- Người ngoài nhóm chỉ muốn làm riêng: tạo nhánh từ `main` và nói với AI ở prompt 4 "tôi làm riêng, không theo nhóm".
+- Gộp xong thì bản dùng thử / bản chính thức **tự cập nhật**, không ai phải chạy lệnh gì trên máy chủ.
+- Sửa gấp cũng đi `dev` rồi `prod`. Cần quay bản chính thức về phiên bản cũ: báo người phụ trách khung sườn.
+- Ứng dụng chỉ một người dùng cũng đi đường này: quản trị viên cấp quyền ở `/admin`, người chưa được cấp thì không mở được.
+- **Dữ liệu:** bản dùng thử và bản chính thức có hai cơ sở dữ liệu riêng. Dữ liệu nhập và quyền cấp ở bản dùng thử không tự
+  sang bản chính thức, phải nhập và cấp lại ở đó.
+- **Lịch tự động** chỉ chạy ở bản chính thức. Muốn thử ở bản dùng thử thì bấm nút làm cùng việc đó trên màn hình.
 
 ## Lần đầu cài trên máy
 Lấy mã nguồn bản của nhóm: `git clone https://github.com/DuyNe07/TC-vibe-coding.git`, `cd TC-vibe-coding`,
 `git checkout dev` (đã có thư mục: `git checkout dev` rồi `git pull`).
 Trong PowerShell ở thư mục dự án: `Copy-Item .env.example .env`, điền các dòng `POSTGRES_*` (xin người phụ trách khung
-sườn - mọi máy dùng chung một cơ sở dữ liệu), rồi `powershell -ExecutionPolicy Bypass -File .\run.ps1`.
+sườn - máy người làm luôn dùng cơ sở dữ liệu thử, chung với bản dùng thử, không bao giờ dùng cơ sở dữ liệu của bản chính
+thức), rồi `powershell -ExecutionPolicy Bypass -File .\run.ps1`.
 
 ## Lưu ý
 - **AI bị chặn viết code cho đến bước 2** (hoặc bước sửa lỗi / gửi lên server / phát triển thêm). Trước đó AI chỉ trao

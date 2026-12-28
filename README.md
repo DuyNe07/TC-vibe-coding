@@ -8,7 +8,8 @@ Bạn không cần biết lập trình: AI đọc bộ quy tắc trong `docs/` v
 Yêu cầu: **Python 3.13** ([tải tại đây](https://www.python.org/downloads/), khi cài nhớ tick *Add python.exe to PATH*).
 Nếu máy đang có môi trường `.venv` của phiên bản Python khác, `run.ps1` sẽ tự tạo lại và cài lại thư viện.
 
-**Lần đầu: tạo file cấu hình `.env`** (mọi người dùng chung một cơ sở dữ liệu PostgreSQL của công ty):
+**Lần đầu: tạo file cấu hình `.env`** (máy người làm dùng **cơ sở dữ liệu thử**, chung với bản dùng thử; không bao giờ nối vào cơ sở
+dữ liệu của bản chính thức):
 
 ```powershell
 Copy-Item .env.example .env
@@ -21,7 +22,7 @@ vào repo vì repo công khai):
 ```
 POSTGRES_IP=<địa chỉ máy chủ>
 POSTGRES_PORT=<cổng>
-POSTGRES_DB=<tên cơ sở dữ liệu>
+POSTGRES_DB=<tên cơ sở dữ liệu thử>
 POSTGRES_USER=<tài khoản>
 POSTGRES_PASSWORD=<mật khẩu>
 ```
@@ -43,21 +44,20 @@ Dừng ứng dụng: bấm `Ctrl + C` trong cửa sổ PowerShell.
 
 Tuỳ chọn thêm vào cuối lệnh: `-Port 8600` (đổi cổng), `-NoBrowser` (không mở trình duyệt), `-Reinstall` (cài lại thư viện).
 
-### Chạy trên máy chủ bằng Docker
+### Đưa lên bản dùng thử và bản chính thức
 
-```bash
-./packaging/build.sh -v 1.2.0 --deploy   # đóng gói rồi chạy luôn (thường dùng lệnh này)
-./packaging/build.sh -v 1.2.0            # chỉ đóng gói image tc-vibe-coding:1.2.0
-./packaging/deploy.sh -v 1.2.0           # chỉ chạy (docker compose): cập nhật cơ sở dữ liệu, thay 3 bản app, khởi động lại nginx ở cổng 80
-docker compose -f packaging/docker-compose.yml ps   # xem trạng thái
-cat packaging/RELEASE                    # phiên bản mới nhất đã đóng gói / đang chạy
-```
-`packaging/RELEASE` (chỉ nằm trên máy chủ, không đưa lên git) ghi phiên bản, nhánh, commit, giờ đóng gói, và sau khi
-chạy thành công thêm `deployed_version` / `deployed_at`.
-Người dùng vào `http://<IP-máy-chủ>/home`. Máy chủ chỉ cần mở **một cổng: 80** (của nginx; đổi bằng
-`PORT=8080 ./packaging/deploy.sh -v ...`). 3 bản app `tc-vibe-coding-1..3` chạy cùng một image, cùng cơ sở dữ liệu;
-nginx giữ mỗi người dùng ở đúng một bản. Cần file `.env` (như trên) ở thư mục gốc dự án; `.env` không bao giờ được
-đóng vào image. Xem log: `docker logs -f tc-vibe-coding-1` (app), `docker logs -f tc-vibe-coding-nginx`.
+Mọi ứng dụng đi một đường duy nhất: **máy người làm → `dev` (bản dùng thử) → `prod` (bản chính thức)**.
+
+1. Làm và chạy thử trên máy, ở nhánh riêng của chức năng.
+2. Dán [prompt 4](docs/prompt/04-sync-to-server.md): AI đưa link. Bấm *Create pull request*, đợi dấu kiểm tra xanh rồi tự
+   bấm *Merge pull request*. Bản dùng thử tự cập nhật.
+3. Mọi người dùng thử.
+4. Dán [prompt 6](docs/prompt/06-release-to-prod.md): AI đưa link, bấm *Create pull request*. Người phụ trách khung sườn đọc
+   và gộp. Bản chính thức tự cập nhật.
+
+Không cần gắn tag, không cần chạy lệnh nào trên máy chủ.
+Bản dùng thử và bản chính thức có hai cơ sở dữ liệu riêng: dữ liệu nhập và quyền cấp ở bản dùng thử phải nhập và cấp lại ở
+bản chính thức. Chi tiết: [docs/prompt/README.md](docs/prompt/README.md), mục "Các nhánh".
 
 ## 2. Thêm một chức năng mới (ra lệnh cho AI, 3 lượt)
 
@@ -87,8 +87,9 @@ Dán toàn bộ [docs/prompt/03-fix-error.md](docs/prompt/03-fix-error.md) vào 
 hoặc ảnh chụp màn hình. AI sẽ tự đọc file log `logs/app.log`, tìm nguyên nhân, sửa trong phạm vi chức năng đó, chạy lại
 toàn bộ kiểm tra rồi báo lại bằng tiếng Việt.
 
-Lưu code lên GitHub (ứng dụng chỉ chạy trên máy bạn) hoặc gửi lên server công ty: dán
-[docs/prompt/04-sync-to-server.md](docs/prompt/04-sync-to-server.md). Muốn thêm vào
+Lưu code lên GitHub và gửi lên bản dùng thử: dán
+[docs/prompt/04-sync-to-server.md](docs/prompt/04-sync-to-server.md). Đưa bản dùng thử lên bản chính thức: dán
+[docs/prompt/06-release-to-prod.md](docs/prompt/06-release-to-prod.md). Muốn thêm vào
 một chức năng đã xong: dán [docs/prompt/05-extend-feature.md](docs/prompt/05-extend-feature.md) - AI đọc chức năng cũ
 rồi hỏi bạn muốn thêm gì. Danh sách đầy đủ: [docs/prompt/README.md](docs/prompt/README.md).
 
