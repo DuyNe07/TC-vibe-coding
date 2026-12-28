@@ -23,15 +23,15 @@ Mỗi dòng "Làm được" đều đã có sẵn thư viện và lớp dùng ch
 | Không làm được: sửa trực tiếp PDF, đọc PDF chỉ là ảnh chụp (scan) | - |
 
 ## 3. Lưu dữ liệu trong ứng dụng
-**Nên dùng cho hầu hết chức năng.** Với file `.env` do người phụ trách khung sườn cấp, mỗi chức năng tự tạo bảng của
-mình trên cơ sở dữ liệu chung của công ty: dữ liệu còn nguyên khi tắt máy, đổi máy, cập nhật phiên bản; nhiều người
+**Nên dùng cho hầu hết chức năng.** Mỗi chức năng tự tạo bảng của mình. Khi chạy trên máy người làm, dữ liệu chỉ nằm
+trên máy đó; muốn thử với dữ liệu chung thì đưa lên bản dùng thử. Ở bản dùng thử và bản chính thức: dữ liệu còn nguyên khi tắt máy, đổi máy, cập nhật phiên bản; nhiều người
 cùng xem; tháng sau mở lại dùng tiếp, không phải tải lại file. AI ưu tiên giải pháp có lưu dữ liệu (dữ liệu đã nhập,
 kết quả tính, trạng thái, lịch sử, danh mục dùng lại) và lưu gọn: mỗi dòng nghiệp vụ lưu một lần, số tổng hợp tính lại
 từ dữ liệu đã lưu, phân kỳ bằng một trường kỳ / trạng thái thay vì nhân bản bảng.
 
 | Làm được | Ở đâu |
 |---|---|
-| Lưu danh sách/bản ghi lâu dài (thêm, sửa, xoá, tìm, lọc) trong cơ sở dữ liệu PostgreSQL của ứng dụng | `SqlRepository` -> bảng `<github người làm>__<chức_năng>__<tên>` (dùng chung cho mọi người; bản dùng thử và bản chính thức có hai cơ sở dữ liệu riêng, dữ liệu không tự chuyển từ bản này sang bản kia) |
+| Lưu danh sách/bản ghi lâu dài (thêm, sửa, xoá, tìm, lọc) trong cơ sở dữ liệu của ứng dụng | `SqlRepository` -> bảng `<github người làm>__<chức_năng>__<tên>` (dùng chung cho mọi người; máy người làm, bản dùng thử và bản chính thức có dữ liệu riêng, không tự chuyển từ nơi này sang nơi kia) |
 | Xoá không mất dữ liệu: bản ghi bị xoá chỉ được đánh dấu (cờ xoá, ai xoá, lúc nào), có thể khôi phục / làm màn hình "Thùng rác" | `repository.delete` / `restore` / `list_deleted` |
 | Trạng thái và luồng duyệt (ví dụ Nháp -> Đã gửi -> Đã duyệt) | enum trong `models/` + quy tắc chuyển trạng thái trong `business/` |
 | Lịch sử thay đổi (ai sửa, lúc nào) nếu nghiệp vụ cần | thêm trường vào model, lấy người đang đăng nhập từ `self.current_user` |

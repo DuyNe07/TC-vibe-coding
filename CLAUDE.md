@@ -71,9 +71,11 @@ Rules of the gate:
   directly. Rules: [docs/rules/05-feature-workflow.md](docs/rules/05-feature-workflow.md) rule 2.
 - Both servers update by themselves (Jenkins) when their branch changes. Never deploy by hand and never add a deploy
   script or a docker compose file ([docs/rules/08-dependencies-and-running.md](docs/rules/08-dependencies-and-running.md)).
-- TWO databases: builders' machines and the trial server share the trial database, the official server has its own. A
-  builder's machine never connects to the official one.
-- Prefer solutions that STORE data in the shared database (the `.env` gives every feature its own tables): imported
+- A builder's machine ALWAYS keeps its data in its own SQLite file `data/app.db`; the trial server and the official
+  server each have their own PostgreSQL database, which no other machine ever connects to (no setting, no script, no
+  exception). Real shared data is tried on the trial server, after the merge into `dev`
+  ([docs/rules/02-backend-architecture.md](docs/rules/02-backend-architecture.md), "Persistence").
+- Prefer solutions that STORE data in the app database (every feature has its own tables): imported
   rows, results, statuses, history, reusable master lists - stored lean, reused by later screens and months
   ([docs/rules/05-feature-workflow.md](docs/rules/05-feature-workflow.md) rule 3).
 - ONE process: `run.ps1` (PowerShell) starts Streamlit only (no API/HTTP). Pages run business actions through
@@ -86,7 +88,7 @@ Rules of the gate:
   trial server; NO reading mailboxes, ERP/external SQL connection,
   Google search).
 - Create features ONLY with `python scripts/new_feature.py <feature_key> --title "..." --developer <github-username>
-  [--prefix <short name>]` (phase 2 only). The shared database prefixes every table of a feature with its `DEVELOPER`.
+  [--prefix <short name>]` (phase 2 only). The database prefixes every table of a feature with its `DEVELOPER`.
 - Every app MUST be registered in `backend/app_registry.py` (one line `("<prefix>", "<key>")`, added by the scaffold):
   its URLs are `/<prefix>-<app>`; an unregistered app is hidden and its backend refuses every call.
 - Stored data is never destroyed: `repository.delete()` only sets the delete flag (`is_deleted`), `restore()` undoes.

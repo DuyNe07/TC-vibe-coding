@@ -1,5 +1,6 @@
 """Typed application settings loaded from environment variables / .env (prefix ``APP_``)."""
 
+import os
 from functools import lru_cache
 from pathlib import Path
 
@@ -61,13 +62,20 @@ class Settings(BaseSettings):
     jobs_utc_offset_hours: float = 7  # the clock schedules are written in (7 = Việt Nam, no summer time)
     jobs_poll_seconds: int = 30  # how often the clock looks for a job that is due
 
-    # Database (backend/core/db.py). APP_DATABASE_URL wins; else PostgreSQL from POSTGRES_*; else data/app.db (SQLite)
+    # Database (backend/core/db.py). On a server: APP_DATABASE_URL, else PostgreSQL from POSTGRES_*. Everywhere else
+    # these are IGNORED: a builder's machine always keeps its data in its own SQLite file data/app.db.
     database_url: str = ""
     postgres_ip: str = Field("", validation_alias="POSTGRES_IP")
     postgres_port: int = Field(5432, validation_alias="POSTGRES_PORT")
     postgres_db: str = Field("", validation_alias="POSTGRES_DB")
     postgres_user: str = Field("", validation_alias="POSTGRES_USER")
     postgres_password: str = Field("", validation_alias="POSTGRES_PASSWORD")
+
+    @property
+    def on_server(self) -> bool:
+        """True only in the image built by Jenkins (packaging/Dockerfile). Read from the real environment, never from
+        ``.env``: an old ``.env`` on somebody's machine cannot reach a shared database."""
+        return os.environ.get("APP_ON_SERVER") == "1"
 
     @field_validator("data_dir", "log_dir")
     @classmethod

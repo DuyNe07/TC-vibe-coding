@@ -17,7 +17,7 @@ first pages of a fresh server on Windows, so it is off by default (`.streamlit/c
 1. Check `.venv`; create it with Python 3.13 if missing (recreate it if it uses another Python version).
 2. Install `requirements.txt` only when packages are missing or the file changed (hash stored in `.venv`).
 3. Create `.env` from `.env.example` if missing, create `data/` and `logs/`, pick a free port.
-4. Bring the database up to date: `scripts/migrate.py` (Alembic revisions, docs/rules/02 "Migrations").
+4. Bring `data/app.db` (the database of this machine) up to date: `scripts/migrate.py` (Alembic revisions, docs/rules/02 "Migrations").
 5. Start Streamlit (ONE process) and open `http://localhost:<port>/home` as soon as the server answers.
 Stop with Ctrl+C.
 
@@ -65,10 +65,11 @@ Rules:
   builder's machine.
 
 ## Configuration
-- `.env` (created from `.env.example`, git-ignored): `APP_NAME`, `APP_ENV`, `APP_LOG_LEVEL`, `APP_DATA_DIR`, `APP_PORT`,
-  and the database: `POSTGRES_IP`, `POSTGRES_PORT`, `POSTGRES_DB`, `POSTGRES_USER`, `POSTGRES_PASSWORD` (empty = local
-  SQLite file `data/app.db`). On a builder's machine they always point at the trial database, never at the official
-  one. Never commit the password. `APP_SESSION_HOURS` (default 12) = how long a login
+- `.env` (created from `.env.example`, git-ignored): `APP_NAME`, `APP_ENV`, `APP_LOG_LEVEL`, `APP_DATA_DIR`, `APP_PORT`.
+  No database setting: a builder's machine always uses `data/app.db`. `POSTGRES_IP`, `POSTGRES_PORT`, `POSTGRES_DB`,
+  `POSTGRES_USER`, `POSTGRES_PASSWORD` (or `APP_DATABASE_URL`) count only on the two servers, where the framework owner
+  sets them; in a `.env` they are ignored, delete them. `APP_ON_SERVER=1` is set by `packaging/Dockerfile` alone (read
+  from the environment, not from `.env`): never set it anywhere else. `APP_SESSION_HOURS` (default 12) = how long a login
   survives page reloads. `APP_MASTER_PASSWORD` = first password of the master account `u-master` (created at start
   when set; never reset afterwards). Volume caps: `APP_DB_WARN_ROWS`, `APP_EXCEL_MAX_ROWS`, `APP_TABLE_MAX_ROWS`,
   `APP_SELECT_MAX_ROWS`, `APP_EDIT_MAX_ROWS`, `APP_CHART_MAX_POINTS`, `APP_CHART_MAX_CATEGORIES`
@@ -87,5 +88,5 @@ Rules:
 - Streamlit options: `.streamlit/config.toml`.
 
 ## Runtime folders (git-ignored)
-- `data/<feature_key>/` - files written by features (`data/app.db` when no PostgreSQL is configured).
+- `data/<feature_key>/` - files written by features (`data/app.db` = the database of this machine).
 - `logs/app.log` - application log (see 09).

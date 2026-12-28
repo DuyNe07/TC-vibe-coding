@@ -39,10 +39,10 @@ and rule A.0 of `00-golden-rules.md`.
    - **The servers update by themselves** after a merge: no tag, no button, no command
      (`08-dependencies-and-running.md`, "Server deployment"). Migration rules: `02-backend-architecture.md`,
      "Migrations and releases".
-3. **Store data by default (the app database).** With the `.env` from the framework owner, every feature may create
-   its own tables in the company PostgreSQL database (`SqlRepository`, tables prefixed by its `DEVELOPER`). There are two:
-   the trial database (builders' machines + trial server) and the official one (official server only); rows and rights do
-   not travel from the first to the second. Data kept
+3. **Store data by default (the app database).** Every feature may create its own tables
+   (`SqlRepository`, tables prefixed by its `DEVELOPER`). A builder's machine has its own `data/app.db`, the trial server
+   and the official server each have their own database; rows and rights do not travel between them
+   (`02-backend-architecture.md`, "Persistence"). To try with shared data, merge into `dev` and use the trial server. Data kept
    there survives restarts, machines and versions - this is what makes an app worth opening every day. So when you
    design a feature, prefer solutions that save: imported Excel rows, calculation results, statuses, history (ai, lúc
    nào), master lists (danh mục) that later screens and later months reuse instead of uploading the same file again.

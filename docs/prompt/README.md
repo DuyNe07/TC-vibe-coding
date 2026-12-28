@@ -14,7 +14,7 @@ Cursor...). Không cần sửa gì trong prompt. Nếu công cụ không cho dá
 ## Khi đã có chức năng
 | Khi nào | Prompt | Bạn làm gì | Kết quả |
 |---|---|---|---|
-| Có lỗi (màn hình báo lỗi, kết quả sai, app không chạy, không đăng nhập được) | [03-fix-error.md](03-fix-error.md) | Dán prompt kèm mô tả: bấm gì, màn hình hiện gì, hoặc ảnh chụp | AI tự tìm nguyên nhân thật (thư viện trên máy, file `.env`, cơ sở dữ liệu, hay lỗi trong chức năng), sửa phần được phép sửa, kiểm tra lại, và nói rõ ai cần làm gì nếu không phải lỗi của chức năng |
+| Có lỗi (màn hình báo lỗi, kết quả sai, app không chạy, không đăng nhập được) | [03-fix-error.md](03-fix-error.md) | Dán prompt kèm mô tả: bấm gì, màn hình hiện gì, hoặc ảnh chụp | AI tự tìm nguyên nhân thật (thư viện trên máy, dữ liệu trên máy, hay lỗi trong chức năng), sửa phần được phép sửa, kiểm tra lại, và nói rõ ai cần làm gì nếu không phải lỗi của chức năng |
 | Lưu code lên GitHub, cập nhật bản mới nhất, gửi lên bản dùng thử | [04-sync-to-server.md](04-sync-to-server.md) | Trả lời **một lượt**: mô tả ngắn, cách đăng nhập GitHub (đăng nhập sẵn trên máy, mã truy cập, hoặc tự push). Sau đó bấm link, bấm *Create pull request*, đợi dấu kiểm tra xanh rồi bấm *Merge pull request* | Với từng ứng dụng: AI đặt lên bản mới nhất của nhóm (`dev`), sửa cho hợp khung sườn mới, kiểm tra, đẩy lên và **đưa link tạo Pull Request** (AI không tự tạo, không tự gộp). Gộp xong, bản dùng thử tự cập nhật |
 | Đưa bản dùng thử lên bản chính thức | [06-release-to-prod.md](06-release-to-prod.md) | Xác nhận mọi người đã dùng thử, bấm link rồi bấm *Create pull request* | Người phụ trách đọc và duyệt, bản chính thức tự cập nhật |
 | Muốn thêm vào một chức năng đã xong | [05-extend-feature.md](05-extend-feature.md) | AI đọc chức năng cũ, kể lại nó đang làm gì, rồi hỏi bạn muốn thêm gì. Trả lời câu hỏi, "đồng ý" ở bản tóm tắt, một lượt về giao diện | Tài liệu được cập nhật, phần mới được làm ngay trong chức năng cũ; phần cũ và dữ liệu cũ giữ nguyên |
@@ -42,16 +42,17 @@ Mọi ứng dụng đi **một đường duy nhất**: máy người làm → `d
 - Gộp xong thì bản dùng thử / bản chính thức **tự cập nhật**, không ai phải chạy lệnh gì trên máy chủ.
 - Sửa gấp cũng đi `dev` rồi `prod`. Cần quay bản chính thức về phiên bản cũ: báo người phụ trách khung sườn.
 - Ứng dụng chỉ một người dùng cũng đi đường này: quản trị viên cấp quyền ở `/admin`, người chưa được cấp thì không mở được.
-- **Dữ liệu:** bản dùng thử và bản chính thức có hai cơ sở dữ liệu riêng. Dữ liệu nhập và quyền cấp ở bản dùng thử không tự
-  sang bản chính thức, phải nhập và cấp lại ở đó.
+- **Dữ liệu:** có ba nơi riêng: máy của bạn, bản dùng thử, bản chính thức. App chạy trên máy bạn chỉ lưu vào máy bạn, không
+  ai khác thấy. Muốn thử với dữ liệu chung thì gộp vào `dev` rồi mở bản dùng thử (địa chỉ xin người phụ trách khung sườn). Dữ
+  liệu nhập và quyền cấp ở nơi này không tự sang nơi khác, phải nhập và cấp lại.
 - **Lịch tự động** chỉ chạy ở bản chính thức. Muốn thử ở bản dùng thử thì bấm nút làm cùng việc đó trên màn hình.
 
 ## Lần đầu cài trên máy
 Lấy mã nguồn bản của nhóm: `git clone https://github.com/DuyNe07/TC-vibe-coding.git`, `cd TC-vibe-coding`,
 `git checkout dev` (đã có thư mục: `git checkout dev` rồi `git pull`).
-Trong PowerShell ở thư mục dự án: `Copy-Item .env.example .env`, điền các dòng `POSTGRES_*` (xin người phụ trách khung
-sườn - máy người làm luôn dùng cơ sở dữ liệu thử, chung với bản dùng thử, không bao giờ dùng cơ sở dữ liệu của bản chính
-thức), rồi `powershell -ExecutionPolicy Bypass -File .\run.ps1`.
+Trong PowerShell ở thư mục dự án: `powershell -ExecutionPolicy Bypass -File .\run.ps1`. Không cần điền gì thêm: app
+tự tạo nơi lưu dữ liệu trên máy. Máy đã cài từ trước: file `.env` cũ còn các dòng `POSTGRES_*` thì xoá các dòng đó đi (app
+đã bỏ qua chúng).
 
 ## Lưu ý
 - **AI bị chặn viết code cho đến bước 2** (hoặc bước sửa lỗi / gửi lên server / phát triển thêm). Trước đó AI chỉ trao

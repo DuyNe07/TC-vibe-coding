@@ -15,8 +15,8 @@ without losing a single stored row. The user is NOT a programmer: simple Vietnam
    never edit a test to accommodate the extension - add new ones.
 2. **IDs only grow.** New use cases / rules / criteria take the next free number (`UC-07`, `BR-15`, `AC-21`...). Never
    renumber or reuse an ID; a removed item is marked `(bỏ từ <yyyy-mm-dd>)`, not deleted.
-3. **Stored data stays.** Every builder's machine and the trial server share one trial database, the official server has
-   its own, and during an update the old version still runs on the migrated data: new fields get defaults, a renamed /
+3. **Stored data stays.** This machine, the trial server and the official server each have their own
+   database, and during an update the old version still runs on the migrated data: new fields get defaults, a renamed /
    removed field or a changed format needs a migration revision and the old field goes only in a later release
    (`docs/rules/02-backend-architecture.md`, "Migrations and releases"), deleting = the delete flag. Never delete rows, tables,
    `data/<key>/`.

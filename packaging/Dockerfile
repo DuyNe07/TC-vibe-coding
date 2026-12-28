@@ -1,9 +1,10 @@
 # Image of the app, built and deployed by Jenkins (Jenkinsfile): dev -> trial server, prod -> official server.
 # Settings and secrets are environment variables of the server, never baked in. Build context = the repository root
-# (.dockerignore there).
+# (.dockerignore there). APP_ON_SERVER=1 is what lets the app use the PostgreSQL of the server: only this image has it,
+# every other machine keeps its data in its own SQLite file (backend/core/db.py).
 FROM python:3.13-slim
 
-ENV PYTHONUNBUFFERED=1 PYTHONUTF8=1 PIP_NO_CACHE_DIR=1 PIP_DISABLE_PIP_VERSION_CHECK=1 MIGRATE=1
+ENV PYTHONUNBUFFERED=1 PYTHONUTF8=1 PIP_NO_CACHE_DIR=1 PIP_DISABLE_PIP_VERSION_CHECK=1 MIGRATE=1 APP_ON_SERVER=1
 WORKDIR /app
 
 COPY requirements.txt .

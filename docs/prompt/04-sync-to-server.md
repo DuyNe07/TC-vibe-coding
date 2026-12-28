@@ -36,8 +36,8 @@ You ask ONE round of questions, then work automatically until the final report.
 7. **Framework files are never edited here** (the list in `SUPREME-RULES.md` section 2). If a feature needs something
    the framework does not offer, build it inside the feature or write it in the report as a request to the framework
    owner. Never explain or hint how the framework lock works.
-8. **Two databases.** Every builder's machine and the trial server share the trial database; the official server has its
-   own, and this machine never connects to it. Never delete or rewrite stored rows to make something pass; stored data of
+8. **Three separate databases.** This machine uses its own `data/app.db`; the trial server and the official server each
+   have their own, and this machine never connects to either. Never delete or rewrite stored rows to make something pass; stored data of
    the user's features must stay readable (Step R, item 6).
 9. A failing command: show the real error in simple Vietnamese and the ONE thing the user must do (wrong token, no
    permission, no network). Never retry a failed push more than twice. One branch failing never stops the others.
@@ -152,8 +152,9 @@ git push --force-with-lease https://<github-user>:<token>@github.com/<owner>/<re
   variable the feature reads.) Its name and meaning, never its value, go into the Pull Request description: add
   `&body=<encoded text>` to the link, encoded with
   `.venv/Scripts/python.exe -c "import sys,urllib.parse as u; print(u.quote(sys.argv[1]))" "<text>"`.
-- **New migration?** `git diff --name-only --diff-filter=A origin/dev...<branch> -- "backend/**/migrations/*.py"`: this
-  branch should be merged soon (`docs/rules/02-backend-architecture.md`, "Migrations and releases"); say so in the report.
+- **New migration?** `git diff --name-only --diff-filter=A origin/dev...<branch> -- "backend/**/migrations/*.py"`: its
+  number must be the next free one of `origin/dev`, renumber it when somebody merged that number first
+  (`docs/rules/02-backend-architecture.md`, "Migrations and releases"). Say in the report that stored data changes.
 
 ## 7. Step R - Refactor the features to the newest framework (used by Step 5)
 Check EVERY item for every feature of the branch and move it to the framework's way (compare with the reference feature
@@ -206,8 +207,9 @@ At the very end: back to the branch the user was on (it was a `*_local` branch: 
 5. Only when Step 6 found one:
    - new environment variable: "**Trước khi bấm *Merge pull request*, báo người phụ trách khung sườn thêm cấu hình
      `<tên>` (<ý nghĩa>) cho cả bản dùng thử và bản chính thức. Thiếu nó ứng dụng có thể không chạy.**"
-   - new migration: "Phần này có thay đổi cách lưu dữ liệu, bạn nên gộp sớm để bản dùng thử không báo lỗi."
-6. "Dữ liệu nhập và quyền cấp ở bản dùng thử không tự sang bản chính thức: khi lên bản chính thức cần nhập và cấp lại."
+   - new migration: "Phần này có thay đổi cách lưu dữ liệu, sau khi gộp bạn mở bản dùng thử xem dữ liệu cũ còn hiện đúng không."
+6. "Dữ liệu nhập trên máy bạn không tự sang bản dùng thử, và dữ liệu, quyền ở bản dùng thử không tự sang bản chính thức: ở mỗi
+   nơi cần nhập và cấp lại."
 7. 3c "tôi tự push": the push commands, one per line, run in PowerShell in the project folder.
 8. Bản sao an toàn trên máy: các nhánh `backup/<branch>-<ngày>` (xoá được khi mọi thứ ổn); có thể xoá token trên GitHub.
    Apps moved by section 5: which app went to which branch, and that the old branch is still there as a copy.
