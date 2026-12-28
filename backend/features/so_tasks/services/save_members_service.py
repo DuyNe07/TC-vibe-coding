@@ -21,7 +21,7 @@ class SaveMembersService(BaseService[SaveMembersRequest, MessageResponse]):
     def execute(self, request: SaveMembersRequest) -> MessageResponse:
         board = BoardBusiness(load_workspace(), self.current_user, self.today)
         board.ensure_manager()
-        open_items = Counter(t.assignee_id for t in board.data.tasks if t.is_open)
+        open_items = Counter(person for t in board.data.tasks if t.is_open for person in t.people)
         open_items.update(r.assignee_id for r in RecurringTaskRepository().list_all() if r.is_active)
         owned = Counter(p.owner_id for p in board.data.projects if p.owner_id and p.status == ProjectStatus.ACTIVE)
         rows = [

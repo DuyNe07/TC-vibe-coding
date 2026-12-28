@@ -41,7 +41,8 @@ class WeekBusiness(BaseBusiness[Task]):
         cells: dict[tuple[str, dt.date], list[Task]] = {}
         for task in self.board.day.ordered(self.board.data.tasks):
             if not task.is_cancelled:
-                cells.setdefault((task.assignee_id, task.planned_date), []).append(task)
+                for person_id in task.people:
+                    cells.setdefault((person_id, task.planned_date), []).append(task)
         today = self.board.today
         names = {h.date: h.name for h in self.board.data.holidays}
         return WeekView(
@@ -68,7 +69,7 @@ class WeekBusiness(BaseBusiness[Task]):
         people = {m.id for m in self.people(member_id)}
         by_day: dict[dt.date, list[Task]] = {}
         for task in self.board.day.ordered(self.board.data.tasks):
-            if task.assignee_id in people and not task.is_cancelled and category in (None, task.category):
+            if people & set(task.people) and not task.is_cancelled and category in (None, task.category):
                 by_day.setdefault(task.planned_date, []).append(task)
         names = {h.date: h.name for h in self.board.data.holidays}
         monday = first - dt.timedelta(days=first.weekday())

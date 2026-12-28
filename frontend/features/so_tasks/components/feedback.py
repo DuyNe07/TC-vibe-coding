@@ -15,6 +15,7 @@ from frontend.features.so_tasks.components.display import md_escape
 T = TypeVar("T")
 
 REASON_REQUIRED = "REASON_REQUIRED"  # code of the backend error that asks for a reason (BR-13)
+STEPS_LEFT = "STEPS_LEFT"  # code of the backend error that asks "finish anyway?" (BR-42)
 REASON_MAX = 500
 WRONG_INPUT = "Thông tin nhập chưa đúng. Hãy kiểm tra lại các ô vừa nhập."
 

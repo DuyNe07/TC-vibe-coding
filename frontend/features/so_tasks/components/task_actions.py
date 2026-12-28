@@ -12,6 +12,7 @@ from frontend.core.base_page import BasePage
 from frontend.features.so_tasks.components.dialog_state import open_dialog
 from frontend.features.so_tasks.components.display import DATE_FORMAT
 from frontend.features.so_tasks.components.feedback import (
+    STEPS_LEFT,
     attempt,
     finish,
     guarded,
@@ -46,9 +47,22 @@ def task_actions(
         open_dialog(page, "cancel", task_ids=ids, titles=[t.title for t in selected])
     elif status is not None:
         request = ChangeStatusRequest(task_ids=ids, status=status, waiting_for=waiting_for)
-        result = guarded(lambda: feature.change_status(request))
-        if result is not None:
-            finish(page, result.message)
+        change_status(page, feature, request)
+
+
+def change_status(
+    page: BasePage, feature: SoTasksController, request: ChangeStatusRequest, *, in_window: bool = False
+) -> None:
+    """Asks first when steps are left (BR-42). ``in_window``: called from an open window, which gives way."""
+    result, problem = attempt(lambda: feature.change_status(request))
+    if result is not None:
+        finish(page, result.message)
+    if problem is None or problem.code != STEPS_LEFT:
+        show_problem(problem)
+        return
+    open_dialog(page, "steps_left", request=request, message=problem.message)
+    if in_window:
+        st.rerun()
 
 
 def undo_button(page: BasePage, *, key: str, disabled: bool = False) -> bool:

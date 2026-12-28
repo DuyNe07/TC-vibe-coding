@@ -23,7 +23,13 @@ from frontend.features.so_tasks.components.display import (
     warnings_of,
 )
 from frontend.features.so_tasks.components.feedback import REASON_MAX, finish, guarded, plain_lines
-from frontend.features.so_tasks.components.task_detail_tabs import history_tab, info_tab, links_tab, notes_tab
+from frontend.features.so_tasks.components.task_detail_tabs import (
+    history_tab,
+    info_tab,
+    links_tab,
+    notes_tab,
+    step_list_tab,
+)
 from frontend.features.so_tasks.components.task_fields import EVERY_FIELD, TaskFields, task_fields
 
 NAMES_SHOWN = 10
@@ -85,9 +91,13 @@ def _detail_window(window: Window, feature: SoTasksController, options: FormOpti
     if detail is None:
         return
     _detail_head(detail.task)
-    info, links, notes, history = st.tabs(["Thông tin", "Đường dẫn", "Ghi chú", "Lịch sử đổi ngày"])
+    info, steps, notes, links, history = st.tabs(
+        ["Thông tin", "Các bước", "Tiến trình", "Đường dẫn", "Lịch sử đổi ngày"], key=window.key("tabs")
+    )
     with info:
         info_tab(window, feature, detail)
+    with steps:
+        step_list_tab(window, feature, detail)
     with links:
         links_tab(window, feature, detail)
     with notes:
@@ -148,9 +158,27 @@ def _cancel_window(window: Window, feature: SoTasksController, options: FormOpti
         st.rerun()
 
 
+@st.dialog("Còn bước chưa xong", icon=":material/checklist:")
+def _steps_left_window(window: Window, feature: SoTasksController, options: FormOptionsDTO) -> None:
+    """BR-42."""
+    request: ChangeStatusRequest = window.data["request"]
+    st.markdown(plain_lines(window.data["message"]))
+    st.caption("Các bước này vẫn được giữ là chưa xong.")
+    with st.container(horizontal=True, gap="small"):
+        yes = st.button("Vẫn kết thúc việc", type="primary", key=window.key("yes"))
+        no = st.button("Không", key=window.key("no"))
+    if yes:
+        result = guarded(lambda: feature.change_status(request.model_copy(update={"leave_steps": True})))
+        if result is not None:
+            finish(window.page, result.message)
+    if no:
+        st.rerun()
+
+
 WINDOWS: dict[str, WindowBody] = {
     "add": _add_window,
     "detail": _detail_window,
     "reason": _reason_window,
     "cancel": _cancel_window,
+    "steps_left": _steps_left_window,
 }

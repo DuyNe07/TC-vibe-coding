@@ -35,7 +35,7 @@ def _day(page: BasePage, day: MonthDayDTO, show_person: bool) -> None:
 
 
 def _task(page: BasePage, task: TaskRowDTO, show_person: bool) -> None:
-    label = md_escape(f"{task.assignee_name}: {task.title}" if show_person else task.title)
+    label = md_escape(f"{task.people_names}: {task.title}" if show_person else task.title)
     if task.status == TaskStatus.DONE:
         label = f"~~{label}~~"
     color = "red" if is_red(task) else CATEGORY_COLORS[task.category]

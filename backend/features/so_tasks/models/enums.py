@@ -29,6 +29,7 @@ class Priority(StrEnum):
 
 class RepeatKind(StrEnum):
     MONTHLY = "Hằng tháng"
+    WORKING_DAY = "Ngày làm việc trong tháng"  # BR-44, see RecurringTask.kind
     WEEKLY = "Hằng tuần"
 
 

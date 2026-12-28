@@ -10,6 +10,7 @@ from backend.features.so_tasks.models.entities import (
     Project,
     RecurringTask,
     Task,
+    TaskStep,
 )
 from backend.features.so_tasks.models.enums import (
     Priority,
@@ -27,6 +28,7 @@ class Workspace(BaseValueObject):
     projects: list[Project] = []
     tasks: list[Task] = []
     changes: list[DateChange] = []
+    steps: list[TaskStep] = []
     holidays: list[Holiday] = []
 
 
@@ -36,6 +38,26 @@ class NamedOption(BaseValueObject):
     username: str = ""
     is_lead: bool = False  # a member: Trưởng phòng / Trưởng team
     can_assign: bool = False  # a project: the viewer gives its tasks to others (BR-39)
+
+
+class StepView(BaseValueObject):
+    id: str
+    title: str
+    assignee_id: str | None
+    assignee_name: str
+    due_date: dt.date | None
+    is_late: bool
+    is_done: bool
+    done_by: str
+    done_at: dt.datetime | None
+
+
+class StepSaving(BaseValueObject):
+    """What to store after the changes of the steps of one task."""
+
+    saved: list[TaskStep]
+    removed: list[str]
+    lines: list[str]  # for the progress log (BR-43)
 
 
 class FormOptions(BaseValueObject):
@@ -60,6 +82,8 @@ class TaskView(BaseValueObject):
     project_name: str
     assignee_id: str
     assignee_name: str
+    co_worker_ids: list[str]
+    people_names: str  # "An, Bình, Chi", the person in charge first
     created_by_name: str
     planned_date: dt.date
     due_date: dt.date
@@ -76,6 +100,9 @@ class TaskView(BaseValueObject):
     can_edit_all: bool
     can_edit_plan: bool
     can_cancel: bool
+    step_count: int
+    steps_done: int
+    next_step: str  # the first one that is not done
 
 
 class GroupView(BaseValueObject):

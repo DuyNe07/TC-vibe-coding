@@ -9,7 +9,11 @@ from backend.features.so_tasks.repositories.master_repositories import (
     MemberRepository,
     ProjectRepository,
 )
-from backend.features.so_tasks.repositories.task_repositories import DateChangeRepository, TaskRepository
+from backend.features.so_tasks.repositories.task_repositories import (
+    DateChangeRepository,
+    TaskRepository,
+    TaskStepRepository,
+)
 
 
 def load_workspace() -> Workspace:
@@ -18,6 +22,7 @@ def load_workspace() -> Workspace:
         projects=ProjectRepository().list_all(),
         tasks=TaskRepository().list_all(),
         changes=DateChangeRepository().list_all(),
+        steps=TaskStepRepository().list_all(),
         holidays=HolidayRepository().list_all(),
     )
 

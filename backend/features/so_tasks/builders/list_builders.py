@@ -52,8 +52,8 @@ class RecurringListBuilder(BaseBuilder[RecurringListResponse]):
             "title",
             "description",
             "assignee_id",
-            "repeat",
             "due_day",
+            "due_working_day",
             "due_weekday",
             "priority",
             "is_active",
@@ -63,6 +63,7 @@ class RecurringListBuilder(BaseBuilder[RecurringListResponse]):
             items=[
                 RecurringRowDTO(
                     **view.item.model_dump(include=fields),
+                    repeat=view.item.kind,
                     estimated_hours=float(view.item.estimated_hours) if view.item.estimated_hours else None,
                     assignee_name=view.assignee_name,
                     next_due_date=view.next_due_date,

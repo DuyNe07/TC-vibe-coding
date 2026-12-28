@@ -72,7 +72,7 @@ class OverviewFileBuilder(BaseBuilder[FileDownloadDTO]):
     @staticmethod
     def _task_row(view: TaskView) -> dict[str, Any]:
         return {
-            "Người làm": view.assignee_name,
+            "Người làm": view.people_names,
             "Tên việc": view.title,
             "Phân loại": view.category.value,
             "Dự án": view.project_name,

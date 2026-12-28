@@ -73,4 +73,6 @@ class RecurringPage(BasePage):
 def _repeat_text(item: RecurringRowDTO) -> str:
     if item.repeat == RepeatKind.WEEKLY and item.due_weekday is not None:
         return f"{item.due_weekday.value} hằng tuần"
+    if item.repeat == RepeatKind.WORKING_DAY:
+        return f"Ngày làm việc thứ {item.due_working_day} hằng tháng"
     return f"Ngày {item.due_day} hằng tháng"

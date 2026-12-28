@@ -73,6 +73,7 @@ class PlanRowDTO(BaseDTO):
     task_id: str | None = None  # None = a new row
     title: str | None = None
     assignee_id: str | None = None
+    co_worker_ids: list[str] | None = None  # BR-41, None = not said: they stay as they are
     planned_date: dt.date | None = None
     due_date: dt.date | None = None
     priority: Priority | None = None  # None on a new row = Trung bình

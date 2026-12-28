@@ -56,10 +56,19 @@ class AddTaskRequest(BaseRequestDTO):
     category: TaskCategory
     project_id: str | None = None
     assignee_id: str | None = None  # None = me
+    co_worker_ids: list[str] | None = None  # BR-41, None = not said: they stay as they are
     planned_date: dt.date | None
     due_date: dt.date | None
     priority: Priority = Priority.MEDIUM
     estimated_hours: float | None = None
+
+
+class StepInputDTO(BaseDTO):
+    id: str | None = None  # None = a new step
+    title: str = ""
+    assignee_id: str | None = None
+    due_date: dt.date | None = None
+    position: int | None = None  # None = keep its place, a new one goes last
 
 
 class UpdateTaskRequest(BaseRequestDTO):
@@ -73,13 +82,18 @@ class UpdateTaskRequest(BaseRequestDTO):
     due_date: dt.date | None
     priority: Priority
     estimated_hours: float | None = None
+    co_worker_ids: list[str] | None = None  # BR-41, None = not said: they stay as they are
     reason: str = ""
+    steps: list[StepInputDTO] = []  # BR-42 only the steps to add or change
+    removed_steps: list[str] = []
+    steps_done: dict[str, bool] = {}  # step id -> ticked
 
 
 class ChangeStatusRequest(BaseRequestDTO):
     task_ids: list[str]
     status: TaskStatus
     waiting_for: str = ""
+    leave_steps: bool = False  # BR-42: finish although some steps are not done
 
 
 class TaskDateDTO(BaseDTO):
@@ -116,6 +130,19 @@ class NoteDTO(BaseDTO):
     author: str
     written_at: dt.datetime
     content: str
+    is_auto: bool = False
+
+
+class StepDTO(BaseDTO):
+    id: str
+    title: str
+    assignee_id: str | None
+    assignee_name: str
+    due_date: dt.date | None
+    is_late: bool
+    is_done: bool
+    done_by: str
+    done_at: dt.datetime | None
 
 
 class DateChangeDTO(BaseDTO):
@@ -143,6 +170,8 @@ class TaskDetailResponse(BaseResponseDTO):
     task: TaskRowDTO
     can_add_link: bool
     can_add_note: bool = True
+    can_edit_steps: bool = False
+    steps: list[StepDTO] = []
     notes: list[NoteDTO]
     history: list[DateChangeDTO]
     links: list[LinkDTO]
