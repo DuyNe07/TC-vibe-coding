@@ -1,11 +1,16 @@
 """Views of the business layer -> DTOs of the task screens, and requests -> typed values."""
 
+from collections.abc import Sequence
+
 from backend.core.base import BaseBuilder
+from backend.features.so_tasks.builders.email_builders import TaskEmailBuilder
 from backend.features.so_tasks.dto.common_dto import (
     FormOptionsDTO,
     MemberOptionDTO,
+    OvertimeDTO,
     PersonTodayDTO,
     ProjectOptionDTO,
+    RiskDTO,
     TaskRowDTO,
 )
 from backend.features.so_tasks.dto.project_dto import PlanRowDTO
@@ -16,6 +21,7 @@ from backend.features.so_tasks.dto.task_dto import (
     LinkDTO,
     MyTasksResponse,
     NoteDTO,
+    StepDTO,
     TaskDetailResponse,
     TaskGroupDTO,
     UpdateTaskRequest,
@@ -36,7 +42,11 @@ from backend.features.so_tasks.models.views import (
     FormOptions,
     GroupView,
     MonthView,
+    OvertimeView,
     PersonToday,
+    RiskView,
+    StepView,
+    TaskEmailView,
     TaskView,
     WeekView,
 )
@@ -57,9 +67,13 @@ class FormOptionsBuilder(BaseBuilder[FormOptionsDTO]):
     def build(self) -> FormOptionsDTO:
         options = self.options
         return FormOptionsDTO(
-            **options.model_dump(exclude={"members", "projects"}),
-            members=[MemberOptionDTO(id=m.id, username=m.username, full_name=m.name) for m in options.members],
-            projects=[ProjectOptionDTO(id=p.id, name=p.name) for p in options.projects],
+            **options.model_dump(exclude={"members", "projects", "overtime"}),
+            overtime=[OvertimeDTO(**o.model_dump()) for o in options.overtime],
+            members=[
+                MemberOptionDTO(id=m.id, username=m.username, full_name=m.name, is_lead=m.is_lead)
+                for m in options.members
+            ],
+            projects=[ProjectOptionDTO(id=p.id, name=p.name, can_assign=p.can_assign) for p in options.projects],
         )
 
 
@@ -83,6 +97,7 @@ class MyTasksResponseBuilder(BaseBuilder[MyTasksResponse]):
         order: list[str],
         summary: BoardSummary,
         people: list[PersonToday],
+        risks: Sequence[RiskView] = (),
     ) -> None:
         self.options = options
         self.notice = notice
@@ -90,6 +105,7 @@ class MyTasksResponseBuilder(BaseBuilder[MyTasksResponse]):
         self.order = order
         self.summary = summary
         self.people = people
+        self.risks = risks
 
     def build(self) -> MyTasksResponse:
         groups = [TaskGroupBuilder(group).build() for group in self.groups]
@@ -100,6 +116,7 @@ class MyTasksResponseBuilder(BaseBuilder[MyTasksResponse]):
             groups=groups,
             tasks=[rows[task_id] for task_id in self.order],
             summary=BoardSummaryDTO(**self.summary.model_dump()),
+            risks=[RiskDTO(**r.model_dump()) for r in self.risks],
             people=[
                 PersonTodayDTO(
                     **person.model_dump(exclude={"tasks"}),
@@ -141,6 +158,7 @@ class PlanRowBuilder(BaseBuilder[PlanRow]):
                 category=TaskCategory.PROJECT,
                 project_id=self.project_id,
                 assignee_id=row.assignee_id,
+                co_worker_ids=row.co_worker_ids,
                 planned_date=row.planned_date,
                 due_date=row.due_date,
                 priority=row.priority or (self.stored.priority if self.stored else Priority.MEDIUM),
@@ -162,8 +180,12 @@ class TaskDetailBuilder(BaseBuilder[TaskDetailResponse]):
         *,
         can_add_link: bool,
         can_add_note: bool,
+        can_edit_steps: bool,
+        steps: list[StepView],
+        unplanned_hours: float,
         removable: set[str],
         web: set[str],
+        email: TaskEmailView | None = None,
     ) -> None:
         self.options = options
         self.task = task
@@ -172,8 +194,12 @@ class TaskDetailBuilder(BaseBuilder[TaskDetailResponse]):
         self.links = links
         self.can_add_link = can_add_link
         self.can_add_note = can_add_note
+        self.can_edit_steps = can_edit_steps
+        self.steps = steps
+        self.unplanned_hours = unplanned_hours
         self.removable = removable
         self.web = web
+        self.email = email
 
     def build(self) -> TaskDetailResponse:
         return TaskDetailResponse(
@@ -181,11 +207,30 @@ class TaskDetailBuilder(BaseBuilder[TaskDetailResponse]):
             task=TaskRowBuilder(self.task).build(),
             can_add_link=self.can_add_link,
             can_add_note=self.can_add_note,
-            notes=[NoteDTO(author=n.author, written_at=n.written_at, content=n.content) for n in self.notes],
+            can_edit_steps=self.can_edit_steps,
+            steps=[StepDTO(**s.model_dump()) for s in self.steps],
+            unplanned_hours=self.unplanned_hours,
+            email=TaskEmailBuilder(self.email).build() if self.email else None,
+            notes=[
+                NoteDTO(author=n.author, written_at=n.written_at, content=n.content, is_auto=n.is_auto)
+                for n in self.notes
+            ],
             history=[
                 DateChangeDTO(
                     changed_by=c.changed_by_name,
-                    **c.model_dump(include={"changed_at", "kind", "old_date", "new_date", "reason", "is_undone"}),
+                    step_title=self._step_title(c),
+                    **c.model_dump(
+                        include={
+                            "changed_at",
+                            "kind",
+                            "old_date",
+                            "new_date",
+                            "reason",
+                            "is_undone",
+                            "old_time",
+                            "new_time",
+                        }
+                    ),
                 )
                 for c in self.history
             ],
@@ -203,13 +248,26 @@ class TaskDetailBuilder(BaseBuilder[TaskDetailResponse]):
             ],
         )
 
+    def _step_title(self, change: DateChange) -> str:
+        if change.step_id is None:
+            return ""
+        return next((s.title for s in self.steps if s.id == change.step_id), "Bước đã xóa")
+
 
 class WeekResponseBuilder(BaseBuilder[WeekResponse]):
-    def __init__(self, options: FormOptions, week: WeekView, notice: str, month: MonthView | None = None) -> None:
+    def __init__(
+        self,
+        options: FormOptions,
+        week: WeekView,
+        notice: str,
+        month: MonthView | None = None,
+        overtime: Sequence[OvertimeView] = (),
+    ) -> None:
         self.options = options
         self.week = week
         self.notice = notice
         self.month = month
+        self.overtime = overtime
 
     def build(self) -> WeekResponse:
         week = self.week
@@ -219,9 +277,7 @@ class WeekResponseBuilder(BaseBuilder[WeekResponse]):
                 full_name=row.full_name,
                 cells=[
                     WeekCellDTO(
-                        date=cell.date,
-                        hours=cell.hours,
-                        overloaded=cell.overloaded,
+                        **cell.model_dump(exclude={"tasks"}),
                         tasks=[TaskRowBuilder(view).build() for view in cell.tasks],
                     )
                     for cell in row.cells
@@ -239,6 +295,7 @@ class WeekResponseBuilder(BaseBuilder[WeekResponse]):
             rows=rows,
             task_count=sum(len(cell.tasks) for row in rows for cell in row.cells),
             month=self._month(self.month) if self.month else None,
+            overtime=[OvertimeDTO(**o.model_dump()) for o in self.overtime],
         )
 
     def _month(self, month: MonthView) -> MonthDTO:

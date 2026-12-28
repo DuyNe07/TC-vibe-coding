@@ -1,4 +1,4 @@
-"""Screen 3: the window "Dự án" and the plan table of a project (managers)."""
+"""Screen 3: the window "Dự án" and the plan table of a project (managers, and who made it: BR-39)."""
 
 from typing import Any
 
@@ -15,7 +15,7 @@ from backend.features.so_tasks.dto.project_dto import (
 )
 from frontend.core.base_page import BasePage
 from frontend.features.so_tasks.components.dialog_state import Window
-from frontend.features.so_tasks.components.display import DATE_FORMAT, member_labels
+from frontend.features.so_tasks.components.display import DATE_FORMAT, member_labels, staff_only
 from frontend.features.so_tasks.components.edit_buffer import (
     ID,
     LINE,
@@ -43,6 +43,7 @@ PLAN_FIELDS = {
     ID: "task_id",
     "Tên việc": "title",
     "Người làm": "assignee_id",
+    "Người cùng làm": "co_worker_ids",
     "Ngày kế hoạch": "planned_date",
     "Deadline": "due_date",
     "Ưu tiên": "priority",
@@ -52,6 +53,7 @@ PLAN_COLUMNS = (
     LINE,
     "Tên việc",
     "Người làm",
+    "Người cùng làm",
     "Ngày kế hoạch",
     "Deadline",
     "Trạng thái",
@@ -76,6 +78,7 @@ def project_window(window: Window, feature: SoTasksController, options: FormOpti
     description = st.text_area(
         "Mô tả", project.description if project else "", max_chars=DESCRIPTION_MAX, key=window.key("description")
     )
+    owner_id = _owner(window, project, options)
     left, middle, right = st.columns(3)
     start_date = left.date_input(
         "Ngày bắt đầu", project.start_date if project else options.today, format=DATE_FORMAT, key=window.key("start")
@@ -89,9 +92,14 @@ def project_window(window: Window, feature: SoTasksController, options: FormOpti
         statuses,
         index=statuses.index(project.status) if project else 0,
         format_func=lambda s: s.value,
+        disabled=project is None or not project.can_close,
+        help="Chỉ người phụ trách đóng hoặc mở lại được dự án" if project else "Dự án mới luôn là Đang làm",
         key=window.key("status"),
     )
     if not st.button("Lưu", type="primary", key=window.key("save")):
+        return
+    if owner_id is None:
+        st.warning("Hãy chọn người phụ trách là trưởng phòng hoặc trưởng team.")
         return
     if start_date is None or end_date is None:
         st.warning("Hãy chọn ngày bắt đầu và ngày kết thúc.")
@@ -103,11 +111,33 @@ def project_window(window: Window, feature: SoTasksController, options: FormOpti
         start_date=start_date,
         end_date=end_date,
         status=status,
+        owner_id=owner_id,
     )
     result = guarded(lambda: feature.save_project(request))
     if result is not None:
         set_open_project(window.page, result.project_id)
         finish(window.page, result.message)
+
+
+def _owner(window: Window, project: ProjectRowDTO | None, options: FormOptionsDTO) -> str | None:
+    """BR-40 the person in charge: a Trưởng phòng / Trưởng team; only managers change it later."""
+    people = member_labels([m for m in options.members if m.is_lead])
+    stored = project.owner_id if project else None
+    if not people:
+        st.warning("Chưa có trưởng phòng / trưởng team nào. Hãy nhờ sếp hoặc trưởng team đánh dấu ở màn hình Cài đặt.")
+    if project is not None and stored:
+        people.setdefault(stored, project.owner_name)
+    ids = list(people)
+    return st.selectbox(
+        "Người phụ trách",
+        ids,
+        index=ids.index(stored) if stored in people else None,
+        format_func=lambda member_id: people.get(member_id, ""),
+        placeholder="Chọn trưởng phòng hoặc trưởng team",
+        disabled=project is not None and not options.is_manager,
+        help="Chỉ sếp hoặc trưởng team đổi được người phụ trách" if project else None,
+        key=window.key("owner"),
+    )
 
 
 # ---- plan table ----
@@ -149,7 +179,7 @@ def plan_editor(page: BasePage, feature: SoTasksController, data: ProjectsRespon
 
 def _save_plan(page: BasePage, feature: SoTasksController, project_id: str, table: EditTable, reason: str) -> None:
     rows = [
-        PlanRowDTO(**{field: row.get(column) for column, field in PLAN_FIELDS.items()})
+        PlanRowDTO(**{**_cells(row), "co_worker_ids": list(row.get("Người cùng làm") or [])})
         for row in rows_to_save(table, keep_removed=True)
     ]
     result, problem = attempt(
@@ -163,6 +193,10 @@ def _save_plan(page: BasePage, feature: SoTasksController, project_id: str, tabl
     show_problem(problem)
 
 
+def _cells(row: dict[str, Any]) -> dict[str, Any]:
+    return {field: row.get(column) for column, field in PLAN_FIELDS.items()}
+
+
 def _plan_rows(data: ProjectsResponse) -> list[dict[str, Any]]:
     return numbered(
         [
@@ -170,6 +204,7 @@ def _plan_rows(data: ProjectsResponse) -> list[dict[str, Any]]:
                 ID: task.id,
                 "Tên việc": task.title,
                 "Người làm": task.assignee_id,
+                "Người cùng làm": list(task.co_worker_ids),
                 "Ngày kế hoạch": task.planned_date,
                 "Deadline": task.due_date,
                 "Trạng thái": task.status.value,
@@ -182,14 +217,21 @@ def _plan_rows(data: ProjectsResponse) -> list[dict[str, Any]]:
 
 
 def _plan_config(data: ProjectsResponse) -> dict[str, Any]:
-    people = member_labels(data.options.members)
+    options = data.options
+    people = member_labels(options.members if options.is_manager else staff_only(options.members, options.my_member_id))
+    names = member_labels(options.members)
     for task in data.tasks:  # someone who left the team still has a name in the table
         people.setdefault(task.assignee_id, task.assignee_name)
+        for person in task.co_worker_ids:
+            people.setdefault(person, names.get(person, "Người đã nghỉ"))
     return {
         LINE: st.column_config.NumberColumn(format="%d", width="small"),
         "Tên việc": st.column_config.TextColumn(max_chars=TITLE_MAX, width=240),
         "Người làm": st.column_config.SelectboxColumn(
             options=list(people), format_func=lambda member_id: people.get(member_id, member_id)
+        ),
+        "Người cùng làm": st.column_config.MultiselectColumn(
+            options=list(people), format_func=lambda member_id: people.get(member_id, member_id), width="medium"
         ),
         "Ngày kế hoạch": st.column_config.DateColumn(format=DATE_FORMAT),
         "Deadline": st.column_config.DateColumn(format=DATE_FORMAT),

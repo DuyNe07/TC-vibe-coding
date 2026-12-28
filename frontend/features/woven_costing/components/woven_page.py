@@ -43,7 +43,7 @@ def _translated_errors(render: Any) -> Any:
 
 def _ensure_language() -> None:
     """The menu is drawn before the page: read the user's kept language the first time it is needed (4.40)."""
-    if LANGUAGE_KEY in raw_st.session_state or get_current_user() is None:
+    if get_current_user() is None or LANGUAGE_KEY in raw_st.session_state:
         return
     set_language(gateway.open(WovenCostingController).get_my_language(EmptyRequest()).language)
 

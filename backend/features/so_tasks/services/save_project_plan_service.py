@@ -1,4 +1,4 @@
-"""UC-12: save the plan table of a project, every row or none (BR-01, BR-03 .. BR-05, BR-13, BR-15, BR-22)."""
+"""UC-12: save the plan table of a project, every row or none (BR-01, BR-03, BR-05, BR-13, BR-15, BR-22, BR-39)."""
 
 import datetime as dt
 from uuid import uuid4
@@ -8,6 +8,8 @@ from backend.features.so_tasks.builders.task_builders import PlanRowBuilder
 from backend.features.so_tasks.business.board_business import BoardBusiness
 from backend.features.so_tasks.business.move_business import MoveBusiness
 from backend.features.so_tasks.business.plan_business import PlanBusiness
+from backend.features.so_tasks.business.project_business import ProjectBusiness
+from backend.features.so_tasks.business.task_edit_business import TaskEditBusiness
 from backend.features.so_tasks.dto.common_dto import MessageResponse
 from backend.features.so_tasks.dto.project_dto import SaveProjectPlanRequest
 from backend.features.so_tasks.exceptions import ProjectNotFoundError
@@ -21,9 +23,11 @@ class SaveProjectPlanService(BaseService[SaveProjectPlanRequest, MessageResponse
 
     def execute(self, request: SaveProjectPlanRequest) -> MessageResponse:
         board = BoardBusiness(load_workspace(), self.current_user, self.today)
-        board.ensure_manager()
-        if request.project_id not in board.projects:
+        project = board.projects.get(request.project_id)
+        if project is None:
+            board.ensure_manager()
             raise ProjectNotFoundError()
+        ProjectBusiness(board).ensure_planner(project)
         rows = [
             PlanRowBuilder(row, request.project_id, board.tasks.get(row.task_id or "")).build() for row in request.rows
         ]
@@ -36,7 +40,9 @@ class SaveProjectPlanService(BaseService[SaveProjectPlanRequest, MessageResponse
                 old, new, reason=request.reason, viewer=board.viewer, at=now, batch=batch
             )
         ]
-        TaskRepository().save_many([*added, *(new for _, new in edited)])
+        editing = TaskEditBusiness(board)
+        given = [editing.given(new, old, now) for old, new in [*((None, t) for t in added), *edited]]  # BR-55
+        TaskRepository().save_many(given)
         if history:
             DateChangeRepository().save_many(history)
         self.logger.info("UC-12 project %s: %s added, %s changed", request.project_id, len(added), len(edited))

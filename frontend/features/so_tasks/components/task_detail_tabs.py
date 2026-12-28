@@ -1,4 +1,4 @@
-"""Bodies of the four tabs of the window "Chi tiết việc"."""
+"""Bodies of the tabs of the window "Chi tiết việc"."""
 
 import streamlit as st
 
@@ -15,18 +15,16 @@ from backend.features.so_tasks.dto.task_dto import (
 )
 from frontend.core.components import data_table
 from frontend.features.so_tasks.components.dialog_state import Window, rerun_window
-from frontend.features.so_tasks.components.display import DATE_FORMAT, datetime_text, md_escape
+from frontend.features.so_tasks.components.display import DATE_FORMAT, clock_cell, datetime_text, md_escape
+from frontend.features.so_tasks.components.email_tab import email_tab
 from frontend.features.so_tasks.components.feedback import (
-    REASON_MAX,
-    attempt,
-    finish,
     guarded,
-    needs_reason,
     plain_lines,
-    show_problem,
 )
-from frontend.features.so_tasks.components.task_actions import WAITING_MAX
+from frontend.features.so_tasks.components.submit import submit
+from frontend.features.so_tasks.components.task_actions import WAITING_MAX, change_status
 from frontend.features.so_tasks.components.task_fields import TaskFields, task_fields
+from frontend.features.so_tasks.components.task_steps import steps_tab
 
 OWN_TASK_FIELDS = ("title", "description", "category", "project_id", "due_date", "priority", "estimated_hours")
 
@@ -43,14 +41,11 @@ def info_tab(window: Window, feature: SoTasksController, detail: TaskDetailRespo
         return
     if not task.can_edit_all:
         st.caption(
-            "Việc được giao: bạn đổi được ngày kế hoạch và trạng thái. Thông tin khác hãy nhờ sếp hoặc trưởng team."
+            "Việc được giao: bạn đổi được ngày kế hoạch và trạng thái. "
+            "Thông tin khác hãy nhờ người tạo dự án, sếp hoặc trưởng team."
         )
-    reason = ""
-    if message := window.note("reason_needed"):
-        st.warning(plain_lines(message), icon=":material/edit_note:")
-        reason = st.text_area("Lý do", max_chars=REASON_MAX, key=window.key("reason"))
     if st.button("Lưu", type="primary", key=window.key("save")):
-        _save(window, feature, task.id, fields, reason)
+        submit(window.page, feature, UpdateTaskRequest(task_id=task.id, **vars(fields)), in_window=True)
 
 
 def _fields(window: Window, detail: TaskDetailResponse) -> TaskFields:
@@ -62,7 +57,14 @@ def _fields(window: Window, detail: TaskDetailResponse) -> TaskFields:
     if task.can_edit_all and detail.options.is_manager:
         editable.add("assignee_id")
     if task.can_edit_plan:
-        editable.add("planned_date")
+        editable |= {"planned_date", "start_time"}
+        if task.estimated_hours is None:  # BR-50 nobody said how long it takes
+            editable.add("estimated_hours")
+    if task.step_id:
+        editable -= {"planned_date", "start_time"}
+        st.caption("Việc này đã xếp ngày cho từng bước. Đổi ngày và giờ ở phần Các bước.")
+    if task.has_step_hours:
+        editable.discard("estimated_hours")
     return task_fields(
         detail.options,
         TaskFields(**{name: getattr(task, name) for name in TaskFields.__dataclass_fields__}),
@@ -70,19 +72,8 @@ def _fields(window: Window, detail: TaskDetailResponse) -> TaskFields:
         categories=(TaskCategory.RECURRING,) if recurring else (TaskCategory.AD_HOC, TaskCategory.PROJECT),
         editable=editable,
         names=(task.assignee_name, task.project_name),
+        assign=task.can_edit_all and any(p.id == task.project_id and p.can_assign for p in detail.options.projects),
     )
-
-
-def _save(window: Window, feature: SoTasksController, task_id: str, fields: TaskFields, reason: str) -> None:
-    result, problem = attempt(
-        lambda: feature.update_task(UpdateTaskRequest(task_id=task_id, reason=reason, **vars(fields)))
-    )
-    if result is not None:
-        finish(window.page, result.message)
-    if needs_reason(problem):
-        window.set_note("reason_needed", problem.message)
-        rerun_window()
-    show_problem(problem)
 
 
 def _status(window: Window, feature: SoTasksController, task: TaskRowDTO) -> None:
@@ -110,9 +101,7 @@ def _status(window: Window, feature: SoTasksController, task: TaskRowDTO) -> Non
         window.pop_note("confirm_cancel")
     if clicked:
         request = ChangeStatusRequest(task_ids=[task.id], status=status, waiting_for=waiting_for)
-        result = guarded(lambda: feature.change_status(request))
-        if result is not None:
-            finish(window.page, result.message)
+        change_status(window.page, feature, request, in_window=True)
 
 
 def _cancel_confirmed(window: Window) -> bool:
@@ -137,6 +126,18 @@ def _done(window: Window, tab: str, message: str) -> None:
 def _show_done(window: Window, tab: str) -> None:
     if message := window.pop_note(f"{tab}.done"):
         st.success(plain_lines(message), icon=":material/check:")
+
+
+# ---- Các bước ----
+def step_list_tab(window: Window, feature: SoTasksController, detail: TaskDetailResponse) -> None:
+    _show_done(window, "steps")
+    steps_tab(window, feature, detail, lambda message: _done(window, "steps", message))
+
+
+# ---- Email (BR-61) ----
+def mail_tab(window: Window, feature: SoTasksController, detail: TaskDetailResponse) -> None:
+    _show_done(window, "email")
+    email_tab(window, feature, detail, lambda message: _done(window, "email", message))
 
 
 # ---- Đường dẫn ----
@@ -186,22 +187,30 @@ def _link(window: Window, feature: SoTasksController, link: LinkDTO) -> None:
                 rerun_window()
 
 
-# ---- Ghi chú ----
+# ---- Tiến trình (BR-43) ----
 def notes_tab(window: Window, feature: SoTasksController, detail: TaskDetailResponse) -> None:
     _show_done(window, "notes")
     if detail.can_add_note:
         _new_note(window, feature, detail.task.id)
     if not detail.notes:
-        st.caption("Chưa có ghi chú nào.")
+        st.caption("Chưa ghi nhận gì.")
     for note in detail.notes:
         with st.container(border=True, gap="xsmall"):
             st.caption(f"{md_escape(note.author)} · {datetime_text(note.written_at)}")
-            st.text(note.content)
+            if note.is_auto:
+                st.markdown(f":material/check_circle: {md_escape(note.content)}")
+            else:
+                st.text(note.content)
 
 
 def _new_note(window: Window, feature: SoTasksController, task_id: str) -> None:
     number = window.note("notes.count", 0)
-    content = st.text_area("Ghi chú mới", max_chars=2000, key=window.key(f"note.{number}"))
+    content = st.text_area(
+        "Ghi nhận tiến trình",
+        placeholder="Ví dụ: đã nhập 30/80 mã, còn chờ số hóa chất",
+        max_chars=2000,
+        key=window.key(f"note.{number}"),
+    )
     if st.button("Gửi ghi chú", icon=":material/send:", key=window.key("add_note")):
         result = guarded(lambda: feature.add_note(AddNoteRequest(task_id=task_id, content=content)))
         if result is not None:
@@ -210,14 +219,19 @@ def _new_note(window: Window, feature: SoTasksController, task_id: str) -> None:
 
 # ---- Lịch sử đổi ngày ----
 def history_tab(window: Window, detail: TaskDetailResponse) -> None:
+    with_steps = any(change.step_title for change in detail.history)
+    with_times = any(change.old_time or change.new_time for change in detail.history)
     data_table(
         [
             {
                 "Lúc đổi": datetime_text(change.changed_at),
                 "Người đổi": change.changed_by,
                 "Loại ngày": change.kind.value,
+                **({"Bước": change.step_title} if with_steps else {}),
                 "Ngày cũ": change.old_date,
+                **({"Giờ cũ": clock_cell(change.old_time)} if with_times else {}),
                 "Ngày mới": change.new_date,
+                **({"Giờ mới": clock_cell(change.new_time)} if with_times else {}),
                 "Lý do": change.reason,
                 "Đã hoàn tác": "Có" if change.is_undone else "",
             }

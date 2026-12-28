@@ -23,9 +23,11 @@ MEMBERS, HOLIDAYS = "members", "holidays"  # saving one table never empties what
 MEMBER_FIELDS = {
     "Tên đăng nhập": "username",
     "Họ tên": "full_name",
+    "Trưởng phòng / Trưởng team": "is_lead",
     "Email": "email",
     "Nhận nhắc việc": "receives_reminder",
     "Nhận tổng hợp": "receives_summary",
+    "Nhận tổng kết tuần": "receives_weekly",
     "Thứ tự": "sort_order",
     "Còn làm": "is_active",
 }
@@ -43,7 +45,10 @@ class SettingsPage(BasePage):
         show_flash(self.state)
         feature = gateway.open(SoTasksController)
         data = feature.get_settings_view(EmptyRequest())
-        st.caption("Email nhắc việc gửi lúc 07:30, thứ 2 đến thứ 6, trừ ngày nghỉ.")
+        st.caption(
+            "Email nhắc việc gửi lúc 07:30, thứ 2 đến thứ 6, trừ ngày nghỉ. "
+            "Tổng kết tuần gửi cùng lúc vào ngày làm việc đầu tiên của tuần."
+        )
         with panel("Thành viên", icon="👥"):
             self._members(feature, data.members)
         with panel("Ngày nghỉ", icon="🏖️"):
@@ -64,12 +69,21 @@ class SettingsPage(BasePage):
                 "Email": st.column_config.TextColumn(max_chars=200, width="medium"),
                 "Nhận nhắc việc": st.column_config.CheckboxColumn(default=True),
                 "Nhận tổng hợp": st.column_config.CheckboxColumn(default=False),
+                "Nhận tổng kết tuần": st.column_config.CheckboxColumn(
+                    default=False, help="Đã xong tuần trước, đang trễ, công việc dự kiến tuần này"
+                ),
+                "Trưởng phòng / Trưởng team": st.column_config.CheckboxColumn(
+                    default=False, help="Được chọn làm người phụ trách dự án; nhân viên không giao việc cho người này"
+                ),
                 "Thứ tự": st.column_config.NumberColumn(format="%d", step=1, default=1),
                 "Còn làm": st.column_config.CheckboxColumn(default=True),
             },
             disabled=(LINE,),
         )
-        st.caption("Không xóa thành viên: bỏ tick Còn làm khi người đó nghỉ.")
+        st.caption(
+            "Không xóa thành viên: bỏ tick Còn làm khi người đó nghỉ. "
+            "Tick Trưởng phòng / Trưởng team cho người phụ trách dự án; việc này không thay cho cấp quyền."
+        )
         if st.button("Lưu thành viên", type="primary", key=self.key("save_members")):
             rows = [
                 MemberInputDTO(id=row.get(ID), **{name: row.get(label) for label, name in MEMBER_FIELDS.items()})

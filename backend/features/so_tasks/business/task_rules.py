@@ -16,9 +16,11 @@ from backend.features.so_tasks.constants import (
     TITLE_MIN,
 )
 from backend.features.so_tasks.exceptions import ReasonRequiredError
-from backend.features.so_tasks.models.checks import Assignment, CategoryChoice, DateSpan
+from backend.features.so_tasks.models.checks import Assignment, CategoryChoice, DateSpan, TeamChoice
 from backend.features.so_tasks.models.entities import Task
 from backend.features.so_tasks.models.enums import ProjectStatus, TaskCategory
+
+STAFF_ONLY = "Bạn chỉ giao được việc cho mình và cho nhân viên, trong dự án mình tạo."
 
 
 class TitleRule(BaseBusinessRule[str]):
@@ -65,12 +67,43 @@ class AssignmentRule(BaseBusinessRule[Assignment]):
             return False
         if target.viewer.is_manager:
             return True
-        return target.assignee.id == target.viewer.member_id and not target.foreign_project
+        mine = target.assignee.id == target.viewer.member_id
+        if target.plans_project:
+            return mine or not target.assignee.is_lead
+        return mine and not target.foreign_project
 
     def describe_violation(self, target: Assignment) -> str:
         if target.viewer.is_manager:
             return "Người làm phải là thành viên đang làm. Hãy chọn người khác."
+        if target.plans_project:
+            return STAFF_ONLY
         return self.message
+
+
+class CoWorkerRule(BaseBusinessRule[TeamChoice]):
+    code = "BR-41"
+    message = "Người cùng làm phải là thành viên đang làm, không trùng với người làm chính."
+    field = "co_worker_ids"
+
+    def is_satisfied_by(self, target: TeamChoice) -> bool:
+        return self._are_right(target) and self._may_choose(target)
+
+    def describe_violation(self, target: TeamChoice) -> str:
+        return STAFF_ONLY if self._are_right(target) else self.message
+
+    @staticmethod
+    def _are_right(target: TeamChoice) -> bool:
+        everybody = [target.assignee_id, *target.chosen]
+        added = [m for m in target.changed if m is None or m.id in target.chosen]
+        return len(set(everybody)) == len(everybody) and all(m is not None and m.is_active for m in added)
+
+    @staticmethod
+    def _may_choose(target: TeamChoice) -> bool:
+        """BR-39 a member only in their own project, and never a Trưởng phòng / Trưởng team."""
+        if target.viewer.is_manager or not target.changed:
+            return True
+        me = target.viewer.member_id
+        return target.plans_project and all(m is None or m.id == me or not m.is_lead for m in target.changed)
 
 
 class WorkingDayRule(BaseBusinessRule[dt.date]):
@@ -131,6 +164,39 @@ class MovableRule(BaseBusinessRule[Task]):
 
     def describe_violation(self, target: Task) -> str:
         return f"Việc '{target.title}' đã xong hoặc đã hủy nên không dời ngày được."
+
+
+class StepDatesRule(BaseBusinessRule[int]):
+    """``target`` = how many steps of the task have a day."""
+
+    code = "BR-46"
+    message = "Việc này đã xếp ngày cho từng bước. Hãy đổi ngày ở bước."
+    field = "planned_date"
+
+    def is_satisfied_by(self, target: int) -> bool:
+        return target == 0
+
+
+class StepHoursRule(BaseBusinessRule[Decimal | None]):
+    """``target`` = the hours of the steps of the task."""
+
+    code = "BR-46"
+    message = "Số giờ của việc này là tổng số giờ các bước. Hãy sửa số giờ ở bước."
+    field = "estimated_hours"
+
+    def is_satisfied_by(self, target: Decimal | None) -> bool:
+        return target is None
+
+
+class DurationRule(BaseBusinessRule[tuple[dt.time | None, float | None]]):
+    """(start, hours) of a task or a step."""
+
+    code = "BR-50"
+    message = "Hãy chọn thời lượng cho việc có giờ bắt đầu."
+    field = "estimated_hours"
+
+    def is_satisfied_by(self, target: tuple[dt.time | None, float | None]) -> bool:
+        return target[0] is None or bool(target[1])
 
 
 class HoursRule(BaseBusinessRule[Decimal | None]):

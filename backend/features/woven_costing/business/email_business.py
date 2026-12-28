@@ -584,7 +584,7 @@ class EmailBusiness(BaseBusiness):
         "– cập nhật lần <n>"."""
         label = f"{report.department.value} tháng {report.month:02d}/{report.year}"
         title = f"Báo cáo doanh thu ngành {label}" + (f" – cập nhật lần {update_no}" if update_no else "")
-        rate = report.exchange_rate or ZERO
+        rate = report.report_rate or ZERO  # BR-200: the rate of the year, like the screen and F-14
         t = report.totals
 
         def usd(value: Decimal) -> str:
@@ -594,7 +594,7 @@ class EmailBusiness(BaseBusiness):
                    "USD": usd(value) if name != "Sản lượng (m)" else ""}
                   for name, value in (("Sản lượng (m)", t.meters), ("DT hàng công ty", t.company_revenue),
                                       ("DT nhận gia công", t.job_revenue), ("Chênh lệch GC", t.job_gp),
-                                      ("Tổng doanh thu", t.total_revenue))]  # fmt: skip
+                                      ("Tổng doanh thu", t.grand_total))]  # fmt: skip
         items = [{"Khoản": ITEM_LABELS[f], "VND": money(getattr(t.items, f)), "USD": usd(getattr(t.items, f))}
                  for f in ITEM_FIELDS]  # fmt: skip
         items.append({"Khoản": "Tổng", "VND": money(t.items.total), "USD": usd(t.items.total)})

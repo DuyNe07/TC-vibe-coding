@@ -1,13 +1,14 @@
-"""UC-04: new status for the ticked tasks, all or none (BR-08, BR-09)."""
+"""UC-04: new status for the ticked tasks, all or none (BR-08, BR-09, BR-42)."""
 
 import datetime as dt
 
 from backend.core.base import BaseService
 from backend.features.so_tasks.business.access_business import CancelTaskRule
 from backend.features.so_tasks.business.board_business import BoardBusiness
+from backend.features.so_tasks.business.step_business import StepBusiness
 from backend.features.so_tasks.dto.common_dto import MessageResponse
 from backend.features.so_tasks.dto.task_dto import ChangeStatusRequest
-from backend.features.so_tasks.models.checks import StatusChange
+from backend.features.so_tasks.models.enums import TaskStatus
 from backend.features.so_tasks.repositories.task_repositories import TaskRepository
 from backend.features.so_tasks.repositories.workspace_data import load_workspace, vietnam_today
 
@@ -24,8 +25,10 @@ class ChangeStatusService(BaseService[ChangeStatusRequest, MessageResponse]):
             board.ensure_editable(task, ["status", "waiting_for"])
             new = board.day.with_status(task, request.status, request.waiting_for)
             if new is not None:
-                CancelTaskRule().check(StatusChange(viewer=board.viewer, task=task, status=request.status))
+                CancelTaskRule().check(board.status_change(task, request.status))
                 changed.append(new)
+        if request.status == TaskStatus.DONE and not request.leave_steps:
+            StepBusiness(board).ensure_finished(tasks)
         if changed:
             TaskRepository().save_many(changed)
         self.logger.info("UC-04 %s of %s tasks -> %s", len(changed), len(tasks), request.status.name)

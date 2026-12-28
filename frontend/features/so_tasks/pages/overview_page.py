@@ -143,10 +143,13 @@ class OverviewPage(BasePage):
                     "Định kỳ": m.recurring,
                     "Dự án": m.project,
                     "Số giờ dự kiến": m.hours,
+                    "Giờ tăng ca": m.overtime_hours,
                 }
                 for m in data.members
             ],
-            column_config={"Số giờ dự kiến": st.column_config.NumberColumn(format="localized")},
+            column_config={
+                name: st.column_config.NumberColumn(format="localized") for name in ("Số giờ dự kiến", "Giờ tăng ca")
+            },
             key=self.key("members"),
         )
         section_title("Việc trễ hạn")

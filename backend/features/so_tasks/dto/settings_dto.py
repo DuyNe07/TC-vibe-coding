@@ -12,6 +12,8 @@ class MemberDTO(BaseDTO):
     email: str
     receives_reminder: bool
     receives_summary: bool
+    receives_weekly: bool = False  # BR-57
+    is_lead: bool = False
     sort_order: int
     is_active: bool
 
@@ -34,6 +36,8 @@ class MemberInputDTO(BaseDTO):
     email: str | None = None
     receives_reminder: bool | None = None
     receives_summary: bool | None = None
+    receives_weekly: bool | None = None
+    is_lead: bool | None = None
     sort_order: int | None = None
     is_active: bool | None = None
 
@@ -48,5 +52,18 @@ class HolidayInputDTO(BaseDTO):
     name: str | None = None
 
 
+class OvertimeInputDTO(BaseDTO):
+    id: str | None = None  # None = a new day
+    member_id: str | None = None  # None = me
+    date: dt.date | None = None
+    start_time: dt.time | None = None
+    hours: float | None = None
+    note: str = ""
+
+
 class SaveHolidaysRequest(BaseRequestDTO):
+    """Either the complete holiday list, or one day of overtime: the holidays are not touched then."""
+
     rows: list[HolidayInputDTO] = []  # the complete list: a stored day that is missing is removed
+    overtime: OvertimeInputDTO | None = None  # BR-53 add or change this one
+    removed_overtime: str | None = None  # BR-53 take this one away

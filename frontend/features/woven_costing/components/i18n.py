@@ -14,6 +14,7 @@ from typing import Any
 import pandas as pd
 import streamlit as _st
 from streamlit.delta_generator import DeltaGenerator
+from streamlit.runtime.scriptrunner import get_script_run_ctx
 
 from backend.core.base import EmptyRequest
 from backend.core.exceptions import AppError, BusinessRuleViolation
@@ -28,8 +29,10 @@ LANGUAGE_KEY = "woven_costing.language"
 _translator: Translator | None = None
 
 
-# ---- language --------------------------------------------------------------------------------------------------------
+# ---- language
 def language() -> AppLanguage:
+    if get_script_run_ctx(suppress_warning=True) is None:
+        return AppLanguage.VI
     return AppLanguage(_st.session_state.get(LANGUAGE_KEY, AppLanguage.VI.value))
 
 

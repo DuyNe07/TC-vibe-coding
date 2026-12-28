@@ -5,6 +5,7 @@ from decimal import Decimal
 from backend.core.base import BaseBusiness
 from backend.features.woven_costing.business.cone_business import ConeBusiness
 from backend.features.woven_costing.business.count_business import CountBusiness
+from backend.features.woven_costing.business.customer_factor_business import CustomerFactorBusiness
 from backend.features.woven_costing.business.hint_business import HintBusiness
 from backend.features.woven_costing.business.norm_lookup_business import NormLookupBusiness
 from backend.features.woven_costing.business.numbers import ONE, ZERO, div, num, round_half_up, round_up
@@ -26,6 +27,7 @@ from backend.features.woven_costing.models.costsheet_result import (
     WeavingOutcome,
 )
 from backend.features.woven_costing.models.enums import NO_DYEING_FORMS, NO_WEAVING_FORMS, FactorStage, YarnDirection
+from backend.features.woven_costing.models.master import AppliedCustomerFactors, CustomerFactorLine
 
 MISSING_NORM = "Định mức {stage} không có trong bảng tra. Kiểm tra lại thông tin nhập."
 YES = "Có"
@@ -40,12 +42,30 @@ def _missing(stage: str) -> CostWarning:
 class WeavingBusiness(BaseBusiness[CostingContext]):
     def __init__(self, context: CostingContext) -> None:
         self.context = context
+        self.customer_lines: list[CustomerFactorLine] = []  # BR-224: lines used by this calculation
         self.lookup = NormLookupBusiness(context.tables)
         self.sheet = context.costsheet
         self.params = context.params
 
     def _factor(self, items: CostItems, stage: FactorStage) -> CostItems:
-        return self.lookup.apply_factors(items, stage, self.sheet.tcfno, self.sheet.costing_date, self.context.factors)
+        """BR-224: the factors of the customer first; a cost item without one takes the fabric factors (BR-24)."""
+        lines = CustomerFactorBusiness().lines_for(
+            self.context.customer_factors, stage, self.sheet.weaving.size_material, self.warp_ends()
+        )
+        self.customer_lines += [line for line in lines if line not in self.customer_lines]
+        taken = {line.cost_item for line in lines}
+        fabric = [f for f in self.context.factors if f.cost_item not in taken]
+        items = self.lookup.apply_customer_factors(items, lines)
+        return self.lookup.apply_factors(items, stage, self.sheet.tcfno, self.sheet.costing_date, fabric)
+
+    def applied_customer_factors(self) -> AppliedCustomerFactors | None:
+        table = self.context.customer_factors
+        if table is None or not self.customer_lines:
+            return None
+        used = [line for line in table.lines if line in self.customer_lines]
+        return AppliedCustomerFactors(
+            customer_name=self.sheet.customer_name, effective_from=table.effective_from, lines=used
+        )
 
     def warp_ends(self) -> Decimal:
         """BR-22: tổng canh = warp density greige / 10 x greige width."""
@@ -238,5 +258,6 @@ class WeavingBusiness(BaseBusiness[CostingContext]):
             size_band=band,
             warping_meters=warping,
             weft_density_group=density,
+            customer_factors=self.applied_customer_factors(),
             warnings=warnings,
         )
