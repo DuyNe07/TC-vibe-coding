@@ -224,6 +224,17 @@ JSON document in table `<developer>__<feature_key>__item` (created automatically
   `find`, `find_one`, `find_by`, `exists`, `count`) skips flagged rows; `restore(id)` clears the flag;
   `list_deleted()` lists them (e.g. a "Thùng rác" screen). Features never hard-delete (no SQL, no repository
   internals: `tests/architecture/test_data_safety.py`). In a migration, `update_documents(... -> None)` flags too.
+- **Two people, one row.** Both servers run several replicas: a lock in RAM, or "largest number read + 1", is not
+  enough. The framework does the work, a feature only declares it (all from `backend.core.base`):
+  - Saving is refused (`StaleDataError`, message in Vietnamese) when the stored row is no longer the one that was read.
+    Never catch it to save again.
+  - A service that takes the next number, or checks other rows before it writes, names those repositories:
+    `exclusive = (OrderRepository,)`. One run at a time over all replicas, on fresh data. Override `writes(request)` when
+    some requests only preview; call `self.end_exclusive()` before a mail is sent. For a part of a service:
+    `with exclusive_on(OrderRepository): ...`. First rows of an empty table: `self.seed_once(lambda: [...])`.
+  - A form that shows stored values: the response carries `data_stamp=stamp_of([row])`, the save request brings it back,
+    and the service calls `ensure_unchanged(request.data_stamp, [stored])` before it writes. The page side:
+    rules 04, rule 10.
 - **Lookups by value:** `repository.find_by(code="A01")` (several fields = AND) answers from an index built once per
   loaded table (dropped on any write) - use it instead of `find(lambda ...)` inside loops over big tables.
 - **Volume guards (`get_settings()`, `.env`):** a table read with more than `APP_DB_WARN_ROWS` (200 000) rows logs a

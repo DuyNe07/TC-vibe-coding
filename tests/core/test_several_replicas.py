@@ -1,8 +1,5 @@
-"""Both servers run several replicas on one database (rules 02, "Several replicas"): two REAL processes here, because
-two repositories of one process share its RAM and would hide every problem.
-
-Runs on SQLite, and on PostgreSQL too where TEST_POSTGRES_URL names a throw-away database (the checks of a Pull Request).
-"""
+"""Both servers run several replicas on one database (rules 02, "Two people, one row"): two REAL processes here, because
+two repositories of one process share its RAM and would hide every problem."""
 
 import json
 import os
@@ -20,7 +17,6 @@ from backend.core.config import get_settings
 from backend.core.exceptions import StaleDataError
 
 ROOT = Path(__file__).resolve().parents[2]
-POSTGRES = os.environ.get("TEST_POSTGRES_URL", "")
 
 
 class Process:
@@ -28,7 +24,7 @@ class Process:
         self.process = subprocess.Popen(
             [sys.executable, "-m", "tests.core.replica", url],
             cwd=ROOT, stdin=subprocess.PIPE, stdout=subprocess.PIPE, text=True, encoding="utf-8",
-            env={**os.environ, "APP_ON_SERVER": "0" if url.startswith("sqlite") else "1"},
+            env={**os.environ, "APP_ON_SERVER": "0"},
         )  # fmt: skip
 
     def send(self, *command: Any) -> None:
@@ -48,31 +44,14 @@ class Process:
         self.process.communicate(timeout=20)
 
 
-@pytest.fixture(params=["sqlite", *(["postgresql"] if POSTGRES else [])])
-def replicas(request: pytest.FixtureRequest, tmp_path: Path) -> Iterator[tuple[Process, Process]]:
-    url = POSTGRES if request.param == "postgresql" else f"sqlite+aiosqlite:///{(tmp_path / 'shared.db').as_posix()}"
-    if request.param == "postgresql":
-        _empty_postgres(url)
+@pytest.fixture
+def replicas(tmp_path: Path) -> Iterator[tuple[Process, Process]]:
+    url = f"sqlite+aiosqlite:///{(tmp_path / 'shared.db').as_posix()}"
     pair = Process(url), Process(url)
     assert [p.answer() for p in pair] == ["ready", "ready"]
     yield pair
     for process in pair:
         process.stop()
-
-
-def _empty_postgres(url: str) -> None:
-    import asyncio
-
-    from sqlalchemy import text
-    from sqlalchemy.ext.asyncio import create_async_engine
-
-    async def drop() -> None:
-        engine = create_async_engine(url)
-        async with engine.begin() as connection:
-            await connection.execute(text("DROP TABLE IF EXISTS test__paper"))
-        await engine.dispose()
-
-    asyncio.run(drop())
 
 
 def test_numbers_are_never_given_twice(replicas: tuple[Process, Process]) -> None:

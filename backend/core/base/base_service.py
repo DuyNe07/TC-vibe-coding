@@ -38,7 +38,7 @@ class BaseService(ABC, Generic[TRequest, TResponse]):
     request_model: ClassVar[type[BaseRequestDTO]]
     response_model: ClassVar[type[BaseResponseDTO]]
     # Repositories only ONE run at a time may work on, over all replicas of the server; they are read fresh. Needed when
-    # the use case takes the next number, or checks other rows before it writes (rules 02, "Several replicas").
+    # the use case takes the next number, or checks other rows before it writes (rules 02, "Two people, one row").
     exclusive: ClassVar[tuple[type[SqlRepository[Any]], ...]] = ()
 
     def __init_subclass__(cls, **kwargs: object) -> None:
