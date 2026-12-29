@@ -61,6 +61,7 @@ class YarnDTO(BaseDTO):
     merged_accounting_codes: list[str] = []
     total_vnd: Decimal | None = None
     usd_per_kg: Decimal | None = None
+    data_stamp: str = ""  # goes back with the save request
 
 
 class YarnSummaryDTO(BaseDTO):
@@ -84,6 +85,7 @@ class YarnSummaryDTO(BaseDTO):
     loss_group_key: str = ""
     customer_name: str = ""  # bổ sung 2026-11-10
     duplicate_reason: str = ""
+    data_stamp: str = ""  # goes back with the save request
 
 
 class CreateYarnRequestRequest(BaseRequestDTO):
@@ -103,15 +105,18 @@ class UpdateYarnRequestRequest(BaseRequestDTO):
     customer_name: str | None = None  # bổ sung 2026-11-10: None = giữ nguyên
     unknown_word_reason: str = ""  # BR-101 (bổ sung 2026-11-11)
     name_mode: str = ""
+    data_stamp: str = ""  # stored version the form was opened with; refused when somebody else saved in between
 
 
 class CancelYarnRequestRequest(BaseRequestDTO):
     yarn_code: str
+    data_stamp: str = ""  # stored version the form was opened with; refused when somebody else saved in between
 
 
 class RejectYarnRequestRequest(BaseRequestDTO):
     yarn_code: str
     reason: str = ""
+    data_stamp: str = ""  # stored version the form was opened with; refused when somebody else saved in between
 
 
 class SetNotProducedRequest(BaseRequestDTO):
@@ -120,6 +125,7 @@ class SetNotProducedRequest(BaseRequestDTO):
     yarn_code: str
     reason: str = ""
     not_produced: bool = True
+    data_stamp: str = ""  # stored version the form was opened with; refused when somebody else saved in between
 
 
 class NotProducedResponse(BaseResponseDTO):

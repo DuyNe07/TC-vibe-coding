@@ -218,12 +218,25 @@ JSON document in table `<developer>__<feature_key>__item` (created automatically
 - **RAM cache (automatic).** A repository keeps its whole table in RAM after the first read; this process's writes
   clear it at once, other processes' writes show after `APP_DB_CACHE_SECONDS` (default 30). Entities read are
   shared: change them with `entity.model_copy(update={...})` and save, never in place.
+- **Several replicas.** Both servers run several processes on one database, and two users may be on two of them. Never
+  keep business data in a module-level variable or in a file, and never assume that this process saw the latest write.
 - **Soft delete (SUPREME-RULES.md).** Every entity carries `is_deleted`, `deleted_at`, `deleted_by` (`BaseEntity`,
   kept out of `model_dump()` so DTOs built with `**entity.model_dump()` are unaffected; stored in the JSON document).
   `delete(id)` / `clear()` only set the flag (who + when from `self.current_user`); every read (`get`, `list_all`,
   `find`, `find_one`, `find_by`, `exists`, `count`) skips flagged rows; `restore(id)` clears the flag;
   `list_deleted()` lists them (e.g. a "Thùng rác" screen). Features never hard-delete (no SQL, no repository
   internals: `tests/architecture/test_data_safety.py`). In a migration, `update_documents(... -> None)` flags too.
+- **Two people, one row.** Both servers run several replicas: a lock in RAM, or "largest number read + 1", is not
+  enough. The framework does the work, a feature only declares it (all from `backend.core.base`):
+  - Saving is refused (`StaleDataError`, message in Vietnamese) when the stored row is no longer the one that was read.
+    Never catch it to save again.
+  - A service that takes the next number, or checks other rows before it writes, names those repositories:
+    `exclusive = (OrderRepository,)`. One run at a time over all replicas, on fresh data. Override `writes(request)` when
+    some requests only preview; call `self.end_exclusive()` before a mail is sent. For a part of a service:
+    `with exclusive_on(OrderRepository): ...`. First rows of an empty table: `self.seed_once(lambda: [...])`.
+  - A form that shows stored values: the response carries `data_stamp=stamp_of([row])`, the save request brings it back,
+    and the service calls `ensure_unchanged(request.data_stamp, [stored])` before it writes. The page side:
+    rules 04, rule 10.
 - **Lookups by value:** `repository.find_by(code="A01")` (several fields = AND) answers from an index built once per
   loaded table (dropped on any write) - use it instead of `find(lambda ...)` inside loops over big tables.
 - **Volume guards (`get_settings()`, `.env`):** a table read with more than `APP_DB_WARN_ROWS` (200 000) rows logs a
@@ -231,7 +244,8 @@ JSON document in table `<developer>__<feature_key>__item` (created automatically
 - **Read-only use cases:** decorate the controller method with `@cached_query` (from `backend.core.base`). The gateway
   keeps the result in RAM (LRU, 256 results) until any data is written, so page reruns do not recompute lists, price
   tables or generated files. Never on a use case that writes, reads an uploaded file, or depends on the current user.
-- `JsonFileRepository` (files in `data/<key>/`) remains for file-shaped data only; `InMemoryRepository` for tests.
+- `JsonFileRepository` (files in `data/<key>/`) remains for file-shaped data only; on the servers such files do not
+  survive an update. `InMemoryRepository` for tests.
 - **Migrations (Alembic, `backend/core/migrate.py`).** `python scripts/migrate.py` applies pending revisions (run.ps1
   and the Docker image run it before the app; `scripts/doctor.py` fails while some are pending). Each feature has its
   own chain in `backend/features/<key>/migrations/` with its own version table, so the features never

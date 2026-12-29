@@ -2,7 +2,7 @@
 
 from datetime import date
 
-from backend.core.base import BaseService, utc_now
+from backend.core.base import BaseService, ensure_unchanged, utc_now
 from backend.features.yarn_costing.builders.dto_builders import components_from_rows
 from backend.features.yarn_costing.builders.pricing_result_builder import PricingResultBuilder
 from backend.features.yarn_costing.business.access_business import AccessBusiness
@@ -13,13 +13,15 @@ from backend.features.yarn_costing.dto.pricing_dto import CorrectYarnNsmRequest,
 from backend.features.yarn_costing.exceptions import YarnNotFoundError
 from backend.features.yarn_costing.models.enums import PriceEvent
 from backend.features.yarn_costing.repositories.exchange_rate_repository import ExchangeRateRepository
-from backend.features.yarn_costing.repositories.factory_data_loader import load_factory_data
+from backend.features.yarn_costing.repositories.factory_data_loader import PRICE_TABLES, load_factory_data
 from backend.features.yarn_costing.repositories.price_history_repository import PriceHistoryRepository
 from backend.features.yarn_costing.repositories.recalc_batch_repository import AuditLogRepository
 from backend.features.yarn_costing.repositories.yarn_repository import YarnRepository
 
 
 class CorrectYarnNsmService(BaseService[CorrectYarnNsmRequest, PricingResultResponse]):
+    exclusive = PRICE_TABLES
+
     def __init__(self, repository: YarnRepository | None = None) -> None:
         self.repository = repository or YarnRepository()
         self.access = AccessBusiness()
@@ -27,12 +29,17 @@ class CorrectYarnNsmService(BaseService[CorrectYarnNsmRequest, PricingResultResp
         self.lines = PriceLineBusiness()
         self.costing = CostingBusiness()
 
+    def writes(self, request: CorrectYarnNsmRequest) -> bool:
+        return request.save
+
     def execute(self, request: CorrectYarnNsmRequest) -> PricingResultResponse:
         yarn_repo = self.repository
         yarns = yarn_repo.list_all()
         yarn = next((y for y in yarns if y.yarn_code == request.yarn_code), None)
         if yarn is None:
             raise YarnNotFoundError(f"Không tìm thấy mã {request.yarn_code}.")
+        if request.save:
+            ensure_unchanged(request.data_stamp, [yarn])
         self.access.ensure_allowed(self.current_user, "UC-23", yarn.factory_code.value)
         self.pricing.ensure_status(yarn)
         data = load_factory_data(yarn.factory_code)

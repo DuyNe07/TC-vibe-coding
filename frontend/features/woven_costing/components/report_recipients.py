@@ -136,7 +136,9 @@ def _edit(
     page: WovenPage, feature: WovenCostingController, row: ReportRecipientSettingDTO, labels: dict[str, str]
 ) -> None:
     name = row.department.value
-    base = page.key(f"report_recipients.{name}.{row.updated_at or ''}.{row.configured}")
+    form = page.key(f"report_recipients.{name}.save")
+    stamp = page.state.opened_with(form, row.data_stamp)
+    base = page.key(f"report_recipients.{name}.{stamp}")  # a saved list is drawn again from its new values
     by_label = {label: username for username, label in labels.items()}
     options = sorted(by_label)
 
@@ -153,22 +155,21 @@ def _edit(
     cc_more = st.text_input("Địa chỉ CC khác (cách nhau dấu ;)", value="; ".join(row.cc_addresses),
                             key=f"{base}.cc_more", placeholder="ten@thanhcong.com.vn")  # fmt: skip
     with st.container(horizontal=True, gap="small"):
-        save = st.button(
-            "Lưu danh sách", type="primary", icon=":material/save:", key=page.key("report_recipients.save")
-        )
+        save = st.button("Lưu danh sách", type="primary", icon=":material/save:", key=form)
         reset = st.button("Dùng lại theo vai trò", icon=":material/undo:", key=page.key("report_recipients.reset"),
                           disabled=not row.configured)  # fmt: skip
     if save:
         done = attempt(lambda: feature.save_report_recipients(SaveReportRecipientsRequest(
             department=row.department, to_users=usernames(to), to_addresses=split_addresses(to_more or ""),
-            cc_users=usernames(cc), cc_addresses=split_addresses(cc_more or ""))))  # fmt: skip
+            cc_users=usernames(cc), cc_addresses=split_addresses(cc_more or ""), data_stamp=stamp)))  # fmt: skip
         if done is not None:
             set_flash(page.state, done.message, key=SAVED)
             st.rerun()
     if reset:
+        request = ResetReportRecipientsRequest(department=row.department, data_stamp=stamp)
         confirm_dialog(
             page.state, page.key("report_recipients.reset_dialog"), "Dùng lại theo vai trò",
             f"Bỏ danh sách đã cài của ngành {name}? Báo cáo sẽ gửi cho người của ngành, Trưởng đơn vị và Phòng SO.",
             "Dùng lại theo vai trò",
-            lambda _: (feature.reset_report_recipients(ResetReportRecipientsRequest(department=row.department)).message, ()),
+            lambda _: (feature.reset_report_recipients(request).message, ()),
         )  # fmt: skip

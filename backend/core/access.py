@@ -23,7 +23,7 @@ from typing import Any
 
 from pydantic import Field
 
-from backend.core.base import BaseEntity, SqlRepository, utc_now
+from backend.core.base import BaseEntity, SqlRepository, exclusive_on, utc_now
 from backend.core.config import get_settings
 from backend.core.current_user import CurrentUser, get_current_user, in_app
 from backend.core.exceptions import ConflictError, InvalidInputError, PermissionDeniedError
@@ -122,13 +122,19 @@ class AccessManager:
     # ---- login ----
     def ensure_admin(self) -> None:
         """Create the built-in administrator when it does not exist yet."""
+        password = get_settings().master_password
+        missing = self.users.by_username(ADMIN_USERNAME) is None
+        if missing or (password and self.users.by_username(MASTER_USERNAME) is None):
+            with exclusive_on(UserRepository):  # the replicas start together: one of them creates the accounts
+                self._create_built_in_accounts(password)
+
+    def _create_built_in_accounts(self, password: str) -> None:
         if self.users.by_username(ADMIN_USERNAME) is None:
             self.users.add(
                 User(username=ADMIN_USERNAME, full_name="Quản trị hệ thống", is_admin=True,
                      password_hash=hash_password(ADMIN_DEFAULT_PASSWORD))
             )  # fmt: skip
             self.logger.info("Built-in administrator %s created", ADMIN_USERNAME)
-        password = get_settings().master_password
         if password and self.users.by_username(MASTER_USERNAME) is None:  # never resets a password changed later
             self.users.add(
                 User(username=MASTER_USERNAME, full_name="Master", is_admin=True,
@@ -212,6 +218,10 @@ class AccessManager:
 
     def save_user(self, user: User, new_password: str = "") -> User:
         self._require_admin()
+        with exclusive_on(UserRepository):  # the user name is checked, then written
+            return self._save_user(user, new_password)
+
+    def _save_user(self, user: User, new_password: str) -> User:
         other = self.users.by_username(user.username)
         if other is not None and other.id != user.id:
             raise ConflictError(f"Username '{user.username}' already exists.")
@@ -245,12 +255,13 @@ class AccessManager:
     def set_group_members(self, group_id: str, user_ids: set[str]) -> None:
         """Make exactly ``user_ids`` members of the group."""
         self._require_admin()
-        changed = [
-            u.model_copy(update={"group_ids": [g for g in u.group_ids if g != group_id] + ([group_id] if u.id in user_ids else [])})
-            for u in self.users.list_all()
-            if (u.id in user_ids) != (group_id in u.group_ids)
-        ]  # fmt: skip
-        self.users.save_many(changed)
+        with exclusive_on(UserRepository):
+            changed = [
+                u.model_copy(update={"group_ids": [g for g in u.group_ids if g != group_id] + ([group_id] if u.id in user_ids else [])})
+                for u in self.users.list_all()
+                if (u.id in user_ids) != (group_id in u.group_ids)
+            ]  # fmt: skip
+            self.users.save_many(changed)
         self.logger.info("Group %s: %s members, %s users changed", group_id, len(user_ids), len(changed))
 
     def set_rights_in_app(self, app_key: str, users: dict[str, set[str]], groups: dict[str, set[str]]) -> int:
@@ -278,11 +289,13 @@ class AccessManager:
                     out.append(item.model_copy(update={"permissions": permissions}))
             return out
 
-        changed_users, changed_groups = changed(self.users.list_all(), users), changed(self.groups.list_all(), groups)
-        if changed_users:
-            self.users.save_many(changed_users)
-        if changed_groups:
-            self.groups.save_many(changed_groups)
+        with exclusive_on(UserRepository, UserGroupRepository):
+            changed_users = changed(self.users.list_all(), users)
+            changed_groups = changed(self.groups.list_all(), groups)
+            if changed_users:
+                self.users.save_many(changed_users)
+            if changed_groups:
+                self.groups.save_many(changed_groups)
         self.logger.info("Rights in %s: %s users, %s groups changed", app_key, len(changed_users), len(changed_groups))
         return len(changed_users) + len(changed_groups)
 

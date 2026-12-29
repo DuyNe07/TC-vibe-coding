@@ -16,6 +16,8 @@ from backend.features.woven_costing.repositories.master_repository import Custom
 
 
 class SaveCustomerImportService(BaseService[CustomerImportRequest, CustomerImportResponse]):
+    exclusive = (CustomerRepository,)
+
     def __init__(self, repository: CustomerRepository | None = None) -> None:
         self.repository = repository or CustomerRepository()
 

@@ -1,6 +1,6 @@
 """UC-03 Sửa cấu hình công đoạn (+ tính lại toàn bộ xưởng)."""
 
-from backend.core.base import BaseService, utc_now
+from backend.core.base import BaseService, ensure_unchanged, utc_now
 from backend.features.yarn_costing.builders.dto_builders import batch_dto
 from backend.features.yarn_costing.business.access_business import AccessBusiness
 from backend.features.yarn_costing.business.master_business import MasterBusiness
@@ -9,7 +9,7 @@ from backend.features.yarn_costing.dto.common_dto import RecalcResultResponse
 from backend.features.yarn_costing.dto.master_dto import SaveStageConfigRequest
 from backend.features.yarn_costing.models.enums import PriceEvent
 from backend.features.yarn_costing.models.stage import Stage
-from backend.features.yarn_costing.repositories.factory_data_loader import load_factory_data
+from backend.features.yarn_costing.repositories.factory_data_loader import PRICE_TABLES, load_factory_data
 from backend.features.yarn_costing.repositories.loss_group_repository import LossGroupRepository
 from backend.features.yarn_costing.repositories.price_history_repository import PriceHistoryRepository
 from backend.features.yarn_costing.repositories.recalc_batch_repository import AuditLogRepository, RecalcBatchRepository
@@ -18,6 +18,8 @@ from backend.features.yarn_costing.repositories.yarn_repository import YarnRepos
 
 
 class SaveStageConfigService(BaseService[SaveStageConfigRequest, RecalcResultResponse]):
+    exclusive = PRICE_TABLES
+
     def __init__(self, repository: StageRepository | None = None) -> None:
         self.repository = repository or StageRepository()
         self.access = AccessBusiness()
@@ -29,6 +31,7 @@ class SaveStageConfigService(BaseService[SaveStageConfigRequest, RecalcResultRes
         self.access.ensure_allowed(self.current_user, "UC-03", factory.value)
         self.master.require_date_and_reason(request.effective_date, request.reason)
         old = {s.stage_code: s for s in self.repository.for_factory(factory.value)}
+        ensure_unchanged(request.data_stamp, old.values())
         rows = [r for r in request.rows if r.stage_code and r.stage_code.strip()]
         self.master.require(
             all(r.sequence is not None and r.sequence >= 1 for r in rows),

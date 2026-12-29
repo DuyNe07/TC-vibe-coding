@@ -2,7 +2,7 @@
 
 from collections.abc import Sequence
 
-from backend.core.base import BaseBuilder
+from backend.core.base import BaseBuilder, stamp_of
 from backend.features.so_tasks.builders.email_builders import EmailTemplateBuilder
 from backend.features.so_tasks.builders.task_builders import FormOptionsBuilder, TaskRowBuilder
 from backend.features.so_tasks.dto.common_dto import RiskDTO
@@ -30,6 +30,7 @@ class ProjectsResponseBuilder(BaseBuilder[ProjectsResponse]):
         tasks: list[TaskView],
         progress: ProgressView | None = None,
         risks: Sequence[RiskView] = (),
+        tasks_stamp: str = "",
     ) -> None:
         self.options = options
         self.projects = projects
@@ -37,6 +38,7 @@ class ProjectsResponseBuilder(BaseBuilder[ProjectsResponse]):
         self.tasks = tasks
         self.progress = progress
         self.risks = risks
+        self.tasks_stamp = tasks_stamp
 
     def build(self) -> ProjectsResponse:
         return ProjectsResponse(
@@ -46,6 +48,7 @@ class ProjectsResponseBuilder(BaseBuilder[ProjectsResponse]):
             tasks=[TaskRowBuilder(view).build() for view in self.tasks],
             progress=self._progress(self.progress) if self.progress else None,
             risks=[RiskDTO(**r.model_dump()) for r in self.risks],
+            tasks_stamp=self.tasks_stamp,
         )
 
     def _progress(self, view: ProgressView) -> ProgressDTO:
@@ -84,6 +87,7 @@ class RecurringListBuilder(BaseBuilder[RecurringListResponse]):
             items=[
                 RecurringRowDTO(
                     **view.item.model_dump(include=fields),
+                    data_stamp=stamp_of([view.item]),
                     repeat=view.item.kind,
                     estimated_hours=float(view.item.estimated_hours) if view.item.estimated_hours else None,
                     total_hours=_total_hours(view.item),
@@ -120,4 +124,6 @@ class SettingsResponseBuilder(BaseBuilder[SettingsResponse]):
         return SettingsResponse(
             members=[MemberDTO(**m.model_dump(exclude={"created_at", "updated_at"})) for m in self.members],
             holidays=[HolidayDTO(id=h.id, date=h.date, name=h.name) for h in self.holidays],
+            members_stamp=stamp_of(self.members),
+            holidays_stamp=stamp_of(self.holidays),
         )

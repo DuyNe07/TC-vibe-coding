@@ -3,6 +3,7 @@
 from collections.abc import Callable, Sequence
 from datetime import UTC, datetime
 
+from backend.core.base import exclusive_on
 from backend.features.woven_costing.models.costsheet import Costsheet, CostsheetHistory
 from backend.features.woven_costing.models.department_review import DepartmentReview, ReviewSources, SalesRequest
 from backend.features.woven_costing.models.dyeing_job import DyeingJob
@@ -89,16 +90,18 @@ def refresh_requests(
 ) -> list[SalesRequest]:
     """BR-115: requests still waiting whose document now exists become "Sales đã hoàn thiện" (stored); latest first."""
     repository = SalesRequestRepository()
-    result = []
-    for request in repository.latest_first():
-        if request.status == RequestStatus.WAITING:
-            doc_id, doc_no = completion(request, sheets, jobs)
-            if doc_id:
-                request = repository.update(request.model_copy(update={
-                    "status": RequestStatus.DONE, "done_doc_id": doc_id, "done_doc_no": doc_no, "done_at": datetime.now(UTC),
-                }))  # fmt: skip
-        result.append(request)
-    return result
+    rows = repository.latest_first()
+    if not any(r.status == RequestStatus.WAITING and completion(r, sheets, jobs)[0] for r in rows):
+        return rows
+    with exclusive_on(SalesRequestRepository):  # two people open the list at the same moment, on two replicas
+        for request in repository.latest_first():
+            if request.status == RequestStatus.WAITING:
+                doc_id, doc_no = completion(request, sheets, jobs)
+                if doc_id:
+                    repository.update(request.model_copy(update={
+                        "status": RequestStatus.DONE, "done_doc_id": doc_id, "done_doc_no": doc_no, "done_at": datetime.now(UTC),
+                    }))  # fmt: skip
+    return repository.latest_first()
 
 
 def load_review_sources(department: Department) -> tuple[ReviewSources, list[NormSet]]:

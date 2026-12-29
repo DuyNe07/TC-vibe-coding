@@ -6,7 +6,7 @@ from datetime import date, timedelta
 from typing import Any
 
 from backend.core.base import EmptyRequest
-from backend.core.exceptions import InvalidInputError
+from backend.core.exceptions import AppError, InvalidInputError
 from backend.core.gateway import gateway
 from backend.features.woven_costing import WovenCostingController
 from backend.features.woven_costing.dto.common_dto import CostsheetAction, CostsheetStatus, DyePlant
@@ -510,7 +510,9 @@ class DyeingJobPage(WovenPage):
                 text = (typed or "").strip()
                 if len(text) < MIN_REASON:
                     raise InvalidInputError(NO_APPROVE_REASON)
-                response = feature.return_dyeing_job(DyeingJobActionRequest(job_id=w.id, reason=text))
+                response = feature.return_dyeing_job(
+                    DyeingJobActionRequest(job_id=w.id, data_stamp=w.data_stamp, reason=text)
+                )
                 self._replace(response)
                 message, warnings = with_mail(response)
                 return message, list(warnings)
@@ -521,7 +523,7 @@ class DyeingJobPage(WovenPage):
         if recall:
 
             def run_recall(_: str | None) -> tuple[str, list[str]]:
-                response = feature.recall_dyeing_job(DyeingJobActionRequest(job_id=w.id))
+                response = feature.recall_dyeing_job(DyeingJobActionRequest(job_id=w.id, data_stamp=w.data_stamp))
                 self._replace(response)
                 return response.message, []
 
@@ -531,7 +533,7 @@ class DyeingJobPage(WovenPage):
 
             def run_low(typed: str | None) -> tuple[str, list[str]]:
                 response = feature.approve_dyeing_job(
-                    DyeingJobActionRequest(job_id=w.id, reason=typed or "", gp_warned=True)
+                    DyeingJobActionRequest(job_id=w.id, data_stamp=w.data_stamp, reason=typed or "", gp_warned=True)
                 )
                 self._replace(response)
                 return with_mail(response)
@@ -540,15 +542,27 @@ class DyeingJobPage(WovenPage):
             approve = False
         done: DyeingJobResponse | None = None
         if save and typed is not None:
-            done = attempt(lambda: feature.save_dyeing_job(DyeingJobInputRequest(job_id=w.id, **typed.model_dump())))
+            done = attempt(
+                lambda: feature.save_dyeing_job(
+                    DyeingJobInputRequest(job_id=w.id, data_stamp=w.data_stamp, **typed.model_dump())
+                )
+            )
         elif submit:
-            done = attempt(lambda: feature.submit_dyeing_job(DyeingJobActionRequest(job_id=w.id, input=typed)))
+            done = attempt(lambda: self._submit(feature, w, typed))
         elif approve:
-            done = attempt(lambda: feature.approve_dyeing_job(DyeingJobActionRequest(job_id=w.id, gp_warned=False)))
+            done = attempt(
+                lambda: feature.approve_dyeing_job(
+                    DyeingJobActionRequest(job_id=w.id, data_stamp=w.data_stamp, gp_warned=False)
+                )
+            )
         elif copy:
             done = attempt(lambda: feature.copy_dyeing_job(DyeingJobActionRequest(job_id=w.id)))
         elif cancelled:
-            done = attempt(lambda: feature.cancel_dyeing_job(DyeingJobActionRequest(job_id=w.id, reason=reason)))
+            done = attempt(
+                lambda: feature.cancel_dyeing_job(
+                    DyeingJobActionRequest(job_id=w.id, data_stamp=w.data_stamp, reason=reason)
+                )
+            )
         elif close:
             self.state.pop(OPEN)
             self.state.pop(WORKING)
@@ -557,6 +571,16 @@ class DyeingJobPage(WovenPage):
             self._replace(done)
             set_flash(self.state, *with_mail(done))
             st.rerun()
+
+    def _submit(
+        self, feature: WovenCostingController, w: DyeingJobResponse, typed: DyeingJobInputDTO | None
+    ) -> DyeingJobResponse:
+        try:
+            return feature.submit_dyeing_job(DyeingJobActionRequest(job_id=w.id, data_stamp=w.data_stamp, input=typed))
+        except AppError as refused:
+            if refused.data_stamp:  # refused, but the typed cells are saved (BR-98): they are the new version
+                self.state.set(WORKING, w.model_copy(update={"data_stamp": refused.data_stamp}))
+            raise
 
     def _auto_calculate(self, feature: WovenCostingController, w: DyeingJobResponse, typed: DyeingJobInputDTO) -> None:
         """Like Excel (UC-41): recalculate (not saved) when a cell differs from the cells of the current results."""
@@ -572,7 +596,7 @@ class DyeingJobPage(WovenPage):
                 return
         elif base[1] == fingerprint and not forced:
             return
-        response = attempt(lambda: feature.calculate_dyeing_job(DyeingJobInputRequest(job_id=w.id,
+        response = attempt(lambda: feature.calculate_dyeing_job(DyeingJobInputRequest(job_id=w.id, data_stamp=w.data_stamp,
                                                                                        **typed.model_dump())))  # fmt: skip
         if response is not None:
             self._replace(response, dirty=True)

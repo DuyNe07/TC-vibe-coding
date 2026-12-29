@@ -15,18 +15,20 @@ import os
 import threading
 from abc import ABC, abstractmethod
 from collections.abc import Callable, Iterable
+from contextlib import AbstractContextManager
 from functools import lru_cache
 from pathlib import Path
 from typing import Any, ClassVar, Generic, TypeVar
 
 from sqlalchemy import delete, insert, select
+from sqlalchemy.exc import IntegrityError
 
 from backend.core import db
 from backend.core.base._generics import generic_args
-from backend.core.base.base_model import BaseEntity
+from backend.core.base.base_model import BaseEntity, StoredVersion
 from backend.core.config import get_settings
 from backend.core.current_user import get_current_user
-from backend.core.exceptions import ConfigurationError, ConflictError, NotFoundError
+from backend.core.exceptions import ConfigurationError, ConflictError, NotFoundError, StaleDataError
 from backend.core.logger import get_logger
 from backend.core.naming import DEVELOPER_PATTERN, feature_key_from_module, table_prefix, to_snake_case
 
@@ -276,6 +278,10 @@ class SqlRepository(BaseRepository[TEntity]):
     page rerun costs no database round trip; ``find_by`` uses an index built once per loaded table; every write is
     one async SQLAlchemy transaction (``db.run``) and clears the table's cache. Entities read are SHARED by every
     caller: never change one in place without saving it, use ``entity.model_copy(update={...})``.
+
+    Nobody's work is overwritten: a write replaces a row only while the database still holds the version the entity was
+    read from (its copies too); otherwise ``StaleDataError`` and nothing is written. An entity built from scratch with
+    the id of a stored row is compared with the version this process knows.
     """
 
     table_name: ClassVar[str] = ""
@@ -310,26 +316,68 @@ class SqlRepository(BaseRepository[TEntity]):
             )  # fmt: skip
         known = self.entity_type.model_fields
         # keys written by a NEWER app version on the shared database are ignored, never an error
-        return {
-            row.id: self.entity_type.model_validate({k: v for k, v in row.data.items() if k in known}) for row in rows
-        }  # type: ignore[misc]
+        items: dict[str, TEntity] = {}
+        for row in rows:
+            entity = self.entity_type.model_validate({k: v for k, v in row.data.items() if k in known})
+            entity._stored_version = StoredVersion.of({**row.data, "id": row.id})
+            items[row.id] = entity  # type: ignore[assignment]
+        return items
 
-    async def _write(self, entities: list[TEntity], replace_ids: list[str]) -> int:
-        """Upsert ``entities`` (rows ``replace_ids`` are replaced) in one transaction. Returns rows replaced.
-        The only physical DELETE is this replace of a row by its new version (and ``_purge``)."""
+    def _write(self, entities: list[TEntity]) -> None:
+        """Upsert ``entities`` in one transaction, each one only over the stored version it comes from."""
+        known = self._stored()
+        expected: dict[str, StoredVersion | None] = {}
+        for entity in entities:
+            version = entity._stored_version
+            if version is None or version.entity_id != entity.id:  # built from scratch, or a copy under a new id
+                version = known[entity.id]._stored_version if entity.id in known else None
+            expected[entity.id] = version
+        documents = [{"id": entity.id, "data": entity.to_document()} for entity in entities]
+        db.run(self._replace(documents, expected))
+        for entity, document in zip(entities, documents, strict=True):
+            entity._stored_version = StoredVersion.of(document["data"])  # type: ignore[arg-type]
+
+    async def _replace(self, documents: list[dict[str, Any]], expected: dict[str, StoredVersion | None]) -> None:
+        """The physical DELETE replaces a row by its new version. It locks the row and returns the version it had, so
+        the check and the write are one step for the database (PostgreSQL: a row replaced meanwhile by somebody else
+        is not found any more; SQLite: one writer at a time)."""
         await db.ensure_table(self.table)
-        replaced = 0
+        columns = self.table.c
         try:
             async with db.engine().begin() as connection:
-                for chunk in _chunks(replace_ids):
-                    statement = delete(self.table).where(self.table.c.id.in_(chunk))
-                    replaced += (await connection.execute(statement)).rowcount
-                for start in range(0, len(entities), _WRITE_ROWS):  # one transaction: all rows or none
-                    rows = [{"id": e.id, "data": e.to_document()} for e in entities[start : start + _WRITE_ROWS]]
-                    await connection.execute(insert(self.table), rows)
+                for chunk in _chunks(sorted(expected)):  # sorted: two writers never wait for each other
+                    statement = (
+                        delete(self.table)
+                        .where(columns.id.in_(chunk))
+                        .returning(
+                            columns.id, columns.data["updated_at"].as_string(), columns.data["is_deleted"].as_string()
+                        )
+                    )
+                    rows = (await connection.execute(statement)).all()
+                    found = {row_id: (at, str(flag).lower() in ("true", "1")) for row_id, at, flag in rows}
+                    for entity_id in chunk:
+                        version, current = expected[entity_id], found.get(entity_id)
+                        if version is None and current is None:
+                            continue
+                        if version is None or current is None or not version.same_as(*current):
+                            raise StaleDataError()
+                for start in range(0, len(documents), _WRITE_ROWS):  # one transaction: all rows or none
+                    await connection.execute(insert(self.table), documents[start : start + _WRITE_ROWS])
+        except IntegrityError as exc:
+            if len(documents) != len(expected):  # the caller sent one id twice
+                raise
+            raise StaleDataError() from exc  # somebody else added a row with this id at the same moment
         finally:
             db.table_changed(self.table.name)
-        return replaced
+
+    async def _remove(self, entity_ids: list[str]) -> None:
+        await db.ensure_table(self.table)
+        try:
+            async with db.engine().begin() as connection:
+                for chunk in _chunks(sorted(entity_ids)):
+                    await connection.execute(delete(self.table).where(self.table.c.id.in_(chunk)))
+        finally:
+            db.table_changed(self.table.name)
 
     # ---- storage primitives ----
     # ponytail: whole tables live in RAM and are filtered in Python; add SQL filters on `data` past ~200k rows
@@ -354,12 +402,11 @@ class SqlRepository(BaseRepository[TEntity]):
         """Whole-table save: upsert ``items``; stored rows missing from ``items`` are flagged deleted, never removed."""
         who = _who()
         gone = [e.marked_deleted(who) for key, e in self._stored().items() if key not in items and not e.is_deleted]
-        changed = [*items.values(), *gone]
-        db.run(self._write(changed, [e.id for e in changed]))
+        self._write([*items.values(), *gone])
 
     def _purge(self, entity_ids: list[str]) -> None:
         """HARD delete. Framework only (expired login sessions); features never call it (tests/architecture)."""
-        db.run(self._write([], entity_ids))
+        db.run(self._remove(entity_ids))
 
     # ---- row-level API (no full-table copy or rewrite) ----
     def get(self, entity_id: str) -> TEntity | None:
@@ -388,7 +435,7 @@ class SqlRepository(BaseRepository[TEntity]):
         with self._lock:
             if entity.id in self._stored():
                 raise ConflictError(f"Entity {self.entity_type.__name__} with id '{entity.id}' already exists.")
-            db.run(self._write([entity], [entity.id]))
+            self._write([entity])
         return entity
 
     def update(self, entity: TEntity) -> TEntity:
@@ -396,7 +443,7 @@ class SqlRepository(BaseRepository[TEntity]):
             if not self.exists(entity.id):
                 raise self._not_found(entity.id)
             entity.touch()
-            db.run(self._write([entity], [entity.id]))
+            self._write([entity])
         return entity
 
     def save_many(self, entities: Iterable[TEntity]) -> list[TEntity]:
@@ -406,7 +453,7 @@ class SqlRepository(BaseRepository[TEntity]):
             for entity in saved:
                 if entity.id in existing:
                     entity.touch()
-            db.run(self._write(saved, [entity.id for entity in saved]))
+            self._write(saved)
         return saved
 
     def delete(self, entity_id: str) -> None:
@@ -414,7 +461,7 @@ class SqlRepository(BaseRepository[TEntity]):
             stored = self.get(entity_id)
             if stored is None:
                 raise self._not_found(entity_id)
-            db.run(self._write([stored.marked_deleted(_who())], [entity_id]))
+            self._write([stored.marked_deleted(_who())])
 
     def restore(self, entity_id: str) -> TEntity:
         with self._lock:
@@ -422,12 +469,32 @@ class SqlRepository(BaseRepository[TEntity]):
             if stored is None or not stored.is_deleted:
                 raise self._not_found(entity_id)
             restored = stored.restored()
-            db.run(self._write([restored], [entity_id]))
+            self._write([restored])
         return restored
+
+    def seed_once(self, initial: Callable[[], Iterable[TEntity]]) -> list[TEntity]:
+        """The rows of the table; the ``initial`` ones are written first when it never had a row (deleted ones count).
+        The replicas start together: one of them writes, the others find the rows there."""
+        if not self._stored():
+            with exclusive_on(type(self)):
+                if not self._stored():
+                    self._write(list(initial()))
+        return self.list_all()
 
     def clear(self) -> None:
         with self._lock:
             who = _who()
             marked = [e.marked_deleted(who) for e in self._stored().values() if not e.is_deleted]
             if marked:
-                db.run(self._write(marked, [e.id for e in marked]))
+                self._write(marked)
+
+
+def exclusive_on(
+    *repositories: type[SqlRepository[Any]], wait: float = db.LOCK_WAIT_SECONDS
+) -> AbstractContextManager[None]:
+    """One at a time over all replicas on these tables, read fresh: ``with exclusive_on(OrderRepository): ...``.
+
+    For the part of a use case that takes the next number, or checks other rows before it writes. A service that needs
+    it for the whole use case declares ``exclusive = (OrderRepository,)`` instead; use the block to leave slow work
+    that does not need it (sending a mail) outside. ``wait=0``: ``BusyError`` at once when somebody else is at it."""
+    return db.exclusive([repository().table.name for repository in repositories], wait)

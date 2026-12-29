@@ -12,12 +12,13 @@ from backend.core.base.base_dto import (
     MimeType,
     UploadedFileDTO,
 )
-from backend.core.base.base_model import BaseEntity, BaseValueObject, utc_now
+from backend.core.base.base_model import BaseEntity, BaseValueObject, ensure_unchanged, stamp_of, utc_now
 from backend.core.base.base_repository import (
     BaseRepository,
     InMemoryRepository,
     JsonFileRepository,
     SqlRepository,
+    exclusive_on,
 )
 from backend.core.base.base_service import BaseService
 
@@ -42,5 +43,8 @@ __all__ = [
     "SqlRepository",
     "UploadedFileDTO",
     "cached_query",
+    "ensure_unchanged",
+    "exclusive_on",
+    "stamp_of",
     "utc_now",
 ]

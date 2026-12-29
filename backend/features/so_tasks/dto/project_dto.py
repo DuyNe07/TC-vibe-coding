@@ -32,6 +32,7 @@ class ProjectRowDTO(BaseDTO):
     created_by_name: str = ""
     can_plan: bool = False  # BR-39: change it, plan it, give its tasks
     can_close: bool = False  # BR-40: change its status
+    data_stamp: str = ""  # goes back with the save request
 
 
 class ProgressRowDTO(BaseDTO):
@@ -54,6 +55,7 @@ class ProjectsResponse(BaseResponseDTO):
     tasks: list[TaskRowDTO] = []  # every task of the selected project, finished and cancelled ones too
     progress: ProgressDTO | None = None
     risks: list[RiskDTO] = []  # of the selected project
+    tasks_stamp: str = ""  # goes back with the plan table
 
 
 class SaveProjectRequest(BaseRequestDTO):
@@ -64,6 +66,7 @@ class SaveProjectRequest(BaseRequestDTO):
     end_date: dt.date | None
     status: ProjectStatus = ProjectStatus.ACTIVE
     owner_id: str | None = None  # None = an older caller that knows no owner, "" = nobody chosen (BR-40)
+    data_stamp: str = ""  # stored version the form was opened with; refused when somebody else saved in between
 
 
 class SaveProjectResponse(BaseResponseDTO):
@@ -86,3 +89,4 @@ class SaveProjectPlanRequest(BaseRequestDTO):
     project_id: str
     rows: list[PlanRowDTO] = []
     reason: str = ""
+    data_stamp: str = ""  # of the stored rows the table was merged with; refused when they are not the newest ones

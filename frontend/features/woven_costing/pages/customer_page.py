@@ -82,6 +82,7 @@ class CustomerPage(WovenPage):
                     lambda: feature.update_customer(
                         UpdateCustomerRequest(
                             id=customer.id,
+                            data_stamp=customer.data_stamp,
                             name=(name or "").strip(),
                             customer_code=(code or "").strip(),
                             team=team or text(customer.team),

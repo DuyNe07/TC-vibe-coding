@@ -10,10 +10,12 @@ from backend.features.so_tasks.dto.common_dto import MessageResponse
 from backend.features.so_tasks.dto.task_dto import ChangeStatusRequest
 from backend.features.so_tasks.models.enums import TaskStatus
 from backend.features.so_tasks.repositories.task_repositories import TaskRepository
-from backend.features.so_tasks.repositories.workspace_data import load_workspace, vietnam_today
+from backend.features.so_tasks.repositories.workspace_data import BOARD_TABLES, load_workspace, vietnam_today
 
 
 class ChangeStatusService(BaseService[ChangeStatusRequest, MessageResponse]):
+    exclusive = BOARD_TABLES
+
     def __init__(self, today: dt.date | None = None) -> None:
         self.today = today or vietnam_today()
 

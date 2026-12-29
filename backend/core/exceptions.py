@@ -15,6 +15,8 @@ class AppError(Exception):
 
     code: ClassVar[str] = "APP_ERROR"
     default_message: ClassVar[str] = "Have an error in app."
+    # an action that was refused AFTER it stored the typed values tells the form its new ``data_stamp`` (stamp_of)
+    data_stamp: str = ""
 
     def __init__(self, message: str | None = None, *, details: Any = None) -> None:
         self.message = message or self.default_message
@@ -44,6 +46,25 @@ class NotFoundError(AppError):
 class ConflictError(AppError):
     code = "CONFLICT"
     default_message = "Entity conflict."
+
+
+class StaleDataError(ConflictError):
+    """The row was changed or deleted by somebody else after it was read: nothing is overwritten."""
+
+    code = "STALE_DATA"
+    default_message = (
+        "Dữ liệu này vừa được người khác thay đổi nên phần của bạn chưa được lưu. "
+        "Hãy tải lại trang để xem bản mới nhất rồi sửa lại."
+    )
+
+
+class BusyError(ConflictError):
+    """Somebody else has been saving the same kind of data for too long (``exclusive_on``)."""
+
+    code = "BUSY"
+    default_message = (
+        "Đang có người khác lưu cùng loại dữ liệu này nên phần của bạn chưa được lưu. Hãy đợi một lát rồi bấm lại."
+    )
 
 
 class FileProcessingError(AppError):

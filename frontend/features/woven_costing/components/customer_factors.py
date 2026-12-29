@@ -199,6 +199,7 @@ def _dialog_of(
                 lambda: feature.save_customer_factors(
                     SaveCustomerFactorsRequest(
                         id=table.id if table else None,
+                        data_stamp=table.data_stamp if table else "",
                         customer_id=customer or "",
                         sale_forms=forms,
                         effective_from=effective,

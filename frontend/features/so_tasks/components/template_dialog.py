@@ -77,6 +77,7 @@ def _form(window: Window, feature: SoTasksController, template: EmailTemplateDTO
         return
     typed = EmailTemplateInputDTO(
         id=template.id if template else None,
+        data_stamp=template.data_stamp if template else "",
         name=name,
         to=to,
         cc=cc,

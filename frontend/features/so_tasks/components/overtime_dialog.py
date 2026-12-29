@@ -76,6 +76,7 @@ def _form(window: Window, feature: SoTasksController, options: FormOptionsDTO, i
     def key(name: str) -> str:
         return window.key(f"ot_{name}.{number}")
 
+    stamp = window.page.state.opened_with(key("save"), item.data_stamp) if item else ""
     with st.container(border=True, gap="small"):
         st.markdown("**Sửa ngày tăng ca**" if item else "**Khai thêm ngày tăng ca**")
         member_id = item.member_id if item else options.my_member_id
@@ -103,6 +104,7 @@ def _form(window: Window, feature: SoTasksController, options: FormOptionsDTO, i
                 start_time=start,
                 hours=hours,
                 note=note,
+                data_stamp=stamp,
             )
             _send(window, feature, SaveHolidaysRequest(overtime=typed), day)
         if cancel:
@@ -114,6 +116,7 @@ def _send(window: Window, feature: SoTasksController, request: SaveHolidaysReque
     result = guarded(lambda: feature.save_holidays(request))
     if result is None:
         return
+    window.page.state.forms_saved()
     window.set_note("done", result.message)
     window.set_note("edit", None)
     window.set_note("count", window.note("count", 0) + 1)

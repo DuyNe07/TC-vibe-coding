@@ -5,7 +5,7 @@ from collections.abc import Iterable
 from decimal import Decimal
 from functools import cached_property
 
-from backend.core.base import BaseBusiness, RuleViolation
+from backend.core.base import BaseBusiness, RuleViolation, stamp_of
 from backend.core.current_user import CurrentUser
 from backend.features.so_tasks.business.access_business import (
     AccessBusiness,
@@ -230,6 +230,7 @@ class BoardBusiness(BaseBusiness[Task]):
     def overtime_view(self, item: Overtime) -> OvertimeView:
         member = self.members.get(item.member_id)
         return OvertimeView(
+            data_stamp=stamp_of([item]),
             **item.model_dump(include={"id", "member_id", "date", "start_time", "note"}),
             hours=float(item.hours),
             full_name=member.full_name if member else "",
@@ -403,6 +404,7 @@ class BoardBusiness(BaseBusiness[Task]):
                     "planned_date", "start_time", "due_date", "status", "waiting_for", "priority", "completed_date",
                 }
             ),
+            data_stamp=stamp_of([task]),
             project_name=project.name if project else "",
             assignee_name=member.full_name if member else "",
             people_names=", ".join(self.members[i].full_name for i in people if i in self.members),

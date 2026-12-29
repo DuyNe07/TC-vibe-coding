@@ -10,6 +10,8 @@ from backend.features.woven_costing.repositories.master_repository import Exchan
 
 
 class SaveExchangeRateService(BaseService[SaveExchangeRateRequest, MessageResponse]):
+    exclusive = (ExchangeRateRepository,)
+
     def __init__(self, repository: ExchangeRateRepository | None = None) -> None:
         self.repository = repository or ExchangeRateRepository()
 

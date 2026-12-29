@@ -2,7 +2,7 @@
 
 from decimal import Decimal
 
-from backend.core.base import BaseService
+from backend.core.base import BaseService, stamp_of
 from backend.features.yarn_costing.builders.material_dto_builders import group_dto
 from backend.features.yarn_costing.business.access_business import AccessBusiness
 from backend.features.yarn_costing.business.material_stock_business import MaterialStockBusiness
@@ -110,4 +110,6 @@ class ListArrivalsService(BaseService[ListArrivalsRequest, ArrivalListResponse])
             groups=[group_dto(g) for g in sorted(groups.values(), key=lambda g: g.name.casefold())],
             total_qty=sum((lot.quantity for lot in lots), Decimal(0)),
             unmapped_count=sum(1 for lot in lots if lot.decision == MaterialDecision.CHUA_KHAI_BAO),
+            lots_stamp=stamp_of(all_lots),
+            mappings_stamp=stamp_of(mappings.values()),
         )

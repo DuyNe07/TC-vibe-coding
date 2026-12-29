@@ -28,7 +28,7 @@ from backend.features.yarn_costing.exceptions import YarnValidationError
 from backend.features.yarn_costing.models.enums import ImportMode, PriceEvent, YarnStatus
 from backend.features.yarn_costing.models.legacy_price import ImportBatch, SheetCount
 from backend.features.yarn_costing.models.master_checks import FileCheck
-from backend.features.yarn_costing.repositories.factory_data_loader import load_factory_data
+from backend.features.yarn_costing.repositories.factory_data_loader import PRICE_TABLES, load_factory_data
 from backend.features.yarn_costing.repositories.legacy_price_repository import ImportBatchRepository
 from backend.features.yarn_costing.repositories.loss_group_repository import LossGroupRepository
 from backend.features.yarn_costing.repositories.price_history_repository import PriceHistoryRepository
@@ -43,6 +43,8 @@ def _components_text(components: list) -> str:
 
 
 class ImportComponentFileService(BaseService[ImportComponentFileRequest, ComponentImportResponse]):
+    exclusive = PRICE_TABLES
+
     def __init__(self, repository: LossGroupRepository | None = None) -> None:
         self.repository = repository or LossGroupRepository()
         self.access = AccessBusiness()
@@ -50,6 +52,9 @@ class ImportComponentFileService(BaseService[ImportComponentFileRequest, Compone
         self.importer = ImportBusiness()
         self.master = MasterBusiness()
         self.recalc = RecalcBusiness()
+
+    def writes(self, request: ImportComponentFileRequest) -> bool:
+        return request.commit
 
     def execute(self, request: ImportComponentFileRequest) -> ComponentImportResponse:
         factory, file = request.factory_code, request.file

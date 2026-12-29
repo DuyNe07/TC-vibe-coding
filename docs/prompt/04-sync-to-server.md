@@ -199,8 +199,8 @@ At the very end: back to the branch the user was on (it was a `*_local` branch: 
 3. **Write this in bold, it is the most important line of the report:**
    "**Để chức năng có ở bản dùng thử, bạn PHẢI tự tạo Pull Request cho từng nhánh: bấm link bên dưới -> trang
    GitHub mở ra -> bấm nút *Create pull request*. Link chỉ mở trang tạo, Pull Request chưa có cho đến khi bạn bấm nút.
-   Đợi dấu kiểm tra chuyển xanh (khoảng 10 phút) rồi tự bấm *Merge pull request*, chức năng sẽ có ở bản dùng thử.
-   Nếu đỏ, dán prompt 3. Muốn lên bản chính thức, dán prompt 6.**"
+   Đợi dấu kiểm tra chuyển xanh (khoảng 10 phút) rồi tự bấm *Merge pull request*. Khoảng 15 phút sau, chức năng có ở
+   bản dùng thử; nếu đang mở trang thì tải lại trang. Nếu đỏ, dán prompt 3. Muốn lên bản chính thức, dán prompt 6.**"
    Then one link per branch, the one of Step 6
    (a branch that already has a Pull Request: "Pull Request cũ đã tự cập nhật, không cần tạo lại").
 4. "Việc còn làm dở hoặc chỉ thử cho biết thì đừng bấm link: phần đã làm vẫn được lưu trên GitHub ở nhánh riêng của bạn."

@@ -30,9 +30,7 @@ class ReportExchangeRateRepository(SqlRepository[ReportExchangeRate]):
     """4.41 (2026-12-21, BR-200): the year 2026 = 24.200 is written the first time the table is read."""
 
     def list_with_seed(self) -> list[ReportExchangeRate]:
-        rows = self.list_all()
-        if not rows and not self.list_deleted():
-            rows = [self.add(FIRST_REPORT_RATE.model_copy())]
+        rows = self.seed_once(lambda: [FIRST_REPORT_RATE.model_copy()])
         return sorted(rows, key=lambda r: r.year, reverse=True)
 
     def for_year(self, year: int) -> ReportExchangeRate | None:
@@ -42,9 +40,7 @@ class ReportExchangeRateRepository(SqlRepository[ReportExchangeRate]):
 class FabricFactorRepository(SqlRepository[FabricFactor]):
     def list_with_seed(self) -> list[FabricFactor]:
         """4.7: the table starts with the initial data of the Excel files (ES17020213, ES17020413)."""
-        rows = self.list_all()
-        if not rows and not self.list_deleted():
-            rows = self.save_many(initial_fabric_factors())
+        rows = self.seed_once(initial_fabric_factors)
         return sorted(rows, key=lambda f: (f.tcfno, f.stage.value, f.cost_item.value, f.effective_from))
 
 

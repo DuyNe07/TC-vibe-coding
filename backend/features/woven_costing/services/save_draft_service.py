@@ -2,7 +2,7 @@
 
 from datetime import date
 
-from backend.core.base import BaseService
+from backend.core.base import BaseService, ensure_unchanged
 from backend.features.woven_costing.builders.costsheet_input_builder import CostsheetInputBuilder
 from backend.features.woven_costing.builders.costsheet_response_builder import CostsheetResponseBuilder
 from backend.features.woven_costing.business.access_business import AccessBusiness
@@ -23,6 +23,8 @@ from backend.features.woven_costing.repositories.master_repository import Custom
 
 
 class SaveDraftService(BaseService[CostsheetInputRequest, CostsheetResponse]):
+    exclusive = (CostsheetRepository,)
+
     def __init__(self, repository: CostsheetRepository | None = None, today: date | None = None) -> None:
         self.repository = repository or CostsheetRepository()
         self.today = today or date.today()
@@ -34,6 +36,7 @@ class SaveDraftService(BaseService[CostsheetInputRequest, CostsheetResponse]):
         sheet = self.repository.get(request.costsheet_id or "")
         if sheet is None:
             raise CostsheetNotFoundError("Không tìm thấy costsheet. Hãy tạo costsheet trước khi lưu nháp.")
+        ensure_unchanged(request.data_stamp, [sheet])
         access.ensure_owner(user, sheet)
         workflow = WorkflowBusiness()
         workflow.ensure_editable(sheet)

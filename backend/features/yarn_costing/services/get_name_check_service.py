@@ -2,7 +2,7 @@
 
 Lần mở đầu tiên khởi tạo từ điển và nhóm sợi / từ khoá (BR-103); chữ chờ duyệt của sợi đã được tính giá tự vào từ điển (BR-104)."""
 
-from backend.core.base import BaseService, utc_now
+from backend.core.base import BaseService, exclusive_on, stamp_of, utc_now
 from backend.features.yarn_costing.business.access_business import AccessBusiness
 from backend.features.yarn_costing.business.name_check_business import NameCheckBusiness
 from backend.features.yarn_costing.dto.name_dto import (
@@ -21,7 +21,8 @@ from backend.features.yarn_costing.models.enums import (
     PendingWordStatus,
     YarnStatus,
 )
-from backend.features.yarn_costing.models.name_check import NameWord
+from backend.features.yarn_costing.models.name_check import NameWord, PendingWord
+from backend.features.yarn_costing.repositories.factory_data_loader import NAME_TABLES
 from backend.features.yarn_costing.repositories.name_check_repository import (
     NamePartRepository,
     NameWordRepository,
@@ -41,11 +42,13 @@ class GetNameCheckService(BaseService[GetNameCheckRequest, NameCheckResponse]):
         yarns = YarnRepository().list_all()
         words_repo, parts_repo, pending_repo = NameWordRepository(), NamePartRepository(), PendingWordRepository()
         label = access.user_label(self.current_user)
-        if not words_repo.list_all():  # BR-103: once, while the dictionary is empty
-            words_repo.save_many(business.initial_words(yarns, label))
-        if not parts_repo.list_all():
-            parts_repo.save_many(business.initial_parts(yarns))
-        self._auto_add(yarns, words_repo, pending_repo, label)
+        if not words_repo.list_all() or not parts_repo.list_all() or self._priced(yarns, pending_repo):
+            with exclusive_on(*NAME_TABLES):  # two people open the page at the same moment, on two replicas
+                if not words_repo.list_all():  # BR-103: once, while the dictionary is empty
+                    words_repo.save_many(business.initial_words(yarns, label))
+                if not parts_repo.list_all():
+                    parts_repo.save_many(business.initial_parts(yarns))
+                self._auto_add(yarns, words_repo, pending_repo, label)
         words = words_repo.list_all()
         uses = business.word_uses(yarns)
         standard = {w.word: uses.get(w.word, 0) for w in words if w.kind == NameWordKind.CHUAN}
@@ -84,19 +87,27 @@ class GetNameCheckService(BaseService[GetNameCheckRequest, NameCheckResponse]):
                 for p in pending
             ],
             groups=[NamePartDTO(**p.model_dump(exclude={"created_at", "updated_at"})) for p in parts_repo.groups()],
+            words_stamp=stamp_of(words),
+            parts_stamp=stamp_of(parts_repo.list_all()),
             keywords=[NamePartDTO(**p.model_dump(exclude={"created_at", "updated_at"})) for p in parts_repo.keywords()],
         )
+
+    @staticmethod
+    def _priced(yarns: list, pending_repo: PendingWordRepository) -> list[PendingWord]:
+        priced = {y.yarn_code for y in yarns if y.status in PRICED}
+        return [
+            p
+            for p in pending_repo.list_all()
+            if p.status == PendingWordStatus.CHO_DUYET and any(u.yarn_code in priced for u in p.uses)
+        ]
 
     def _auto_add(
         self, yarns: list, words_repo: NameWordRepository, pending_repo: PendingWordRepository, label: str
     ) -> None:
         """BR-104: words still waiting whose yarn has been priced since become standard words."""
-        priced = {y.yarn_code for y in yarns if y.status in PRICED}
         known = words_repo.by_word()
         now = utc_now()
-        for pending in pending_repo.list_all():
-            if pending.status != PendingWordStatus.CHO_DUYET or not any(u.yarn_code in priced for u in pending.uses):
-                continue
+        for pending in self._priced(yarns, pending_repo):
             if pending.word not in known:
                 words_repo.add(NameWord(word=pending.word, source=NameWordSource.TU_THEM, created_by=label))
             pending_repo.save(

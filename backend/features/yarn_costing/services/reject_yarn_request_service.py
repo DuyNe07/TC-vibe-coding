@@ -1,6 +1,6 @@
 """UC-18 Từ chối yêu cầu (BR-08)."""
 
-from backend.core.base import BaseService, utc_now
+from backend.core.base import BaseService, ensure_unchanged, utc_now
 from backend.features.yarn_costing.builders.dto_builders import yarn_dto
 from backend.features.yarn_costing.business.access_business import AccessBusiness
 from backend.features.yarn_costing.business.master_business import MasterBusiness
@@ -8,11 +8,14 @@ from backend.features.yarn_costing.business.request_business import RejectReason
 from backend.features.yarn_costing.dto.request_dto import RejectYarnRequestRequest, YarnResponse
 from backend.features.yarn_costing.exceptions import YarnNotFoundError
 from backend.features.yarn_costing.models.enums import YarnStatus
+from backend.features.yarn_costing.repositories.factory_data_loader import PRICE_TABLES
 from backend.features.yarn_costing.repositories.recalc_batch_repository import AuditLogRepository
 from backend.features.yarn_costing.repositories.yarn_repository import YarnRepository
 
 
 class RejectYarnRequestService(BaseService[RejectYarnRequestRequest, YarnResponse]):
+    exclusive = PRICE_TABLES
+
     def __init__(self, repository: YarnRepository | None = None) -> None:
         self.repository = repository or YarnRepository()
         self.access = AccessBusiness()
@@ -23,6 +26,7 @@ class RejectYarnRequestService(BaseService[RejectYarnRequestRequest, YarnRespons
         yarn = next((y for y in yarns if y.yarn_code == request.yarn_code), None)
         if yarn is None:
             raise YarnNotFoundError(f"Không tìm thấy yêu cầu {request.yarn_code}.")
+        ensure_unchanged(request.data_stamp, [yarn])
         self.access.ensure_allowed(self.current_user, "UC-18", yarn.factory_code.value)
         RejectReasonRule().check(request.reason)
         self.master.require(

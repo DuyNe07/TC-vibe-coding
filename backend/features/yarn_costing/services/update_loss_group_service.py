@@ -2,7 +2,7 @@
 
 from datetime import date
 
-from backend.core.base import BaseService, utc_now
+from backend.core.base import BaseService, ensure_unchanged, utc_now
 from backend.features.yarn_costing.builders.dto_builders import loss_group_dto
 from backend.features.yarn_costing.business.access_business import AccessBusiness
 from backend.features.yarn_costing.business.display_business import format_percent
@@ -13,7 +13,7 @@ from backend.features.yarn_costing.business.recalc_business import RecalcBusines
 from backend.features.yarn_costing.dto.loss_dto import LossGroupSaveResponse, UpdateLossGroupRequest
 from backend.features.yarn_costing.exceptions import YarnNotFoundError
 from backend.features.yarn_costing.models.enums import LossGroupLevel, PriceEvent
-from backend.features.yarn_costing.repositories.factory_data_loader import load_factory_data
+from backend.features.yarn_costing.repositories.factory_data_loader import PRICE_TABLES, load_factory_data
 from backend.features.yarn_costing.repositories.loss_group_repository import LossGroupRepository
 from backend.features.yarn_costing.repositories.price_history_repository import PriceHistoryRepository
 from backend.features.yarn_costing.repositories.recalc_batch_repository import AuditLogRepository, RecalcBatchRepository
@@ -21,6 +21,8 @@ from backend.features.yarn_costing.repositories.yarn_repository import YarnRepos
 
 
 class UpdateLossGroupService(BaseService[UpdateLossGroupRequest, LossGroupSaveResponse]):
+    exclusive = PRICE_TABLES
+
     def __init__(self, repository: LossGroupRepository | None = None) -> None:
         self.repository = repository or LossGroupRepository()
         self.access = AccessBusiness()
@@ -35,6 +37,7 @@ class UpdateLossGroupService(BaseService[UpdateLossGroupRequest, LossGroupSaveRe
         current = data.loss_groups.get(request.group_key)
         if current is None:
             raise YarnNotFoundError(f"Không tìm thấy nhóm tiêu hao '{request.group_key}' ở xưởng {factory.value}.")
+        ensure_unchanged(request.data_stamp, [current])
         yarn_repo = YarnRepository()
         yarns = yarn_repo.list_all()
         groups = list(data.loss_groups.values())

@@ -2,7 +2,7 @@
 
 import datetime as dt
 
-from backend.core.base import BaseService
+from backend.core.base import BaseService, ensure_unchanged
 from backend.features.so_tasks.business.board_business import BoardBusiness
 from backend.features.so_tasks.business.overtime_business import OvertimeBusiness
 from backend.features.so_tasks.business.settings_business import HolidayBusiness
@@ -10,10 +10,12 @@ from backend.features.so_tasks.dto.common_dto import MessageResponse
 from backend.features.so_tasks.dto.settings_dto import SaveHolidaysRequest
 from backend.features.so_tasks.models.checks import HolidayRow, OvertimeValues
 from backend.features.so_tasks.repositories.master_repositories import HolidayRepository, OvertimeRepository
-from backend.features.so_tasks.repositories.workspace_data import load_workspace, vietnam_today
+from backend.features.so_tasks.repositories.workspace_data import BOARD_TABLES, load_workspace, vietnam_today
 
 
 class SaveHolidaysService(BaseService[SaveHolidaysRequest, MessageResponse]):
+    exclusive = BOARD_TABLES
+
     def __init__(self, today: dt.date | None = None) -> None:
         self.today = today or vietnam_today()
 
@@ -22,6 +24,7 @@ class SaveHolidaysService(BaseService[SaveHolidaysRequest, MessageResponse]):
         if request.overtime is not None or request.removed_overtime:
             return self._overtime(board, request)
         board.ensure_manager()
+        ensure_unchanged(request.data_stamp, board.data.holidays)
         rows = [HolidayRow(id=row.id, day=row.date, name=row.name or "") for row in request.rows]
         saved, removed = HolidayBusiness().changed(rows, board.data.holidays)
         repository = HolidayRepository()
@@ -40,7 +43,9 @@ class SaveHolidaysService(BaseService[SaveHolidaysRequest, MessageResponse]):
             self.logger.info("UC-21 overtime %s removed by %s", item.id, board.viewer.username)
             return MessageResponse(message=f"Đã bỏ tăng ca ngày {item.date:%d/%m/%Y}.", count=1)
         typed = request.overtime
-        values = OvertimeValues(**typed.model_dump(exclude={"date"}), day=typed.date)
+        if typed.id:
+            ensure_unchanged(typed.data_stamp, [o for o in board.data.overtime if o.id == typed.id])
+        values = OvertimeValues(**typed.model_dump(exclude={"date", "data_stamp"}), day=typed.date)
         item = repository.save(business.changed(values))
         self.logger.info("UC-21 overtime %s of member %s saved by %s", item.id, item.member_id, board.viewer.username)
         return MessageResponse(message=f"Đã lưu tăng ca ngày {item.date:%d/%m/%Y}.", count=1)

@@ -56,22 +56,27 @@ class CatalogsResponse(BaseResponseDTO):
     customer_names: list[CustomerNameDTO]
     styles_without_product: list[StyleWithoutProductDTO]
     line_strengths: list[LineStrengthDTO] = []  # UC-34 (thêm 2026-11-12), read only
+    data_stamps: dict[str, str] = {}  # products / customers / lines / styles: goes back with the save
 
 
 class SaveProductGroupsRequest(BaseRequestDTO):
     rows: list[ProductGroupRowDTO] = []
+    data_stamp: str = ""  # stored version the form was opened with; refused when somebody else saved in between
 
 
 class SaveCustomerGroupsRequest(BaseRequestDTO):
     rows: list[CustomerGroupRowDTO] = []
+    data_stamp: str = ""  # stored version the form was opened with; refused when somebody else saved in between
 
 
 class SaveLineMappingsRequest(BaseRequestDTO):
     rows: list[LineMappingRowDTO] = []
+    data_stamp: str = ""  # stored version the form was opened with; refused when somebody else saved in between
 
 
 class SaveStyleProductsRequest(BaseRequestDTO):
     rows: list[StyleProductRowDTO] = []
+    data_stamp: str = ""  # stored version the form was opened with; refused when somebody else saved in between
 
 
 class SaveCatalogResponse(BaseResponseDTO):

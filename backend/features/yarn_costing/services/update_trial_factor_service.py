@@ -1,6 +1,6 @@
 """UC-09 Cập nhật hệ số thí nghiệm (cập nhật dòng thí nghiệm của cả hai xưởng)."""
 
-from backend.core.base import BaseService
+from backend.core.base import BaseService, ensure_unchanged
 from backend.features.yarn_costing.builders.dto_builders import batch_dto
 from backend.features.yarn_costing.business.access_business import AccessBusiness
 from backend.features.yarn_costing.business.master_business import MasterBusiness
@@ -11,6 +11,7 @@ from backend.features.yarn_costing.dto.master_dto import UpdateTrialFactorReques
 from backend.features.yarn_costing.models.costing import RecalcOutcome
 from backend.features.yarn_costing.models.enums import FactoryCode, PriceEvent
 from backend.features.yarn_costing.repositories.exchange_rate_repository import SettingsRepository
+from backend.features.yarn_costing.repositories.factory_data_loader import PRICE_TABLES
 from backend.features.yarn_costing.repositories.price_history_repository import PriceHistoryRepository
 from backend.features.yarn_costing.repositories.recalc_batch_repository import AuditLogRepository, RecalcBatchRepository
 from backend.features.yarn_costing.repositories.yarn_repository import YarnRepository
@@ -25,6 +26,8 @@ def factor_text(value: object) -> str:
 
 
 class UpdateTrialFactorService(BaseService[UpdateTrialFactorRequest, RecalcResultResponse]):
+    exclusive = PRICE_TABLES
+
     def __init__(self, repository: SettingsRepository | None = None) -> None:
         self.repository = repository or SettingsRepository()
         self.access = AccessBusiness()
@@ -37,6 +40,7 @@ class UpdateTrialFactorService(BaseService[UpdateTrialFactorRequest, RecalcResul
         self.master.ensure_positive(request.trial_factor, "Hệ số thí nghiệm phải lớn hơn 0.")
         self.master.require_date_and_reason(request.effective_date, request.reason)
         settings = self.repository.get_settings()
+        ensure_unchanged(request.data_stamp, [settings])
         old_factor, new_factor = settings.trial_factor, request.trial_factor
         self.repository.update(
             settings.model_copy(

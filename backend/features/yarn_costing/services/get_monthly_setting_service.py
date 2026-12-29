@@ -1,6 +1,6 @@
 """UC-58 (đợt 2): khai báo tháng M - bản đã lưu, hoặc bản nháp chép từ tháng gần nhất trước đó (BR-88)."""
 
-from backend.core.base import BaseService
+from backend.core.base import BaseService, stamp_of
 from backend.features.yarn_costing.builders.material_dto_builders import group_options
 from backend.features.yarn_costing.business.access_business import AccessBusiness
 from backend.features.yarn_costing.business.material_price_business import MaterialPriceBusiness
@@ -48,4 +48,5 @@ class GetMonthlySettingService(BaseService[GetMonthlySettingRequest, MonthlySett
             loss_other=setting.loss_other,
             loss_carded=setting.loss_carded,
             loss_combed=setting.loss_combed,
+            data_stamp=stamp_of([saved]),
         )

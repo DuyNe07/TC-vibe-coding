@@ -1,13 +1,13 @@
 """UC-47 Đánh dấu / bỏ đánh dấu Không sản xuất (BR-72, BR-73, BR-74; bổ sung 2026-11-05)."""
 
-from backend.core.base import BaseService, utc_now
+from backend.core.base import BaseService, ensure_unchanged, utc_now
 from backend.features.yarn_costing.business.access_business import AccessBusiness
 from backend.features.yarn_costing.business.not_produced_business import NotProducedBusiness
 from backend.features.yarn_costing.business.recalc_business import RecalcBusiness
 from backend.features.yarn_costing.dto.request_dto import NotProducedResponse, SetNotProducedRequest
 from backend.features.yarn_costing.exceptions import YarnNotFoundError, YarnValidationError
 from backend.features.yarn_costing.models.enums import PriceEvent
-from backend.features.yarn_costing.repositories.factory_data_loader import load_factory_data
+from backend.features.yarn_costing.repositories.factory_data_loader import PRICE_TABLES, load_factory_data
 from backend.features.yarn_costing.repositories.price_history_repository import PriceHistoryRepository
 from backend.features.yarn_costing.repositories.recalc_batch_repository import AuditLogRepository
 from backend.features.yarn_costing.repositories.yarn_repository import YarnRepository
@@ -16,6 +16,8 @@ USE_CASE = "UC-47"
 
 
 class SetNotProducedService(BaseService[SetNotProducedRequest, NotProducedResponse]):
+    exclusive = PRICE_TABLES
+
     def __init__(self, repository: YarnRepository | None = None) -> None:
         self.repository = repository or YarnRepository()
         self.access = AccessBusiness()
@@ -27,6 +29,7 @@ class SetNotProducedService(BaseService[SetNotProducedRequest, NotProducedRespon
         yarn = next((y for y in yarns if y.yarn_code == request.yarn_code), None)
         if yarn is None:
             raise YarnNotFoundError(f"Không tìm thấy mã {request.yarn_code}.")
+        ensure_unchanged(request.data_stamp, [yarn])
         self.access.ensure_allowed(self.current_user, USE_CASE, yarn.factory_code.value)
         reason = self.business.clean_reason(request.reason)
         family = self.business.family(yarns, yarn)

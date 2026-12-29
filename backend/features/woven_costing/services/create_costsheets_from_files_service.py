@@ -39,6 +39,8 @@ NOT_TICKED = "Không tích chọn tạo."
 
 
 class CreateCostsheetsFromFilesService(BaseService[CostsheetBatchCreateRequest, CostsheetBatchCreateResponse]):
+    exclusive = (CostsheetRepository,)
+
     def __init__(self, repository: CostsheetRepository | None = None, today: date | None = None) -> None:
         self.repository = repository or CostsheetRepository()
         self.today = today or date.today()

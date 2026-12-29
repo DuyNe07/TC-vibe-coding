@@ -1,6 +1,6 @@
 """UC-16 Sửa yêu cầu (chỉ khi 'Chờ xưởng xem')."""
 
-from backend.core.base import BaseService
+from backend.core.base import BaseService, ensure_unchanged
 from backend.features.yarn_costing.builders.dto_builders import yarn_dto
 from backend.features.yarn_costing.business.access_business import AccessBusiness
 from backend.features.yarn_costing.business.master_business import MasterBusiness
@@ -9,6 +9,7 @@ from backend.features.yarn_costing.business.name_check_business import NameCheck
 from backend.features.yarn_costing.business.request_business import RequestBusiness
 from backend.features.yarn_costing.dto.request_dto import UpdateYarnRequestRequest, YarnResponse
 from backend.features.yarn_costing.exceptions import YarnNotFoundError
+from backend.features.yarn_costing.repositories.factory_data_loader import NAME_TABLES, PRICE_TABLES
 from backend.features.yarn_costing.repositories.name_check_repository import (
     NamePartRepository,
     NameWordRepository,
@@ -21,6 +22,8 @@ from backend.features.yarn_costing.repositories.yarn_repository import YarnRepos
 
 
 class UpdateYarnRequestService(BaseService[UpdateYarnRequestRequest, YarnResponse]):
+    exclusive = (*PRICE_TABLES, *NAME_TABLES)
+
     def __init__(self, repository: YarnRepository | None = None) -> None:
         self.repository = repository or YarnRepository()
         self.access = AccessBusiness()
@@ -33,6 +36,7 @@ class UpdateYarnRequestService(BaseService[UpdateYarnRequestRequest, YarnRespons
         yarn = next((y for y in yarns if y.yarn_code == request.yarn_code), None)
         if yarn is None:
             raise YarnNotFoundError(f"Không tìm thấy yêu cầu {request.yarn_code}.")
+        ensure_unchanged(request.data_stamp, [yarn])
         self.access.ensure_allowed(self.current_user, "UC-16", yarn.factory_code.value)
         self.requests.ensure_pending(yarn)
         name = upper_name(request.yarn_name)  # BR-101 (bổ sung 2026-11-11)

@@ -67,7 +67,7 @@ class ChemicalPricePage(WovenPage):
         if data.can_edit:
             self._upload(feature, data.default_rate)
         if c is not None:
-            self._blends(feature, c.id, data.blends, data.can_edit)
+            self._blends(feature, c.id, data.blends, data.can_edit, data.data_stamp)
 
     def _rows(self, rows: list[Any]) -> None:
         f1, f2, f3 = st.columns(3)
@@ -132,7 +132,7 @@ class ChemicalPricePage(WovenPage):
                 confirm_dialog(self.state, self.key("save_dialog"), "Lưu bảng giá",
                                f"Lưu bảng đơn giá hóa chất hiệu lực từ {day:%d/%m/%Y}?", "Lưu bảng giá", run)  # fmt: skip
 
-    def _blends(self, feature: WovenCostingController, price_list_id: str, blends: list[Any], editable: bool) -> None:
+    def _blends(self, feature: WovenCostingController, price_list_id: str, blends: list[Any], editable: bool, stamp: str) -> None:  # fmt: skip
         with panel("Hóa chất pha", icon="⚗️", description="Đơn giá = trung bình theo số phần của các thành phần."):
             rows = [{"Tên": b.name, "Thành phần": "; ".join(f"{p.chemical} = {format_number(p.parts)}" for p in b.parts),
                      "Đơn giá (đ/kg)": b.price_per_kg} for b in blends]  # fmt: skip
@@ -140,14 +140,16 @@ class ChemicalPricePage(WovenPage):
                 data_table(rows, column_config={"Đơn giá (đ/kg)": MONEY}, empty_message="Chưa có hóa chất pha.")
                 return
             st.caption('Thành phần ghi dạng "Tên hóa chất = số phần; …", ví dụ: ET-2000 = 200; Toluene = 1074.')
-            edited = editable_table(rows, key=self.key("blends"), columns=["Tên", "Thành phần", "Đơn giá (đ/kg)"],
+            form = self.key(f"blends.{price_list_id}")
+            stamp = self.state.opened_with(form, stamp)
+            edited = editable_table(rows, key=form, columns=["Tên", "Thành phần", "Đơn giá (đ/kg)"],
                                     disabled=["Đơn giá (đ/kg)"], allow_add_delete=True,
                                     column_config={"Đơn giá (đ/kg)": MONEY})  # fmt: skip
             if st.button("Lưu hóa chất pha", icon=":material/save:", key=self.key("save_blends")):
                 parsed = [BlendDTO(name=str(r.get("Tên") or ""), parts=self._parts(str(r.get("Thành phần") or "")))
                           for r in edited if r.get("Tên")]  # fmt: skip
                 answer = attempt(lambda: feature.save_chemical_blends(SaveBlendsRequest(price_list_id=price_list_id,
-                                                                                         blends=parsed)))  # fmt: skip
+                                                                                         blends=parsed, data_stamp=stamp)))  # fmt: skip
                 if answer is not None:
                     set_flash(self.state, answer.message)
                     st.rerun()

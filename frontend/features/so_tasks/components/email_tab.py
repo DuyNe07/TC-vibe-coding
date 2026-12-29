@@ -124,9 +124,12 @@ def _buttons(
     typed: dict[str, Any],
     done: Callable[[str], None],
 ) -> None:
+    form = window.key(f"email_to.{window.note('email.count', 0)}")
+    stamp = window.page.state.opened_with(form, detail.email.data_stamp)
+
     def press(action: EmailAction, *, confirmed: bool = False) -> None:
         window.set_note(ASK, None)
-        email = EmailActionDTO(action=action, confirmed=confirmed, **typed)
+        email = EmailActionDTO(action=action, confirmed=confirmed, data_stamp=stamp, **typed)
         task = {name: getattr(detail.task, name) for name in TaskFields.__dataclass_fields__}
         request = UpdateTaskRequest(task_id=detail.task.id, **task, email=email)
         result, problem = attempt(lambda: feature.update_task(request))

@@ -202,3 +202,7 @@ chart consistent.
    column per role; a page may read `self.current_user.roles_in(self.feature_key)` only to disable buttons, the
    backend rule decides. The sample feature (`sample=True` in its manifest) is hidden automatically as soon as one real feature
    exists; never delete or disable it by hand. Never edit the sidebar, Home or router to add a feature.
+10. A form that shows stored values sends back the `data_stamp` it was OPENED with, so a colleague's save in between is
+    not overwritten (rules 02 "Two people, one row"). On a page: `stamp = self.state.opened_with(<key of a widget of the
+    form>, row.data_stamp)` before the widgets are drawn, and `self.state.forms_saved()` after every successful save. In
+    an `st.dialog`: just `row.data_stamp` of the row it was opened with.

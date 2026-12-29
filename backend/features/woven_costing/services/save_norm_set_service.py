@@ -13,6 +13,8 @@ from backend.features.woven_costing.repositories.norm_repository import NormSetR
 
 
 class SaveNormSetService(BaseService[SaveNormSetRequest, SaveNormSetResponse]):
+    exclusive = (NormSetRepository,)
+
     def __init__(self, repository: NormSetRepository | None = None) -> None:
         self.repository = repository or NormSetRepository()
 

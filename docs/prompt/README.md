@@ -40,6 +40,8 @@ Mọi ứng dụng đi **một đường duy nhất**: máy người làm → `d
   prompt 4 để gửi lại đúng nhánh đó.
 - Prompt 6: AI đưa **link** tạo Pull Request từ `dev` lên `prod`; người phụ trách đọc và gộp.
 - Gộp xong thì bản dùng thử / bản chính thức **tự cập nhật**, không ai phải chạy lệnh gì trên máy chủ.
+- Đang mở app đúng lúc cập nhật thì trang có thể phải tải lại; phần đang nhập dở chưa bấm lưu sẽ mất. Đồng nghiệp vừa lưu mà
+  bạn chưa thấy: đợi khoảng nửa phút rồi mở lại.
 - Sửa gấp cũng đi `dev` rồi `prod`. Cần quay bản chính thức về phiên bản cũ: báo người phụ trách khung sườn.
 - Ứng dụng chỉ một người dùng cũng đi đường này: quản trị viên cấp quyền ở `/admin`, người chưa được cấp thì không mở được.
 - **Dữ liệu:** có ba nơi riêng: máy của bạn, bản dùng thử, bản chính thức. App chạy trên máy bạn chỉ lưu vào máy bạn, không

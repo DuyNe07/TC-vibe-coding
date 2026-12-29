@@ -2,17 +2,19 @@
 
 import datetime as dt
 
-from backend.core.base import BaseService
+from backend.core.base import BaseService, ensure_unchanged
 from backend.features.so_tasks.business.board_business import BoardBusiness
 from backend.features.so_tasks.business.project_business import ProjectBusiness
 from backend.features.so_tasks.dto.project_dto import SaveProjectRequest, SaveProjectResponse
 from backend.features.so_tasks.exceptions import ProjectNotFoundError
 from backend.features.so_tasks.models.checks import ProjectChange
 from backend.features.so_tasks.repositories.master_repositories import ProjectRepository
-from backend.features.so_tasks.repositories.workspace_data import load_workspace, vietnam_today
+from backend.features.so_tasks.repositories.workspace_data import BOARD_TABLES, load_workspace, vietnam_today
 
 
 class SaveProjectService(BaseService[SaveProjectRequest, SaveProjectResponse]):
+    exclusive = BOARD_TABLES
+
     def __init__(self, today: dt.date | None = None) -> None:
         self.today = today or vietnam_today()
 
@@ -24,7 +26,8 @@ class SaveProjectService(BaseService[SaveProjectRequest, SaveProjectResponse]):
             stored = board.projects.get(request.project_id)
             if stored is None:
                 raise ProjectNotFoundError()
-        values = ProjectChange(**request.model_dump(exclude={"project_id"}))
+            ensure_unchanged(request.data_stamp, [stored])
+        values = ProjectChange(**request.model_dump(exclude={"project_id", "data_stamp"}))
         business.ensure_rights(values, stored)
         project = ProjectRepository().save(business.changed(values, stored))
         self.logger.info("UC-11 project %s saved (%s)", project.id, project.status.name)

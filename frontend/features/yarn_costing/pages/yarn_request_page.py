@@ -317,6 +317,7 @@ class YarnRequestPage(BasePage):
                     f"Chỉ sửa hoặc huỷ được yêu cầu đang 'Chờ xưởng xem'. Yêu cầu {code} đang ở trạng thái "
                     f"'{label_of(STATUS_LABELS, item.status)}'."
                 )
+            stamp = self.state.opened_with(self.key(f"edit_customer.{code}"), item.data_stamp)
             c1, c2 = st.columns([3, 2])
             with c1:  # BR-101 (bổ sung 2026-11-11): gõ tay + kiểm tra chữ lạ
                 name, name_mode, word_reason, _ = name_input(
@@ -356,6 +357,7 @@ class YarnRequestPage(BasePage):
                         customer_name=customer,
                         unknown_word_reason=word_reason,
                         name_mode=name_mode,
+                        data_stamp=stamp,
                     )
                 )
                 set_flash(self.state, result.message)
@@ -373,6 +375,8 @@ class YarnRequestPage(BasePage):
                     "Xác nhận huỷ yêu cầu",
                     f"Huỷ yêu cầu {code} - {item.yarn_name}? Mã {code} sẽ không được dùng lại.",
                     "Huỷ yêu cầu",
-                    lambda: feature.cancel_yarn_request(CancelYarnRequestRequest(yarn_code=code)).message,
+                    lambda: (
+                        feature.cancel_yarn_request(CancelYarnRequestRequest(yarn_code=code, data_stamp=stamp)).message
+                    ),
                 )
             explain(save_why, cancel_why)

@@ -1,17 +1,20 @@
 """UC-17 Huỷ yêu cầu (mã không dùng lại)."""
 
-from backend.core.base import BaseService
+from backend.core.base import BaseService, ensure_unchanged
 from backend.features.yarn_costing.builders.dto_builders import yarn_dto
 from backend.features.yarn_costing.business.access_business import AccessBusiness
 from backend.features.yarn_costing.business.request_business import RequestBusiness
 from backend.features.yarn_costing.dto.request_dto import CancelYarnRequestRequest, YarnResponse
 from backend.features.yarn_costing.exceptions import YarnNotFoundError
 from backend.features.yarn_costing.models.enums import YarnStatus
+from backend.features.yarn_costing.repositories.factory_data_loader import PRICE_TABLES
 from backend.features.yarn_costing.repositories.recalc_batch_repository import AuditLogRepository
 from backend.features.yarn_costing.repositories.yarn_repository import YarnRepository
 
 
 class CancelYarnRequestService(BaseService[CancelYarnRequestRequest, YarnResponse]):
+    exclusive = PRICE_TABLES
+
     def __init__(self, repository: YarnRepository | None = None) -> None:
         self.repository = repository or YarnRepository()
         self.access = AccessBusiness()
@@ -22,6 +25,7 @@ class CancelYarnRequestService(BaseService[CancelYarnRequestRequest, YarnRespons
         yarn = next((y for y in yarns if y.yarn_code == request.yarn_code), None)
         if yarn is None:
             raise YarnNotFoundError(f"Không tìm thấy yêu cầu {request.yarn_code}.")
+        ensure_unchanged(request.data_stamp, [yarn])
         self.access.ensure_allowed(self.current_user, "UC-17", yarn.factory_code.value)
         self.requests.ensure_pending(yarn)
         updated = yarn.model_copy(update={"status": YarnStatus.DA_HUY})

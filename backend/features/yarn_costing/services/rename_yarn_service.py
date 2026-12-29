@@ -6,7 +6,7 @@ from backend.features.yarn_costing.business.name_check_business import NameCheck
 from backend.features.yarn_costing.business.recalc_business import RecalcBusiness
 from backend.features.yarn_costing.dto.name_dto import RenameYarnRequest, RenameYarnResponse, UnknownWordDTO
 from backend.features.yarn_costing.exceptions import YarnNotFoundError
-from backend.features.yarn_costing.repositories.factory_data_loader import load_factory_data
+from backend.features.yarn_costing.repositories.factory_data_loader import NAME_TABLES, PRICE_TABLES, load_factory_data
 from backend.features.yarn_costing.repositories.loss_group_repository import LossGroupRepository
 from backend.features.yarn_costing.repositories.name_check_repository import NameWordRepository, PendingWordRepository
 from backend.features.yarn_costing.repositories.price_history_repository import PriceHistoryRepository
@@ -18,6 +18,11 @@ MSG_NOT_FOUND = "Không tìm thấy mã {code}."
 
 
 class RenameYarnService(BaseService[RenameYarnRequest, RenameYarnResponse]):
+    exclusive = (*PRICE_TABLES, *NAME_TABLES)
+
+    def writes(self, request: RenameYarnRequest) -> bool:
+        return not request.preview
+
     def execute(self, request: RenameYarnRequest) -> RenameYarnResponse:
         access = AccessBusiness()
         repo = YarnRepository()

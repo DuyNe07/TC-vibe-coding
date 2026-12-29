@@ -24,6 +24,7 @@ from backend.features.yarn_costing.exceptions import YarnValidationError
 from backend.features.yarn_costing.models.enums import ImportMode
 from backend.features.yarn_costing.models.legacy_price import ImportBatch, SheetCount
 from backend.features.yarn_costing.models.master_checks import FileCheck
+from backend.features.yarn_costing.repositories.factory_data_loader import PRICE_TABLES
 from backend.features.yarn_costing.repositories.legacy_price_repository import ImportBatchRepository
 from backend.features.yarn_costing.repositories.price_history_repository import PriceHistoryRepository
 from backend.features.yarn_costing.repositories.recalc_batch_repository import AuditLogRepository
@@ -34,12 +35,17 @@ MSG_NO_VALID = "Không có mã hợp lệ để lưu."
 
 
 class ImportNotProducedFileService(BaseService[ImportNotProducedFileRequest, NotProducedImportResponse]):
+    exclusive = PRICE_TABLES
+
     def __init__(self, repository: YarnRepository | None = None) -> None:
         self.repository = repository or YarnRepository()
         self.access = AccessBusiness()
         self.business = NotProducedBusiness()
         self.importer = ImportBusiness()
         self.requests = RequestBusiness()
+
+    def writes(self, request: ImportNotProducedFileRequest) -> bool:
+        return request.commit
 
     def execute(self, request: ImportNotProducedFileRequest) -> NotProducedImportResponse:
         factory, file = request.factory_code, request.file

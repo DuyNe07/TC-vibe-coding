@@ -11,15 +11,20 @@ from backend.features.woven_costing.dto.department_dto import BulkReviewRequest,
 from backend.features.woven_costing.exceptions import CostsheetNotFoundError
 from backend.features.woven_costing.models.department_review import DepartmentReview, OcFileContent, ReviewItem
 from backend.features.woven_costing.models.enums import CostsheetStatus, ReviewSource, ReviewStatus
+from backend.features.woven_costing.repositories.costsheet_repository import CostsheetRepository
 from backend.features.woven_costing.repositories.department_data import load_review_sources, save_review
 from backend.features.woven_costing.repositories.department_repository import (
     DepartmentOcUploadRepository,
+    DepartmentReviewRepository,
     SalesRequestRepository,
 )
+from backend.features.woven_costing.repositories.dyeing_job_repository import DyeingJobRepository
 from backend.features.woven_costing.repositories.email_data import notify, outcome_texts
 
 
 class BulkReviewOcFileService(BaseService[BulkReviewRequest, BulkReviewResponse]):
+    exclusive = (DepartmentReviewRepository, SalesRequestRepository, CostsheetRepository, DyeingJobRepository)
+
     def __init__(self, mailer: Any = None) -> None:
         self._mailer = mailer
 
@@ -69,6 +74,7 @@ class BulkReviewOcFileService(BaseService[BulkReviewRequest, BulkReviewResponse]
                 approved += 1
         self.logger.info("UC-63 %s %s: %s approved, %s rejected", department.value, upload.file_name, approved, refused)
         emails = EmailBusiness()  # BR-148 E-05: one e-mail per creator
+        self.end_exclusive()  # everything is stored: a slow mail server keeps nobody waiting
         note, warning = outcome_texts(
             notify(self._mailer or self.mailer, emails.resolve, emails.department_rejected(department.value, rows),
                    [sales], by, by_name)

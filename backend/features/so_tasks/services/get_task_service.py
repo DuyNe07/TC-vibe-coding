@@ -2,7 +2,7 @@
 
 import datetime as dt
 
-from backend.core.base import BaseService
+from backend.core.base import BaseService, stamp_of
 from backend.features.so_tasks.builders.task_builders import TaskDetailBuilder
 from backend.features.so_tasks.business.access_business import LinkAccessRule
 from backend.features.so_tasks.business.board_business import BoardBusiness
@@ -44,4 +44,5 @@ class GetTaskService(BaseService[GetTaskRequest, TaskDetailResponse]):
             removable={x.id for x in links if rule.is_satisfied_by(LinkAccess(viewer=board.viewer, link=x))},
             web={x.id for x in links if web.is_web(x.address)},
             email=EmailBusiness(board).view(task),
+            steps_stamp=stamp_of(board.steps_of(task.id)),
         ).build()

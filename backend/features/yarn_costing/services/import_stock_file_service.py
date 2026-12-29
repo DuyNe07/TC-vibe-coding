@@ -30,6 +30,11 @@ MSG_NO_VALID = "Không có dòng hợp lệ để lưu."
 
 
 class ImportStockFileService(BaseService[ImportStockFileRequest, StockImportResponse]):
+    exclusive = (StockMonthRepository, StockLineRepository, StockItemSettingRepository)
+
+    def writes(self, request: ImportStockFileRequest) -> bool:
+        return request.commit
+
     def execute(self, request: ImportStockFileRequest) -> StockImportResponse:
         access = AccessBusiness()
         access.ensure_material_access(self.current_user, USE_CASE)

@@ -23,6 +23,8 @@ CHOOSE_CUSTOMER = "Vui lòng chọn khách hàng trước khi tạo phiếu."  #
 
 
 class CreateDyeingJobFromExcelService(BaseService[DyeingJobFileRequest, DyeingJobImportResponse]):
+    exclusive = (DyeingJobRepository,)
+
     def __init__(self, repository: DyeingJobRepository | None = None, today: date | None = None) -> None:
         self.repository = repository or DyeingJobRepository()
         self.today = today or date.today()

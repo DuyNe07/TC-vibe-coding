@@ -11,8 +11,13 @@ from backend.features.woven_costing.repositories.master_repository import Custom
 
 
 class AddCustomerService(BaseService[AddCustomerRequest, AddCustomerResponse]):
+    exclusive = (CustomerRepository,)
+
     def __init__(self, repository: CustomerRepository | None = None) -> None:
         self.repository = repository or CustomerRepository()
+
+    def writes(self, request: AddCustomerRequest) -> bool:
+        return request.confirm_new
 
     def execute(self, request: AddCustomerRequest) -> AddCustomerResponse:
         access = AccessBusiness()

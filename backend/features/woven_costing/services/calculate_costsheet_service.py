@@ -75,4 +75,5 @@ class CalculateCostsheetService(BaseService[CostsheetInputRequest, CostsheetResp
             editable=business.is_editable(sheet, user),
             message="Đã tính lại (chưa lưu).",
             saved=False,
+            data_stamp=request.data_stamp,
         ).build()

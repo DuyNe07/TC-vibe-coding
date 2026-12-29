@@ -1,10 +1,12 @@
 """Fix log 2026-11-16: "Check & save" was slow - the file was read and checked twice, and a second save could run
 alongside the first. The save now returns the check result of its own reading, and only one save runs at a time."""
 
+import threading
 from datetime import date
 
 import pytest
 
+from backend.core.base import exclusive_on
 from backend.core.current_user import CurrentUser, set_current_user
 from backend.features.sewing_productivity.dto.upload_dto import CheckUploadRequest, SaveUploadRequest
 from backend.features.sewing_productivity.exceptions import SaveInProgressError
@@ -56,11 +58,21 @@ def test_save_reads_the_workbook_once(monkeypatch):
 
 
 def test_a_second_save_while_one_runs_is_refused_and_writes_nothing():
-    assert save_upload_service._SAVING.acquire(blocking=False)
+    holding, done = threading.Event(), threading.Event()
+
+    def other_session() -> None:
+        with exclusive_on(*save_upload_service.UPLOAD_TABLES):
+            holding.set()
+            done.wait(10)
+
+    other = threading.Thread(target=other_session)
+    other.start()
+    assert holding.wait(10)
     try:
         with pytest.raises(SaveInProgressError):
             SaveUploadService().handle(SaveUploadRequest(file=_file()))
     finally:
-        save_upload_service._SAVING.release()
+        done.set()
+        other.join()
     assert ProductionRecordRepository().list_all() == []
     assert SaveUploadService().handle(SaveUploadRequest(file=_file())).saved_rows == 2  # free again afterwards

@@ -50,11 +50,11 @@ class SettingsPage(BasePage):
             "Tổng kết tuần gửi cùng lúc vào ngày làm việc đầu tiên của tuần."
         )
         with panel("Thành viên", icon="👥"):
-            self._members(feature, data.members)
+            self._members(feature, data.members, data.members_stamp)
         with panel("Ngày nghỉ", icon="🏖️"):
-            self._holidays(feature, data.holidays)
+            self._holidays(feature, data.holidays, data.holidays_stamp)
 
-    def _members(self, feature: SoTasksController, members: list[MemberDTO]) -> None:
+    def _members(self, feature: SoTasksController, members: list[MemberDTO], stamp: str) -> None:
         stored = [{ID: m.id, **{label: getattr(m, name) for label, name in MEMBER_FIELDS.items()}} for m in members]
         table = edit_table(
             self,
@@ -85,15 +85,18 @@ class SettingsPage(BasePage):
             "Tick Trưởng phòng / Trưởng team cho người phụ trách dự án; việc này không thay cho cấp quyền."
         )
         if st.button("Lưu thành viên", type="primary", key=self.key("save_members")):
+            merged = guarded(lambda: rows_to_save(table, keep_removed=True))
+            if merged is None:
+                return
             rows = [
                 MemberInputDTO(id=row.get(ID), **{name: row.get(label) for label, name in MEMBER_FIELDS.items()})
-                for row in rows_to_save(table, keep_removed=True)
+                for row in merged
             ]
-            result = guarded(lambda: feature.save_members(SaveMembersRequest(rows=rows)))
+            result = guarded(lambda: feature.save_members(SaveMembersRequest(rows=rows, data_stamp=stamp)))
             if result is not None:
                 finish(self, result.message, MEMBERS)
 
-    def _holidays(self, feature: SoTasksController, holidays: list[HolidayDTO]) -> None:
+    def _holidays(self, feature: SoTasksController, holidays: list[HolidayDTO], stamp: str) -> None:
         table = edit_table(
             self,
             HOLIDAYS,
@@ -107,10 +110,13 @@ class SettingsPage(BasePage):
             dates=("Ngày",),
         )
         if st.button("Lưu ngày nghỉ", type="primary", key=self.key("save_holidays")):
+            merged = guarded(lambda: rows_to_save(table, keep_removed=False))
+            if merged is None:
+                return
             rows = [
                 HolidayInputDTO(id=row.get(ID), **{name: row.get(label) for label, name in HOLIDAY_FIELDS.items()})
-                for row in rows_to_save(table, keep_removed=False)
+                for row in merged
             ]
-            result = guarded(lambda: feature.save_holidays(SaveHolidaysRequest(rows=rows)))
+            result = guarded(lambda: feature.save_holidays(SaveHolidaysRequest(rows=rows, data_stamp=stamp)))
             if result is not None:
                 finish(self, result.message, HOLIDAYS)

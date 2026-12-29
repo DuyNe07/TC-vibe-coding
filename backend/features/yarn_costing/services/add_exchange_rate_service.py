@@ -12,6 +12,8 @@ from backend.features.yarn_costing.repositories.recalc_batch_repository import A
 
 
 class AddExchangeRateService(BaseService[AddExchangeRateRequest, SaveCountResponse]):
+    exclusive = (ExchangeRateRepository,)
+
     def __init__(self, repository: ExchangeRateRepository | None = None) -> None:
         self.repository = repository or ExchangeRateRepository()
         self.access = AccessBusiness()

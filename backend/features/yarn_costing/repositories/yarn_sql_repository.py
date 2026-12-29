@@ -7,9 +7,10 @@ A broken file raises ``DataFileError`` naming it so Phòng SO can copy it again;
 """
 
 import json
+from pathlib import Path
 from typing import Any, ClassVar, TypeVar
 
-from backend.core.base import BaseEntity, SqlRepository
+from backend.core.base import BaseEntity, SqlRepository, exclusive_on
 from backend.core.config import get_settings
 from backend.core.logger import get_logger
 from backend.features.yarn_costing.constants import DATA_FILE_UNREADABLE_MESSAGE
@@ -22,15 +23,15 @@ FEATURE_KEY = "yarn_costing"
 class YarnSqlRepository(SqlRepository[TEntity]):
     legacy_file: ClassVar[str] = ""  # file name used by the previous app, e.g. "yarns.json"
 
-    # ponytail: an emptied table is re-seeded on next read; two first reads at the same time may seed twice
+    # ponytail: an emptied table is re-seeded on next read
     def _load(self) -> dict[str, TEntity]:
         items = super()._load()
-        if items:
+        if items or not (self._has_legacy_file() or self._seed()):
             return items
-        first = self._import_legacy_file()
-        if not first and (first := self._seed()):
-            self.save_many(first)
-        return {item.id: item for item in first}
+        with exclusive_on(type(self)):  # the replicas start together: one of them writes the first rows
+            if not super()._load() and not self._import_legacy_file():
+                self.save_many(self._seed())
+            return super()._load()
 
     def store(self, loaded: list[TEntity], changed: list[TEntity]) -> None:
         """Save the entities changed by a use case (``loaded`` = the list read earlier, kept for call-site clarity)."""
@@ -46,12 +47,16 @@ class YarnSqlRepository(SqlRepository[TEntity]):
         """Rows created when there is no data at all (default: none)."""
         return []
 
+    def _legacy_path(self) -> Path:
+        return get_settings().data_dir / FEATURE_KEY / self.legacy_file
+
+    def _has_legacy_file(self) -> bool:
+        return bool(self.legacy_file) and self._legacy_path().exists()
+
     def _import_legacy_file(self) -> list[TEntity]:
-        if not self.legacy_file:
+        if not self._has_legacy_file():
             return []
-        path = get_settings().data_dir / FEATURE_KEY / self.legacy_file
-        if not path.exists():
-            return []
+        path = self._legacy_path()
         try:
             raw = json.loads(path.read_text(encoding="utf-8") or "[]")
             items = [self.entity_type.model_validate(item) for item in self._convert(raw)]

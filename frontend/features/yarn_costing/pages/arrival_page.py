@@ -160,9 +160,11 @@ class ArrivalPage(BasePage):
                 }
                 for lot in data.lots
             ]
+            grid = self.key(f"lots.{factory}.{month}.{group}.{market}.{only_unmapped}")
+            stamp = self.state.opened_with(grid, data.lots_stamp)
             edited = editable_table(
                 rows,
-                key=self.key(f"lots.{factory}.{month}.{group}.{market}.{only_unmapped}"),
+                key=grid,
                 columns=LOT_COLUMNS,
                 column_order=LOT_COLUMNS[1:],
                 column_config={
@@ -181,6 +183,7 @@ class ArrivalPage(BasePage):
             ):
                 kept = {r.get(ID) for r in edited if r.get(ID)}
                 request = SaveArrivalLotsRequest(
+                    data_stamp=stamp,
                     rows=[
                         ArrivalLotRowDTO(
                             id=r.get(ID) or None,
@@ -217,6 +220,7 @@ class ArrivalPage(BasePage):
             names = {g.id: g.name for g in data.groups}
             ids = {g.name: g.id for g in data.groups}
             keys = {(m.supplier, m.description): (m.supplier_key, m.description_key) for m in data.mappings}
+            stamp = self.state.opened_with(self.key("mappings"), data.mappings_stamp)
             edited = editable_table(
                 [
                     {
@@ -251,7 +255,10 @@ class ArrivalPage(BasePage):
                     if (r.get("Nhà cung cấp"), r.get("Mô tả")) in keys
                 ]
                 run_save(
-                    self.state, lambda: feature.save_arrival_mappings(SaveArrivalMappingsRequest(rows=rows)).message
+                    self.state,
+                    lambda: (
+                        feature.save_arrival_mappings(SaveArrivalMappingsRequest(rows=rows, data_stamp=stamp)).message
+                    ),
                 )
             explain(why)
 

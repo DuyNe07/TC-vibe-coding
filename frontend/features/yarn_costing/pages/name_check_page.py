@@ -334,6 +334,7 @@ class NameCheckPage(BasePage):
     def _dictionary(self, feature: YarnCostingController, data: NameCheckResponse) -> None:
         disabled, why = action_state("UC-66")
         standard = sorted(w.word for w in data.words if w.kind == NameWordKind.CHUAN)
+        stamp = self.state.opened_with(self.key("words"), data.words_stamp)
         edited = editable_table(
             [
                 {"Chữ": w.word, "Loại": w.kind.value, "Chữ đúng": w.correct_word or None, "Nguồn": w.source.value}
@@ -358,7 +359,10 @@ class NameCheckPage(BasePage):
                 for r in edited
                 if r.get("Chữ")
             ]
-            run_save(self.state, lambda: feature.save_name_dictionary(SaveNameDictionaryRequest(words=words)).message)
+            run_save(
+                self.state,
+                lambda: feature.save_name_dictionary(SaveNameDictionaryRequest(words=words, data_stamp=stamp)).message,
+            )
         explain(why)
 
     # ---- UC-70 ----
@@ -367,6 +371,7 @@ class NameCheckPage(BasePage):
         only_new = st.toggle("Chỉ hiện nhóm Sales mới thêm", key=self.key("only_new"))
         shown = [g for g in data.groups if not only_new or not g.reviewed]
         hidden = [g for g in data.groups if g not in shown]
+        stamp = self.state.opened_with(self.key("keywords"), data.parts_stamp)
         st.markdown("**Nhóm sợi**")
         groups = editable_table(
             [
@@ -414,7 +419,9 @@ class NameCheckPage(BasePage):
                 for r in keywords
                 if r.get("Từ khoá")
             ]
-            run_save(self.state, lambda: feature.save_name_parts(SaveNamePartsRequest(parts=parts)).message)
+            run_save(
+                self.state, lambda: feature.save_name_parts(SaveNamePartsRequest(parts=parts, data_stamp=stamp)).message
+            )
         explain(why)
 
     # ---- UC-71 ----

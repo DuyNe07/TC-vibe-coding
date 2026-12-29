@@ -1,6 +1,6 @@
 """UC-55 Khai báo nhóm giá nguyên liệu (đợt 2, BR-85): thêm / sửa / xoá (cờ xoá)."""
 
-from backend.core.base import BaseService
+from backend.core.base import BaseService, ensure_unchanged
 from backend.features.yarn_costing.business.access_business import AccessBusiness
 from backend.features.yarn_costing.business.material_price_business import MaterialPriceBusiness
 from backend.features.yarn_costing.dto.material_dto import MaterialSaveResponse, SavePriceGroupRequest
@@ -19,6 +19,8 @@ MSG_NOT_FOUND = "Không tìm thấy nhóm giá."
 
 
 class SavePriceGroupService(BaseService[SavePriceGroupRequest, MaterialSaveResponse]):
+    exclusive = (MaterialPriceGroupRepository, StockItemSettingRepository, ArrivalMappingRepository)
+
     def execute(self, request: SavePriceGroupRequest) -> MaterialSaveResponse:
         access = AccessBusiness()
         access.ensure_material_access(self.current_user, USE_CASE)
@@ -28,6 +30,8 @@ class SavePriceGroupService(BaseService[SavePriceGroupRequest, MaterialSaveRespo
         current = repo.get(request.group_id) if request.group_id else None
         if request.group_id and current is None:
             raise YarnNotFoundError(MSG_NOT_FOUND)
+        if current is not None:
+            ensure_unchanged(request.data_stamp, [current])
         if request.delete and current is not None:
             freed = 0
             settings = StockItemSettingRepository()

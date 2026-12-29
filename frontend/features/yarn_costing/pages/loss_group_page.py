@@ -291,6 +291,7 @@ class LossGroupPage(BasePage):
                     icon="🔒",
                 )
             st.caption(f"Loại: {g.level.value}")
+            stamp = self.state.opened_with(self.key(f"g_reason.{gk}"), g.data_stamp)
             c1, c2 = st.columns([3, 2], vertical_alignment="bottom")
             material = c1.text_input("Nguyên liệu", value=g.material, max_chars=200, key=self.key(f"g_material.{gk}"))
             technology = c2.segmented_control(
@@ -364,6 +365,7 @@ class LossGroupPage(BasePage):
                 components=components,
                 reason=reason,
                 effective_date=effective,
+                data_stamp=stamp,
             )
             left, right, _ = st.columns([1, 1, 3])
             if left.button("Lưu thay đổi", type="primary", key=self.key("g_save"), disabled=upd_disabled, help=upd_why):
@@ -384,7 +386,9 @@ class LossGroupPage(BasePage):
                     f"Xoá nhóm '{gk}'? Chỉ xoá được nhóm không có mã sợi nào dùng và không là thành phần của nhóm khác.",
                     "Xoá nhóm",
                     lambda: (
-                        feature.delete_loss_group(DeleteLossGroupRequest(factory_code=factory, group_key=gk)).message
+                        feature.delete_loss_group(
+                            DeleteLossGroupRequest(factory_code=factory, group_key=gk, data_stamp=stamp)
+                        ).message
                     ),
                 )
             explain(upd_why, del_why)

@@ -18,6 +18,7 @@ class RecipientRowDTO(BaseDTO):
     email: str = ""
     updated_by_name: str = ""
     updated_at: datetime | None = None
+    data_stamp: str = ""  # goes back with the save request
 
 
 class RecipientListResponse(BaseResponseDTO):
@@ -27,10 +28,12 @@ class RecipientListResponse(BaseResponseDTO):
 class SaveRecipientEmailRequest(BaseRequestDTO):
     username: str = Field(min_length=1, max_length=120)
     email: str = Field(default="", max_length=300)
+    data_stamp: str = ""  # stored version the form was opened with; refused when somebody else saved in between
 
 
 class DeleteRecipientEmailRequest(BaseRequestDTO):
     username: str = Field(min_length=1, max_length=120)
+    data_stamp: str = ""  # stored version the form was opened with; refused when somebody else saved in between
 
 
 class EmailTypeSettingDTO(BaseDTO):
@@ -147,6 +150,7 @@ class ReportRecipientSettingDTO(BaseDTO):
     cc_addresses: list[str] = Field(default_factory=list)
     updated_by_name: str = ""
     updated_at: datetime | None = None
+    data_stamp: str = ""  # goes back with the save request
 
 
 class ReportRecipientSettingsResponse(BaseResponseDTO):
@@ -160,7 +164,9 @@ class SaveReportRecipientsRequest(BaseRequestDTO):
     to_addresses: list[str] = Field(default_factory=list, max_length=300)
     cc_users: list[str] = Field(default_factory=list, max_length=300)
     cc_addresses: list[str] = Field(default_factory=list, max_length=300)
+    data_stamp: str = ""  # stored version the form was opened with; refused when somebody else saved in between
 
 
 class ResetReportRecipientsRequest(BaseRequestDTO):
     department: ReportDepartment
+    data_stamp: str = ""  # stored version the form was opened with; refused when somebody else saved in between

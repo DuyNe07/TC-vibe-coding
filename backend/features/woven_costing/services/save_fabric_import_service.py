@@ -13,6 +13,8 @@ from backend.features.woven_costing.repositories.fabric_repository import Fabric
 
 
 class SaveFabricImportService(BaseService[PreviewFabricImportRequest, FabricImportSaveResponse]):
+    exclusive = (FabricRepository,)
+
     def __init__(
         self, repository: FabricRepository | None = None, logs: FabricImportLogRepository | None = None
     ) -> None:

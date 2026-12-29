@@ -167,10 +167,10 @@ class ChemicalQuotePage(WovenPage):
             download_button(lambda: feature.export_chemical_quotes(request), label="Xuất Excel", key=self.key("export"),
                             file_name=f"bao-gia-{kind.value}.xlsx")  # fmt: skip
 
-    def _review(self, feature: WovenCostingController, action: ReviewAction, ids: list[str],
-                reason: str = "") -> tuple[str, list[str]]:  # fmt: skip
+    def _review(self, feature: WovenCostingController, action: ReviewAction, ids: list[str], reason: str = "",
+                stamp: str = "") -> tuple[str, list[str]]:  # fmt: skip
         result = feature.review_quotes(ReviewQuotesRequest(target=QuoteTarget.CHEMICAL, action=action, quote_ids=ids,
-                                                           reason=reason))  # fmt: skip
+                                                           reason=reason, data_stamp=stamp))  # fmt: skip
         return with_mail(result, list(result.failed))
 
     # ---- UC-75 ------------------------------------------------------------------------------------------------------
@@ -311,6 +311,7 @@ class ChemicalQuotePage(WovenPage):
                                                "color": prefill.get("color", ""), "request_no": prefill.get("request_no", "")})  # fmt: skip
             view, editable, actions = None, data.can_edit, ["Lưu nháp"]
         rev = f"{open_id or 'new'}.{self.state.get(EDIT_REV, 0)}"
+        stamp = self.state.opened_with(self.key(f"e.{rev}.close"), view.data_stamp) if view is not None else ""
         title = f"{base.quote_code} v{base.version} · {base.status.value}" if open_id else "Dòng giá mới"
         with panel(title, icon="✏️" if editable else "📄"):
             if base.request_no:
@@ -321,7 +322,7 @@ class ChemicalQuotePage(WovenPage):
             result = self._calculate(feature, typed, rev) if editable else None
             shown = result.quote if result is not None else base
             self._result(shown, kind)
-            self._actions(feature, typed, base, actions, editable, rev)
+            self._actions(feature, typed, base, actions, editable, rev, stamp)
             if view is not None and len(view.versions) > 1:
                 st.markdown("**Lịch sử phiên bản**")
                 data_table([{"Phiên bản": v.version, "Trạng thái": v.status.value, "Đ/m": num(v.result.price_vnd),
@@ -474,7 +475,7 @@ class ChemicalQuotePage(WovenPage):
                   ("Bảng đơn giá", r.price_list_code or "—")])  # fmt: skip
 
     def _actions(self, feature: WovenCostingController, typed: ChemicalQuoteInputDTO, base: ChemicalQuoteDTO,
-                 actions: list[str], editable: bool, rev: str) -> None:  # fmt: skip
+                 actions: list[str], editable: bool, rev: str, stamp: str) -> None:  # fmt: skip
         with st.container(horizontal=True, gap="small"):
             save = editable and "Lưu nháp" in actions and st.button("Lưu nháp", type="primary", icon=":material/save:",
                                                                      key=self.key(f"e.{rev}.save"))  # fmt: skip
@@ -496,15 +497,16 @@ class ChemicalQuotePage(WovenPage):
                 self.state.set(OPEN, None)
                 st.rerun()
         if save:
-            saved = attempt(lambda: feature.save_chemical_quote(ChemicalQuoteRequest(quote=typed)))
+            saved = attempt(lambda: feature.save_chemical_quote(ChemicalQuoteRequest(quote=typed, data_stamp=stamp)))
             if saved is not None:
                 self.state.set(OPEN, saved.quote.id)
                 self.state.set(EDIT_REV, int(self.state.get(EDIT_REV, 0)) + 1)
                 set_flash(self.state, saved.message, saved.warnings)
                 st.rerun()
         if submit and base.id:
-            saved = attempt(lambda: feature.save_chemical_quote(ChemicalQuoteRequest(quote=typed)))
+            saved = attempt(lambda: feature.save_chemical_quote(ChemicalQuoteRequest(quote=typed, data_stamp=stamp)))
             if saved is not None:
+                self.state.forms_saved()
                 result = attempt(lambda: feature.submit_quotes(SubmitQuotesRequest(target=QuoteTarget.CHEMICAL,
                                                                                     quote_ids=[saved.quote.id])))  # fmt: skip
                 if result is not None:
@@ -515,18 +517,18 @@ class ChemicalQuotePage(WovenPage):
                         set_flash(self.state, *with_mail(result))
                         st.rerun()
         if approve:
-            outcome = attempt(lambda: self._review(feature, ReviewAction.APPROVE, [base.id or ""]))
+            outcome = attempt(lambda: self._review(feature, ReviewAction.APPROVE, [base.id or ""], "", stamp))
             if outcome is not None:
                 set_flash(self.state, outcome[0], outcome[1])
                 st.rerun()
         if give_back:
             confirm_dialog(self.state, self.key(f"e.{rev}.return_dialog"), "Trả lại báo giá", f"Trả lại {base.quote_code}?",
-                           "Trả lại", lambda reason: self._review(feature, ReviewAction.RETURN, [base.id or ""], reason or ""),
+                           "Trả lại", lambda reason: self._review(feature, ReviewAction.RETURN, [base.id or ""], reason or "", stamp),
                            reason_label="Lý do trả lại")  # fmt: skip
         if stop:
             confirm_dialog(self.state, self.key(f"e.{rev}.stop_dialog"), "Ngưng dùng",
                            f"Ngưng dùng {base.quote_code}? Sales sẽ không chọn được mã này nữa.", "Ngưng dùng",
-                           lambda _: self._review(feature, ReviewAction.STOP, [base.id or ""]))  # fmt: skip
+                           lambda _: self._review(feature, ReviewAction.STOP, [base.id or ""], "", stamp))  # fmt: skip
         if copy:
             self.state.set(PREFILL, {"target": QuoteTarget.CHEMICAL.value, "kind": base.kind.value,
                                      "customer": base.customer_name, "sy": base.sy_item, "tcfno": base.tc_item or base.item_code,

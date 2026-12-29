@@ -12,6 +12,7 @@ FLASH_WARNINGS_KEY = "flash_warnings"
 
 def set_flash(state: SessionState, message: str, warnings: Sequence[str] = (), key: str = FLASH_KEY) -> None:
     """`key` other than the default = a message shown next to its own button (`show_flash(state, key)` there)."""
+    state.forms_saved()  # the forms still on the page now show the saved data
     warnings_key = FLASH_WARNINGS_KEY if key == FLASH_KEY else f"{key}_warnings"
     if message:
         current = state.get(key)

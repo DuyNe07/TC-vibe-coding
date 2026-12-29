@@ -1,11 +1,12 @@
 """UC-70 Quản lý nhóm sợi và từ khoá của ô ghép tên (bổ sung 2026-11-11, BR-102, BR-103)."""
 
-from backend.core.base import BaseService
+from backend.core.base import BaseService, ensure_unchanged
 from backend.features.yarn_costing.business.access_business import AccessBusiness
 from backend.features.yarn_costing.business.name_check_business import NameCheckBusiness, upper_name
 from backend.features.yarn_costing.dto.name_dto import NameSaveResponse, SaveNamePartsRequest
 from backend.features.yarn_costing.models.enums import NamePartKind, NamePartSource
 from backend.features.yarn_costing.models.name_check import NamePart
+from backend.features.yarn_costing.repositories.factory_data_loader import NAME_TABLES
 from backend.features.yarn_costing.repositories.name_check_repository import NamePartRepository
 from backend.features.yarn_costing.repositories.recalc_batch_repository import AuditLogRepository
 
@@ -14,10 +15,13 @@ FIELDS = ("text", "fiber_count", "sequence", "reviewed")
 
 
 class SaveNamePartsService(BaseService[SaveNamePartsRequest, NameSaveResponse]):
+    exclusive = NAME_TABLES
+
     def execute(self, request: SaveNamePartsRequest) -> NameSaveResponse:
         access = AccessBusiness()
         access.ensure_allowed(self.current_user, USE_CASE)
         repo = NamePartRepository()
+        ensure_unchanged(request.data_stamp, repo.list_all())
         current = {p.id: p for p in repo.list_all()}
         incoming = [
             NamePart(

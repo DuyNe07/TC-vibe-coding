@@ -57,3 +57,4 @@ class ReferenceDataResponse(BaseResponseDTO):
     trial_factor: Decimal
     yarn_groups: list[str] = []
     data_warnings: list[str] = []
+    data_stamps: dict[str, str] = {}  # stages / packaging / recovery / routes / settings: goes back with the save

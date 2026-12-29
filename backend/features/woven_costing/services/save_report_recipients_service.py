@@ -1,6 +1,6 @@
 """UC-112 "Lưu danh sách": who receives the revenue report of one department (SO, BR-226, BR-228)."""
 
-from backend.core.base import BaseService
+from backend.core.base import BaseService, ensure_unchanged
 from backend.features.woven_costing.business.access_business import AccessBusiness
 from backend.features.woven_costing.business.revenue_recipient_business import RevenueRecipientBusiness
 from backend.features.woven_costing.dto.common_dto import MessageResponse
@@ -10,6 +10,8 @@ from backend.features.woven_costing.repositories.email_repository import Revenue
 
 
 class SaveReportRecipientsService(BaseService[SaveReportRecipientsRequest, MessageResponse]):
+    exclusive = (RevenueRecipientRepository,)
+
     def execute(self, request: SaveReportRecipientsRequest) -> MessageResponse:
         access = AccessBusiness()
         user = self.current_user
@@ -23,6 +25,7 @@ class SaveReportRecipientsService(BaseService[SaveReportRecipientsRequest, Messa
         }  # fmt: skip
         repository = RevenueRecipientRepository()
         found = repository.of(name)
+        ensure_unchanged(request.data_stamp, [found])
         if found is None:
             repository.add(business.cleaned(RevenueRecipients(department=name, **values)))
         else:

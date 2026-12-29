@@ -35,7 +35,7 @@ từ dữ liệu đã lưu, phân kỳ bằng một trường kỳ / trạng th�
 | Xoá không mất dữ liệu: bản ghi bị xoá chỉ được đánh dấu (cờ xoá, ai xoá, lúc nào), có thể khôi phục / làm màn hình "Thùng rác" | `repository.delete` / `restore` / `list_deleted` |
 | Trạng thái và luồng duyệt (ví dụ Nháp -> Đã gửi -> Đã duyệt) | enum trong `models/` + quy tắc chuyển trạng thái trong `business/` |
 | Lịch sử thay đổi (ai sửa, lúc nào) nếu nghiệp vụ cần | thêm trường vào model, lấy người đang đăng nhập từ `self.current_user` |
-| Không làm được: nối tới SQL Server / ERP / Google Sheets của hệ thống khác; nhiều người sửa cùng một dòng cùng lúc | - |
+| Không làm được: nối tới SQL Server / ERP / Google Sheets của hệ thống khác; nhiều người cùng gõ vào một dòng cùng lúc (người lưu sau được báo để tải lại trang, không ghi đè phần của người lưu trước) | - |
 
 ## 4. Giao diện (Streamlit)
 | Làm được | Ở đâu |

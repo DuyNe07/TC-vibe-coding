@@ -125,7 +125,7 @@ class CostsheetPage(WovenPage):
         if not w.editable or CostsheetAction.RECALCULATE not in w.allowed_actions:
             return
         request = build_input_request(w, values)
-        fingerprint = hashlib.sha256(request.model_dump_json().encode()).hexdigest()
+        fingerprint = hashlib.sha256(request.model_dump_json(exclude={"data_stamp"}).encode()).hexdigest()
         forced = bool(self.state.pop(FORCE_CALC, False))  # fix 2026-12-01: UC-55 rows always drawn again
         if not needs_calculation(self.state, w.id, fingerprint) and not forced:
             return

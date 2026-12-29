@@ -43,7 +43,11 @@ Rules:
 - **Automatic.** Jenkins (`Jenkinsfile`) builds the image from `packaging/Dockerfile` (Python 3.13, `requirements.txt`;
   build context = repository root) and updates the trial server when `dev` changes, the official server when `prod`
   changes. Nobody sets a tag, starts a job in Jenkins or runs a command on a server.
-- The official server runs on Kubernetes, 3 replicas side by side on the official database.
+- Both servers run on Kubernetes the same way: several replicas side by side (the number is set outside this repository
+  and may change), each server on its own database. An update replaces the replicas one by one, so the app stays online;
+  a user on a replaced replica only reloads the page.
+- `data/` and `logs/` belong to ONE replica and are emptied by every update. Anything that must last or be seen by
+  another user goes into the database.
 - Migrations run before the app is replaced; when one fails, the old version keeps running (rules 02, "Migrations and
   releases").
 - **Nobody, the AI included, deploys by hand.** The former build / deploy scripts, the docker compose file and the nginx
@@ -89,4 +93,5 @@ Rules:
 
 ## Runtime folders (git-ignored)
 - `data/<feature_key>/` - files written by features (`data/app.db` = the database of this machine).
+  On the two servers these files are temporary and private to one replica.
 - `logs/app.log` - application log (see 09).

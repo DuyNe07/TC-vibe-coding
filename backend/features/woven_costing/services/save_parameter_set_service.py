@@ -14,6 +14,8 @@ from backend.features.woven_costing.repositories.norm_repository import Paramete
 
 
 class SaveParameterSetService(BaseService[SaveParameterSetRequest, MessageResponse]):
+    exclusive = (ParameterSetRepository,)
+
     def __init__(self, repository: ParameterSetRepository | None = None) -> None:
         self.repository = repository or ParameterSetRepository()
 

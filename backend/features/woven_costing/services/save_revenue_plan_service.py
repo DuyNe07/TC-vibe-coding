@@ -20,6 +20,8 @@ from backend.features.woven_costing.repositories.revenue_report_repository impor
 
 
 class SaveRevenuePlanService(BaseService[RevenueFileRequest, RevenueReportResponse]):
+    exclusive = (RevenueReportRepository,)
+
     def execute(self, request: RevenueFileRequest) -> RevenueReportResponse:
         access = AccessBusiness()
         user = self.current_user
