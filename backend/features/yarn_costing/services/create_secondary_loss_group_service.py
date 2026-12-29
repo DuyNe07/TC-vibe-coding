@@ -10,7 +10,7 @@ from backend.features.yarn_costing.business.recalc_business import RecalcBusines
 from backend.features.yarn_costing.dto.loss_dto import CreateSecondaryLossGroupRequest, LossGroupSaveResponse
 from backend.features.yarn_costing.models.enums import LossGroupLevel
 from backend.features.yarn_costing.models.loss_group import LossGroup
-from backend.features.yarn_costing.repositories.factory_data_loader import load_factory_data
+from backend.features.yarn_costing.repositories.factory_data_loader import PRICE_TABLES, load_factory_data
 from backend.features.yarn_costing.repositories.loss_group_repository import LossGroupRepository
 from backend.features.yarn_costing.repositories.price_history_repository import PriceHistoryRepository
 from backend.features.yarn_costing.repositories.recalc_batch_repository import AuditLogRepository
@@ -18,12 +18,17 @@ from backend.features.yarn_costing.repositories.yarn_repository import YarnRepos
 
 
 class CreateSecondaryLossGroupService(BaseService[CreateSecondaryLossGroupRequest, LossGroupSaveResponse]):
+    exclusive = PRICE_TABLES
+
     def __init__(self, repository: LossGroupRepository | None = None) -> None:
         self.repository = repository or LossGroupRepository()
         self.access = AccessBusiness()
         self.business = LossBusiness()
         self.master = MasterBusiness()
         self.recalc = RecalcBusiness()
+
+    def writes(self, request: CreateSecondaryLossGroupRequest) -> bool:
+        return request.save
 
     def execute(self, request: CreateSecondaryLossGroupRequest) -> LossGroupSaveResponse:
         factory = request.factory_code

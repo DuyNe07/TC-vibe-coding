@@ -21,6 +21,8 @@ from backend.features.woven_costing.repositories.quote_repository import QuoteRe
 
 
 class SubmitDyeingJobService(BaseService[DyeingJobActionRequest, DyeingJobResponse]):
+    exclusive = (DyeingJobRepository,)
+
     def __init__(self, repository: DyeingJobRepository | None = None, mailer: Any = None) -> None:
         self.repository = repository or DyeingJobRepository()
         self._mailer = mailer
@@ -54,6 +56,7 @@ class SubmitDyeingJobService(BaseService[DyeingJobActionRequest, DyeingJobRespon
         message = f"Đã gửi duyệt phiếu gia công {job.job_no}. Người duyệt: {approver} hoặc trưởng đơn vị."
         emails = EmailBusiness()  # BR-148 E-03
         team = job.team
+        self.end_exclusive()  # everything is stored: a slow mail server keeps nobody waiting
         outcome = notify(
             self._mailer or self.mailer,
             emails.resolve,

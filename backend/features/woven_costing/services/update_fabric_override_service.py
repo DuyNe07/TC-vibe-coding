@@ -25,6 +25,8 @@ HUNDRED = Decimal(100)
 
 
 class UpdateFabricOverrideService(BaseService[UpdateFabricOverrideRequest, CostsheetResponse]):
+    exclusive = (CostsheetRepository,)
+
     def __init__(self, repository: CostsheetRepository | None = None, today: date | None = None) -> None:
         self.repository = repository or CostsheetRepository()
         self.today = today or date.today()

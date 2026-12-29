@@ -19,6 +19,8 @@ from backend.features.woven_costing.repositories.quote_repository import (
 
 
 class SubmitQuotesService(BaseService[SubmitQuotesRequest, QuoteActionResponse]):
+    exclusive = (ChemicalQuoteRepository, ItemQuoteRepository, QuoteRequestRepository)
+
     def __init__(self, mailer: Any = None) -> None:
         self._mailer = mailer
 
@@ -76,6 +78,7 @@ class SubmitQuotesService(BaseService[SubmitQuotesRequest, QuoteActionResponse])
         if rows:  # BR-148 E-09: one e-mail for the whole action to every head of the TCDN plant
             name = access.display_name(user)
             notice = emails.quotes_waiting(rows, name, request.target == QuoteTarget.CHEMICAL)
+            self.end_exclusive()  # everything is stored: a slow mail server keeps nobody waiting
             outcome = notify(self._mailer or self.mailer, emails.resolve, notice,
                              lambda book: emails.holders(book, (RoleCode.TRUONG_NGANH_TCDN.value,)),
                              access.username(user), name)  # fmt: skip

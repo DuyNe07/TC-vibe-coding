@@ -9,6 +9,8 @@ from backend.features.sewing_productivity.repositories.settings_repositories imp
 
 
 class SaveCustomerGroupsService(BaseService[SaveCustomerGroupsRequest, SaveCatalogResponse]):
+    exclusive = (CustomerGroupRuleRepository,)
+
     def __init__(self, repository: CustomerGroupRuleRepository | None = None) -> None:
         self.repository = repository or CustomerGroupRuleRepository()
         self.access = AccessBusiness()

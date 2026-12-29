@@ -29,7 +29,7 @@ from backend.features.yarn_costing.models.legacy_price import ImportBatch, Legac
 from backend.features.yarn_costing.models.master_checks import FileCheck
 from backend.features.yarn_costing.models.rate_version import RateVersion
 from backend.features.yarn_costing.models.recovery_rate import RecoveryRate
-from backend.features.yarn_costing.repositories.factory_data_loader import load_factory_data
+from backend.features.yarn_costing.repositories.factory_data_loader import PRICE_TABLES, load_factory_data
 from backend.features.yarn_costing.repositories.legacy_price_repository import (
     ImportBatchRepository,
     LegacyPriceRepository,
@@ -46,12 +46,17 @@ from backend.features.yarn_costing.repositories.yarn_repository import YarnRepos
 
 
 class ImportWorkbookService(BaseService[ImportWorkbookRequest, ImportResultResponse]):
+    exclusive = PRICE_TABLES
+
     def __init__(self, repository: YarnRepository | None = None) -> None:
         self.repository = repository or YarnRepository()
         self.access = AccessBusiness()
         self.importer = ImportBusiness()
         self.master = MasterBusiness()
         self.recalc = RecalcBusiness()
+
+    def writes(self, request: ImportWorkbookRequest) -> bool:
+        return request.commit
 
     def execute(self, request: ImportWorkbookRequest) -> ImportResultResponse:
         started = time.perf_counter()

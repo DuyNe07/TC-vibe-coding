@@ -12,11 +12,14 @@ from backend.features.yarn_costing.constants import ACCOUNTING_CODE_MAX
 from backend.features.yarn_costing.dto.price_dto import PriceLineResponse, SetAccountingCodeRequest
 from backend.features.yarn_costing.exceptions import YarnNotFoundError
 from backend.features.yarn_costing.repositories.exchange_rate_repository import ExchangeRateRepository
+from backend.features.yarn_costing.repositories.factory_data_loader import PRICE_TABLES
 from backend.features.yarn_costing.repositories.recalc_batch_repository import AuditLogRepository
 from backend.features.yarn_costing.repositories.yarn_repository import YarnRepository
 
 
 class SetAccountingCodeService(BaseService[SetAccountingCodeRequest, PriceLineResponse]):
+    exclusive = PRICE_TABLES
+
     def __init__(self, repository: YarnRepository | None = None) -> None:
         self.repository = repository or YarnRepository()
         self.access = AccessBusiness()

@@ -9,7 +9,7 @@ from backend.features.yarn_costing.dto.common_dto import RecalcResultResponse
 from backend.features.yarn_costing.dto.master_dto import SaveStageConfigRequest
 from backend.features.yarn_costing.models.enums import PriceEvent
 from backend.features.yarn_costing.models.stage import Stage
-from backend.features.yarn_costing.repositories.factory_data_loader import load_factory_data
+from backend.features.yarn_costing.repositories.factory_data_loader import PRICE_TABLES, load_factory_data
 from backend.features.yarn_costing.repositories.loss_group_repository import LossGroupRepository
 from backend.features.yarn_costing.repositories.price_history_repository import PriceHistoryRepository
 from backend.features.yarn_costing.repositories.recalc_batch_repository import AuditLogRepository, RecalcBatchRepository
@@ -18,6 +18,8 @@ from backend.features.yarn_costing.repositories.yarn_repository import YarnRepos
 
 
 class SaveStageConfigService(BaseService[SaveStageConfigRequest, RecalcResultResponse]):
+    exclusive = PRICE_TABLES
+
     def __init__(self, repository: StageRepository | None = None) -> None:
         self.repository = repository or StageRepository()
         self.access = AccessBusiness()

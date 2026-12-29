@@ -16,6 +16,8 @@ MSG_ROW = "Dòng {row}: {problem}"
 
 
 class SaveArrivalLotsService(BaseService[SaveArrivalLotsRequest, MaterialSaveResponse]):
+    exclusive = (ArrivalLotRepository, ArrivalMappingRepository)
+
     def execute(self, request: SaveArrivalLotsRequest) -> MaterialSaveResponse:
         access = AccessBusiness()
         access.ensure_material_access(self.current_user, USE_CASE)

@@ -2,11 +2,10 @@
 With ``email``: keep, test or send the mail its step stands for (BR-61, BR-62)."""
 
 import datetime as dt
-import threading
 from collections.abc import Sequence
 from uuid import uuid4
 
-from backend.core.base import BaseService
+from backend.core.base import BaseService, exclusive_on
 from backend.core.mail import AppMailer, MailMessage, SendAs
 from backend.features.so_tasks.builders.email_builders import MailContentBuilder
 from backend.features.so_tasks.builders.task_builders import TaskValuesBuilder
@@ -31,9 +30,7 @@ from backend.features.so_tasks.repositories.task_repositories import (
     TaskRepository,
     TaskStepRepository,
 )
-from backend.features.so_tasks.repositories.workspace_data import load_workspace, moment_on, vietnam_today
-
-SENDING = threading.Lock()  # BR-62 two people press "Gửi" at once: the second one finds the mail sent
+from backend.features.so_tasks.repositories.workspace_data import BOARD_TABLES, load_workspace, moment_on, vietnam_today
 
 
 class UpdateTaskService(BaseService[UpdateTaskRequest, MessageResponse]):
@@ -43,8 +40,13 @@ class UpdateTaskService(BaseService[UpdateTaskRequest, MessageResponse]):
 
     def execute(self, request: UpdateTaskRequest) -> MessageResponse:
         if request.email is not None:
-            with SENDING:
+            # BR-62 two people press "Gửi" at once, maybe on two replicas: the second one finds the mail sent
+            with exclusive_on(PeriodEmailRepository):
                 return self._email(request.task_id, request.email)
+        with exclusive_on(*BOARD_TABLES):
+            return self._change(request)
+
+    def _change(self, request: UpdateTaskRequest) -> MessageResponse:
         board = BoardBusiness(load_workspace(), self.current_user, self.today)
         business = TaskEditBusiness(board)
         task = board.task_or_raise(request.task_id)
@@ -123,12 +125,15 @@ class UpdateTaskService(BaseService[UpdateTaskRequest, MessageResponse]):
         self, board: BoardBusiness, email: PeriodEmail, mail: FilledMail | None, now: dt.datetime
     ) -> MessageResponse:
         """First of all that it was sent: whatever fails after it, nobody can send it twice."""
-        sent, draft, notes = EmailBusiness(board).finished(email, mail, now)
+        sent, _, _ = EmailBusiness(board).finished(email, mail, now)
         PeriodEmailRepository().save(sent)
-        draft = ScheduleBusiness(board).followed(draft)
-        TaskStepRepository().save_many(draft.steps.values())
-        if draft.tasks:
-            TaskRepository().save_many(draft.tasks.values())
+        with exclusive_on(*BOARD_TABLES):  # the steps as they are now: sending took a while
+            board = BoardBusiness(load_workspace(), self.current_user, self.today)
+            _, draft, notes = EmailBusiness(board).finished(email, mail, now)
+            draft = ScheduleBusiness(board).followed(draft)
+            TaskStepRepository().save_many(draft.steps.values())
+            if draft.tasks:
+                TaskRepository().save_many(draft.tasks.values())
         TaskNoteRepository().save_many(notes)
         self.logger.info("UC-03 mail %s %s by %s: %s steps", sent.id, sent.status, board.viewer.username, len(notes))
         what = "Đã gửi email." if mail else "Đã đánh dấu email gửi bằng Outlook."

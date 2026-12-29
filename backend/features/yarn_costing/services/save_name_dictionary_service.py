@@ -6,6 +6,7 @@ from backend.features.yarn_costing.business.name_check_business import NameCheck
 from backend.features.yarn_costing.dto.name_dto import NameSaveResponse, SaveNameDictionaryRequest
 from backend.features.yarn_costing.models.enums import NameWordKind, NameWordSource
 from backend.features.yarn_costing.models.name_check import NameWord
+from backend.features.yarn_costing.repositories.factory_data_loader import NAME_TABLES
 from backend.features.yarn_costing.repositories.name_check_repository import NameWordRepository
 from backend.features.yarn_costing.repositories.recalc_batch_repository import AuditLogRepository
 from backend.shared.utils.text import strip_accents
@@ -18,6 +19,8 @@ def clean(word: str) -> str:
 
 
 class SaveNameDictionaryService(BaseService[SaveNameDictionaryRequest, NameSaveResponse]):
+    exclusive = NAME_TABLES
+
     def execute(self, request: SaveNameDictionaryRequest) -> NameSaveResponse:
         access = AccessBusiness()
         access.ensure_allowed(self.current_user, USE_CASE)

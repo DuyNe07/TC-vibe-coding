@@ -13,6 +13,7 @@ from backend.features.yarn_costing.exceptions import YarnNotFoundError
 from backend.features.yarn_costing.models.customer_name import CustomerYarnName
 from backend.features.yarn_costing.repositories.customer_name_repository import CustomerYarnNameRepository
 from backend.features.yarn_costing.repositories.exchange_rate_repository import ExchangeRateRepository
+from backend.features.yarn_costing.repositories.factory_data_loader import NAME_TABLES
 from backend.features.yarn_costing.repositories.recalc_batch_repository import AuditLogRepository
 from backend.features.yarn_costing.repositories.yarn_repository import YarnRepository
 
@@ -24,6 +25,8 @@ def vnd_text(value: object) -> str:
 
 
 class UseExistingYarnService(BaseService[UseExistingYarnRequest, UseExistingYarnResponse]):
+    exclusive = NAME_TABLES
+
     def __init__(self, repository: YarnRepository | None = None) -> None:
         self.repository = repository or YarnRepository()
         self.access = AccessBusiness()

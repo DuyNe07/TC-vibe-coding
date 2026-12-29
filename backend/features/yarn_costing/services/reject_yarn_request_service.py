@@ -8,11 +8,14 @@ from backend.features.yarn_costing.business.request_business import RejectReason
 from backend.features.yarn_costing.dto.request_dto import RejectYarnRequestRequest, YarnResponse
 from backend.features.yarn_costing.exceptions import YarnNotFoundError
 from backend.features.yarn_costing.models.enums import YarnStatus
+from backend.features.yarn_costing.repositories.factory_data_loader import PRICE_TABLES
 from backend.features.yarn_costing.repositories.recalc_batch_repository import AuditLogRepository
 from backend.features.yarn_costing.repositories.yarn_repository import YarnRepository
 
 
 class RejectYarnRequestService(BaseService[RejectYarnRequestRequest, YarnResponse]):
+    exclusive = PRICE_TABLES
+
     def __init__(self, repository: YarnRepository | None = None) -> None:
         self.repository = repository or YarnRepository()
         self.access = AccessBusiness()

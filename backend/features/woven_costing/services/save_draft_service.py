@@ -23,6 +23,8 @@ from backend.features.woven_costing.repositories.master_repository import Custom
 
 
 class SaveDraftService(BaseService[CostsheetInputRequest, CostsheetResponse]):
+    exclusive = (CostsheetRepository,)
+
     def __init__(self, repository: CostsheetRepository | None = None, today: date | None = None) -> None:
         self.repository = repository or CostsheetRepository()
         self.today = today or date.today()

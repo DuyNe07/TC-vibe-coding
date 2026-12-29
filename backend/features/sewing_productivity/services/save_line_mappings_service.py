@@ -9,6 +9,8 @@ from backend.features.sewing_productivity.repositories.settings_repositories imp
 
 
 class SaveLineMappingsService(BaseService[SaveLineMappingsRequest, SaveCatalogResponse]):
+    exclusive = (LineMappingRuleRepository,)
+
     def __init__(self, repository: LineMappingRuleRepository | None = None) -> None:
         self.repository = repository or LineMappingRuleRepository()
         self.access = AccessBusiness()

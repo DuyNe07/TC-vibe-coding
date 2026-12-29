@@ -9,6 +9,8 @@ from backend.features.woven_costing.repositories.email_repository import Revenue
 
 
 class ResetReportRecipientsService(BaseService[ResetReportRecipientsRequest, MessageResponse]):
+    exclusive = (RevenueRecipientRepository,)
+
     def execute(self, request: ResetReportRecipientsRequest) -> MessageResponse:
         access = AccessBusiness()
         RevenueRecipientBusiness().ensure_editor(access.roles(self.current_user))

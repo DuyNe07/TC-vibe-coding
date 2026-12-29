@@ -14,10 +14,12 @@ from backend.features.so_tasks.dto.common_dto import MessageResponse
 from backend.features.so_tasks.dto.project_dto import SaveProjectPlanRequest
 from backend.features.so_tasks.exceptions import ProjectNotFoundError
 from backend.features.so_tasks.repositories.task_repositories import DateChangeRepository, TaskRepository
-from backend.features.so_tasks.repositories.workspace_data import load_workspace, moment_on, vietnam_today
+from backend.features.so_tasks.repositories.workspace_data import BOARD_TABLES, load_workspace, moment_on, vietnam_today
 
 
 class SaveProjectPlanService(BaseService[SaveProjectPlanRequest, MessageResponse]):
+    exclusive = BOARD_TABLES
+
     def __init__(self, today: dt.date | None = None) -> None:
         self.today = today or vietnam_today()
 

@@ -19,6 +19,8 @@ MSG_NOT_FOUND = "Không tìm thấy nhóm giá."
 
 
 class SavePriceGroupService(BaseService[SavePriceGroupRequest, MaterialSaveResponse]):
+    exclusive = (MaterialPriceGroupRepository, StockItemSettingRepository, ArrivalMappingRepository)
+
     def execute(self, request: SavePriceGroupRequest) -> MaterialSaveResponse:
         access = AccessBusiness()
         access.ensure_material_access(self.current_user, USE_CASE)

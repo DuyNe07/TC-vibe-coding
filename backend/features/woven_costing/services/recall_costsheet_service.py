@@ -17,6 +17,8 @@ from backend.features.woven_costing.repositories.costsheet_repository import (
 
 
 class RecallCostsheetService(BaseService[CostsheetActionRequest, CostsheetResponse]):
+    exclusive = (CostsheetRepository,)
+
     def __init__(self, repository: CostsheetRepository | None = None) -> None:
         self.repository = repository or CostsheetRepository()
 

@@ -21,6 +21,8 @@ from backend.features.woven_costing.repositories.quote_repository import Chemica
 
 
 class SaveChemicalPricesService(BaseService[PriceFileRequest, MessageResponse]):
+    exclusive = (ChemicalPriceListRepository,)
+
     def __init__(self, mailer: Any = None) -> None:
         self._mailer = mailer
 
@@ -48,6 +50,7 @@ class SaveChemicalPricesService(BaseService[PriceFileRequest, MessageResponse]):
         self.logger.info("UC-73 chemical price list %s saved (%s rows)", code, len(rows))
         emails = EmailBusiness()  # BR-148 E-11 with the approved quotes whose price changes (like UC-79)
         notice = emails.price_list_new(code, request.effective_from, len(rows), self._changes(saved))
+        self.end_exclusive()  # everything is stored: a slow mail server keeps nobody waiting
         outcome = notify(self._mailer or self.mailer, emails.resolve, notice,
                          lambda book: emails.holders(book, (RoleCode.TCDN_BAO_GIA_HC.value,
                                                             RoleCode.TRUONG_NGANH_TCDN.value)),

@@ -33,10 +33,22 @@ from backend.features.woven_costing.repositories.costsheet_repository import (
 from backend.features.woven_costing.repositories.dyeing_job_repository import DyeingJobRepository
 from backend.features.woven_costing.repositories.email_data import notify, outcome_texts
 from backend.features.woven_costing.repositories.quote_data import items_in_use, quotes_in_use
-from backend.features.woven_costing.repositories.quote_repository import QuoteRequestRepository
+from backend.features.woven_costing.repositories.quote_repository import (
+    ChemicalQuoteRepository,
+    ItemQuoteRepository,
+    QuoteRequestRepository,
+)
 
 
 class UpdateQuoteRequestService(BaseService[UpdateQuoteRequestRequest, MessageResponse]):
+    exclusive = (
+        ChemicalQuoteRepository,
+        ItemQuoteRepository,
+        QuoteRequestRepository,
+        CostsheetRepository,
+        DyeingJobRepository,
+    )
+
     def __init__(self, mailer: Any = None) -> None:
         self._mailer = mailer
 
@@ -98,6 +110,7 @@ class UpdateQuoteRequestService(BaseService[UpdateQuoteRequestRequest, MessageRe
     def _answered(self, request: QuoteRequest, username: str, name: str) -> tuple[str, str]:
         """BR-148 E-08 to the sales person who asked."""
         emails = EmailBusiness()
+        self.end_exclusive()  # everything is stored: a slow mail server keeps nobody waiting
         outcome = notify(self._mailer or self.mailer, emails.resolve, emails.quote_request_answered(request),
                          [request.created_by], username, name)  # fmt: skip
         return outcome_texts([outcome])

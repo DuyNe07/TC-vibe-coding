@@ -25,6 +25,8 @@ from backend.features.woven_costing.repositories.quote_repository import ItemQuo
 
 
 class SaveItemQuoteService(BaseService[ItemQuoteRequest, ItemQuoteResponse]):
+    exclusive = (ItemQuoteRepository, QuoteRequestRepository)
+
     def execute(self, request: ItemQuoteRequest) -> ItemQuoteResponse:
         access = AccessBusiness()
         user = self.current_user

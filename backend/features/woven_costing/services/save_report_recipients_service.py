@@ -10,6 +10,8 @@ from backend.features.woven_costing.repositories.email_repository import Revenue
 
 
 class SaveReportRecipientsService(BaseService[SaveReportRecipientsRequest, MessageResponse]):
+    exclusive = (RevenueRecipientRepository,)
+
     def execute(self, request: SaveReportRecipientsRequest) -> MessageResponse:
         access = AccessBusiness()
         user = self.current_user

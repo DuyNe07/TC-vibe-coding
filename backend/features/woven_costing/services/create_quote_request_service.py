@@ -19,6 +19,8 @@ from backend.features.woven_costing.repositories.quote_repository import QuoteRe
 
 
 class CreateQuoteRequestService(BaseService[CreateQuoteRequestRequest, MessageResponse]):
+    exclusive = (QuoteRequestRepository,)
+
     def __init__(self, mailer: Any = None) -> None:
         self._mailer = mailer
 
@@ -53,6 +55,7 @@ class CreateQuoteRequestService(BaseService[CreateQuoteRequestRequest, MessageRe
         self.logger.info("UC-87 quote request %s for %s (%s)", saved.request_no, doc_no, target)
         emails = EmailBusiness()  # BR-148 E-07: every quoter of the right kind
         role = QUOTERS[saved.kind]
+        self.end_exclusive()  # everything is stored: a slow mail server keeps nobody waiting
         outcome = notify(self._mailer or self.mailer, emails.resolve, emails.quote_request_new(saved),
                          lambda book: emails.holders(book, (role,)), access.username(user),
                          access.display_name(user))  # fmt: skip

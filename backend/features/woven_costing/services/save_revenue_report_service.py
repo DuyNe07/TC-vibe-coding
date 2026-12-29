@@ -28,6 +28,8 @@ from backend.features.woven_costing.repositories.revenue_report_repository impor
 
 
 class SaveRevenueReportService(BaseService[RevenueFileRequest, RevenueReportResponse]):
+    exclusive = (RevenueReportRepository,)
+
     def __init__(self, mailer: Any = None) -> None:
         self._mailer = mailer
 
@@ -81,6 +83,7 @@ class SaveRevenueReportService(BaseService[RevenueFileRequest, RevenueReportResp
         if request.recipients == []:
             note, warning = "Không gửi email.", ""
         else:
+            self.end_exclusive()  # everything is stored: a slow mail server keeps nobody waiting
             note, warning = outcome_texts([deliver_quietly(self._mailer or self.mailer, lambda: (
                 recipients.outgoing(notice, people, picked, access.username(user), access.display_name(user),
                                     {"department": department.value, "month": str(report.month),

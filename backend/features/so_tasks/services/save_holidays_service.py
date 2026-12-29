@@ -10,10 +10,12 @@ from backend.features.so_tasks.dto.common_dto import MessageResponse
 from backend.features.so_tasks.dto.settings_dto import SaveHolidaysRequest
 from backend.features.so_tasks.models.checks import HolidayRow, OvertimeValues
 from backend.features.so_tasks.repositories.master_repositories import HolidayRepository, OvertimeRepository
-from backend.features.so_tasks.repositories.workspace_data import load_workspace, vietnam_today
+from backend.features.so_tasks.repositories.workspace_data import BOARD_TABLES, load_workspace, vietnam_today
 
 
 class SaveHolidaysService(BaseService[SaveHolidaysRequest, MessageResponse]):
+    exclusive = BOARD_TABLES
+
     def __init__(self, today: dt.date | None = None) -> None:
         self.today = today or vietnam_today()
 

@@ -13,19 +13,24 @@ from backend.features.yarn_costing.dto.pricing_dto import PricingResultResponse,
 from backend.features.yarn_costing.exceptions import YarnNotFoundError
 from backend.features.yarn_costing.models.enums import PriceEvent
 from backend.features.yarn_costing.repositories.exchange_rate_repository import ExchangeRateRepository
-from backend.features.yarn_costing.repositories.factory_data_loader import load_factory_data
+from backend.features.yarn_costing.repositories.factory_data_loader import PRICE_TABLES, load_factory_data
 from backend.features.yarn_costing.repositories.price_history_repository import PriceHistoryRepository
 from backend.features.yarn_costing.repositories.recalc_batch_repository import AuditLogRepository
 from backend.features.yarn_costing.repositories.yarn_repository import YarnRepository
 
 
 class SaveYarnNsmService(BaseService[SaveYarnNsmRequest, PricingResultResponse]):
+    exclusive = PRICE_TABLES
+
     def __init__(self, repository: YarnRepository | None = None) -> None:
         self.repository = repository or YarnRepository()
         self.access = AccessBusiness()
         self.pricing = PricingBusiness()
         self.lines = PriceLineBusiness()
         self.costing = CostingBusiness()
+
+    def writes(self, request: SaveYarnNsmRequest) -> bool:
+        return request.save
 
     def execute(self, request: SaveYarnNsmRequest) -> PricingResultResponse:
         yarn_repo = self.repository

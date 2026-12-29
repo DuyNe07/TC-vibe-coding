@@ -8,6 +8,7 @@ from backend.features.yarn_costing.dto.sales_dto import CustomerNameResponse, Sa
 from backend.features.yarn_costing.exceptions import YarnNotFoundError
 from backend.features.yarn_costing.models.customer_name import CustomerYarnName
 from backend.features.yarn_costing.repositories.customer_name_repository import CustomerYarnNameRepository
+from backend.features.yarn_costing.repositories.factory_data_loader import NAME_TABLES
 from backend.features.yarn_costing.repositories.recalc_batch_repository import AuditLogRepository
 from backend.features.yarn_costing.repositories.yarn_repository import YarnRepository
 
@@ -15,6 +16,8 @@ USE_CASE = "UC-51"
 
 
 class SaveCustomerNameService(BaseService[SaveCustomerNameRequest, CustomerNameResponse]):
+    exclusive = NAME_TABLES
+
     def __init__(self, repository: CustomerYarnNameRepository | None = None) -> None:
         self.repository = repository or CustomerYarnNameRepository()
         self.access = AccessBusiness()

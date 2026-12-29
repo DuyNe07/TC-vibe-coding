@@ -11,6 +11,8 @@ from backend.features.woven_costing.repositories.norm_repository import NormSetR
 
 
 class SaveCustomerFactorsService(BaseService[SaveCustomerFactorsRequest, MessageResponse]):
+    exclusive = (CustomerFactorRepository,)
+
     def __init__(self, repository: CustomerFactorRepository | None = None) -> None:
         self.repository = repository or CustomerFactorRepository()
 

@@ -12,6 +12,8 @@ from backend.features.woven_costing.repositories.dyeing_job_repository import Dy
 
 
 class RecallDyeingJobService(BaseService[DyeingJobActionRequest, DyeingJobResponse]):
+    exclusive = (DyeingJobRepository,)
+
     def __init__(self, repository: DyeingJobRepository | None = None) -> None:
         self.repository = repository or DyeingJobRepository()
 

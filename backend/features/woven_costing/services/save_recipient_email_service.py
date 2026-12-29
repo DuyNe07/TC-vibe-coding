@@ -11,6 +11,8 @@ from backend.features.woven_costing.repositories.email_repository import Recipie
 
 
 class SaveRecipientEmailService(BaseService[SaveRecipientEmailRequest, MessageResponse]):
+    exclusive = (RecipientEmailRepository,)
+
     def execute(self, request: SaveRecipientEmailRequest) -> MessageResponse:
         access = AccessBusiness()
         user = self.current_user

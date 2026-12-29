@@ -11,10 +11,12 @@ from backend.features.so_tasks.dto.settings_dto import SaveMembersRequest
 from backend.features.so_tasks.models.checks import MemberRow
 from backend.features.so_tasks.models.enums import ProjectStatus
 from backend.features.so_tasks.repositories.master_repositories import MemberRepository, RecurringTaskRepository
-from backend.features.so_tasks.repositories.workspace_data import load_workspace, vietnam_today
+from backend.features.so_tasks.repositories.workspace_data import BOARD_TABLES, load_workspace, vietnam_today
 
 
 class SaveMembersService(BaseService[SaveMembersRequest, MessageResponse]):
+    exclusive = BOARD_TABLES
+
     def __init__(self, today: dt.date | None = None) -> None:
         self.today = today or vietnam_today()
 

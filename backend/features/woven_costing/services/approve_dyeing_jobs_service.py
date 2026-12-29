@@ -9,13 +9,15 @@ from backend.features.woven_costing.business.approval_business import ApprovalBu
 from backend.features.woven_costing.business.email_business import EmailBusiness
 from backend.features.woven_costing.business.workflow_business import WorkflowBusiness
 from backend.features.woven_costing.dto.list_dto import BulkApproveRequest, BulkApproveResponse
-from backend.features.woven_costing.models.email import EmailOutcome
+from backend.features.woven_costing.models.dyeing_job import DyeingJob
 from backend.features.woven_costing.models.enums import CostsheetStatus
 from backend.features.woven_costing.repositories.dyeing_job_repository import DyeingJobRepository
 from backend.features.woven_costing.repositories.email_data import notify, outcome_texts
 
 
 class ApproveDyeingJobsService(BaseService[BulkApproveRequest, BulkApproveResponse]):
+    exclusive = (DyeingJobRepository,)
+
     def __init__(self, repository: DyeingJobRepository | None = None, mailer: Any = None) -> None:
         self.repository = repository or DyeingJobRepository()
         self._mailer = mailer
@@ -27,7 +29,7 @@ class ApproveDyeingJobsService(BaseService[BulkApproveRequest, BulkApproveRespon
         who, name = access.username(user), access.display_name(user)
         approved: list[str] = []
         failed: list[str] = []
-        outcomes: list[EmailOutcome] = []
+        decided: list[DyeingJob] = []
         for job_id in dict.fromkeys(request.ids):
             job = self.repository.get(job_id)
             if job is None:
@@ -44,11 +46,15 @@ class ApproveDyeingJobsService(BaseService[BulkApproveRequest, BulkApproveRespon
                 continue
             done = self.repository.update(approval.approved_job(job, who, name, confirmation))
             approved.append(job.job_no)
-            emails = EmailBusiness()  # BR-148 E-04, one e-mail per order
-            outcomes.append(notify(self._mailer or self.mailer, emails.resolve, emails.job_decided(done, True, name),
-                                   [done.sales_username], who, name))  # fmt: skip
+            decided.append(done)
         self.logger.info("UC-48 %s approved %d dyeing jobs, %d refused", who, len(approved), len(failed))
-        note, warning = outcome_texts(outcomes)
+        self.end_exclusive()  # everything is stored: a slow mail server keeps nobody waiting
+        emails = EmailBusiness()  # BR-148 E-04, one e-mail per order
+        note, warning = outcome_texts(
+            notify(self._mailer or self.mailer, emails.resolve, emails.job_decided(done, True, name),
+                   [done.sales_username], who, name)
+            for done in decided
+        )  # fmt: skip
         return BulkApproveResponse(
             approved=approved, failed=failed, message=approval.summary(len(approved), len(failed), "phiếu gia công"),
             email_note=note, email_warning=warning,

@@ -18,6 +18,8 @@ from backend.features.woven_costing.repositories.email_data import notify, outco
 
 
 class ApproveDyeingJobService(BaseService[DyeingJobActionRequest, DyeingJobResponse]):
+    exclusive = (DyeingJobRepository,)
+
     def __init__(self, repository: DyeingJobRepository | None = None, mailer: Any = None) -> None:
         self.repository = repository or DyeingJobRepository()
         self._mailer = mailer
@@ -43,6 +45,7 @@ class ApproveDyeingJobService(BaseService[DyeingJobActionRequest, DyeingJobRespo
         business = DyeingJobBusiness()
         self.logger.info("UC-43 dyeing job %s approved", job.job_no)
         emails = EmailBusiness()  # BR-148 E-04
+        self.end_exclusive()  # everything is stored: a slow mail server keeps nobody waiting
         outcome = notify(self._mailer or self.mailer, emails.resolve, emails.job_decided(job, True, name),
                          [job.sales_username], who, name)  # fmt: skip
         note, warning = outcome_texts([outcome])

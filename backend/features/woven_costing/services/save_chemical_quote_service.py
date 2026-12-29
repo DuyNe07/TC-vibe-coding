@@ -22,6 +22,8 @@ from backend.features.woven_costing.repositories.quote_repository import (
 
 
 class SaveChemicalQuoteService(BaseService[ChemicalQuoteRequest, ChemicalQuoteResponse]):
+    exclusive = (ChemicalQuoteRepository, QuoteRequestRepository)
+
     def execute(self, request: ChemicalQuoteRequest) -> ChemicalQuoteResponse:
         access = AccessBusiness()
         user = self.current_user

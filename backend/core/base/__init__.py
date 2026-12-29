@@ -18,6 +18,7 @@ from backend.core.base.base_repository import (
     InMemoryRepository,
     JsonFileRepository,
     SqlRepository,
+    exclusive_on,
 )
 from backend.core.base.base_service import BaseService
 
@@ -42,5 +43,6 @@ __all__ = [
     "SqlRepository",
     "UploadedFileDTO",
     "cached_query",
+    "exclusive_on",
     "utc_now",
 ]

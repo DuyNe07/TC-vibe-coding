@@ -9,7 +9,7 @@ from backend.features.yarn_costing.dto.common_dto import RecalcResultResponse
 from backend.features.yarn_costing.dto.master_dto import SaveRecoveryRatesRequest
 from backend.features.yarn_costing.models.enums import PriceEvent, RecoveryType
 from backend.features.yarn_costing.models.recovery_rate import RecoveryRate
-from backend.features.yarn_costing.repositories.factory_data_loader import load_factory_data
+from backend.features.yarn_costing.repositories.factory_data_loader import PRICE_TABLES, load_factory_data
 from backend.features.yarn_costing.repositories.price_history_repository import PriceHistoryRepository
 from backend.features.yarn_costing.repositories.recalc_batch_repository import AuditLogRepository, RecalcBatchRepository
 from backend.features.yarn_costing.repositories.recovery_rate_repository import RecoveryRateRepository
@@ -17,6 +17,8 @@ from backend.features.yarn_costing.repositories.yarn_repository import YarnRepos
 
 
 class SaveRecoveryRatesService(BaseService[SaveRecoveryRatesRequest, RecalcResultResponse]):
+    exclusive = PRICE_TABLES
+
     def __init__(self, repository: RecoveryRateRepository | None = None) -> None:
         self.repository = repository or RecoveryRateRepository()
         self.access = AccessBusiness()

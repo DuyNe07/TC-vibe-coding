@@ -9,6 +9,7 @@ from backend.features.yarn_costing.business.name_check_business import NameCheck
 from backend.features.yarn_costing.business.request_business import RequestBusiness
 from backend.features.yarn_costing.dto.request_dto import UpdateYarnRequestRequest, YarnResponse
 from backend.features.yarn_costing.exceptions import YarnNotFoundError
+from backend.features.yarn_costing.repositories.factory_data_loader import NAME_TABLES, PRICE_TABLES
 from backend.features.yarn_costing.repositories.name_check_repository import (
     NamePartRepository,
     NameWordRepository,
@@ -21,6 +22,8 @@ from backend.features.yarn_costing.repositories.yarn_repository import YarnRepos
 
 
 class UpdateYarnRequestService(BaseService[UpdateYarnRequestRequest, YarnResponse]):
+    exclusive = (*PRICE_TABLES, *NAME_TABLES)
+
     def __init__(self, repository: YarnRepository | None = None) -> None:
         self.repository = repository or YarnRepository()
         self.access = AccessBusiness()

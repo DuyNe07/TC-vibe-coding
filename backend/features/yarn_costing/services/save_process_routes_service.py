@@ -8,12 +8,15 @@ from backend.features.yarn_costing.business.name_business import group_key_of
 from backend.features.yarn_costing.dto.common_dto import SaveCountResponse
 from backend.features.yarn_costing.dto.master_dto import SaveProcessRoutesRequest
 from backend.features.yarn_costing.models.process_route import ProcessRoute
+from backend.features.yarn_costing.repositories.factory_data_loader import PRICE_TABLES
 from backend.features.yarn_costing.repositories.process_route_repository import ProcessRouteRepository
 from backend.features.yarn_costing.repositories.recalc_batch_repository import AuditLogRepository
 from backend.features.yarn_costing.repositories.stage_repository import StageRepository
 
 
 class SaveProcessRoutesService(BaseService[SaveProcessRoutesRequest, SaveCountResponse]):
+    exclusive = PRICE_TABLES
+
     def __init__(self, repository: ProcessRouteRepository | None = None) -> None:
         self.repository = repository or ProcessRouteRepository()
         self.access = AccessBusiness()

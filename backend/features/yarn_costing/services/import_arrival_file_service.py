@@ -24,6 +24,11 @@ MSG_NO_VALID = "Không có dòng hợp lệ để lưu."
 
 
 class ImportArrivalFileService(BaseService[ImportArrivalFileRequest, ArrivalImportResponse]):
+    exclusive = (ArrivalLotRepository, ArrivalMappingRepository)
+
+    def writes(self, request: ImportArrivalFileRequest) -> bool:
+        return request.commit
+
     def execute(self, request: ImportArrivalFileRequest) -> ArrivalImportResponse:
         access = AccessBusiness()
         access.ensure_material_access(self.current_user, USE_CASE)

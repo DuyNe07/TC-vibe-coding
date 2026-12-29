@@ -16,6 +16,8 @@ MSG_NO_GROUP = "Cặp {supplier} + {description}: vui lòng chọn nhóm giá."
 
 
 class SaveArrivalMappingsService(BaseService[SaveArrivalMappingsRequest, MaterialSaveResponse]):
+    exclusive = (ArrivalMappingRepository,)
+
     def execute(self, request: SaveArrivalMappingsRequest) -> MaterialSaveResponse:
         access = AccessBusiness()
         access.ensure_material_access(self.current_user, USE_CASE)

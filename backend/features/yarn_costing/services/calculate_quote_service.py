@@ -43,6 +43,11 @@ def usd_text(value: object) -> str:
 
 
 class CalculateQuoteService(BaseService[CalculateQuoteRequest, QuoteResponse]):
+    exclusive = (QuoteRepository,)
+
+    def writes(self, request: CalculateQuoteRequest) -> bool:
+        return request.commit
+
     def execute(self, request: CalculateQuoteRequest) -> QuoteResponse:
         access = AccessBusiness()
         access.ensure_material_access(self.current_user, USE_CASE)

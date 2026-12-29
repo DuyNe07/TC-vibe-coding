@@ -22,6 +22,8 @@ from backend.features.woven_costing.repositories.email_data import notify, outco
 
 
 class ApproveCostsheetService(BaseService[CostsheetActionRequest, CostsheetResponse]):
+    exclusive = (CostsheetRepository,)
+
     def __init__(self, repository: CostsheetRepository | None = None, mailer: Any = None) -> None:
         self.repository = repository or CostsheetRepository()
         self._mailer = mailer
@@ -55,6 +57,7 @@ class ApproveCostsheetService(BaseService[CostsheetActionRequest, CostsheetRespo
             history.add(closing)
         self.logger.info("UC-21 %s approved by %s (closed=%s)", sheet.label, who, closing is not None)
         emails = EmailBusiness()  # BR-148 E-02
+        self.end_exclusive()  # everything is stored: a slow mail server keeps nobody waiting
         outcome = notify(self._mailer or self.mailer, emails.resolve, emails.costsheet_decided(sheet, True, name),
                          [sheet.sales_username], who, name)  # fmt: skip
         note, warning = outcome_texts([outcome])

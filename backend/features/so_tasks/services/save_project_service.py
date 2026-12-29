@@ -9,10 +9,12 @@ from backend.features.so_tasks.dto.project_dto import SaveProjectRequest, SavePr
 from backend.features.so_tasks.exceptions import ProjectNotFoundError
 from backend.features.so_tasks.models.checks import ProjectChange
 from backend.features.so_tasks.repositories.master_repositories import ProjectRepository
-from backend.features.so_tasks.repositories.workspace_data import load_workspace, vietnam_today
+from backend.features.so_tasks.repositories.workspace_data import BOARD_TABLES, load_workspace, vietnam_today
 
 
 class SaveProjectService(BaseService[SaveProjectRequest, SaveProjectResponse]):
+    exclusive = BOARD_TABLES
+
     def __init__(self, today: dt.date | None = None) -> None:
         self.today = today or vietnam_today()
 

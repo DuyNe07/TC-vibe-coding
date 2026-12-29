@@ -11,6 +11,8 @@ from backend.features.woven_costing.repositories.master_repository import Custom
 
 
 class UpdateCustomerService(BaseService[UpdateCustomerRequest, MessageResponse]):
+    exclusive = (CustomerRepository, CostsheetRepository)
+
     def __init__(
         self, repository: CustomerRepository | None = None, costsheets: CostsheetRepository | None = None
     ) -> None:

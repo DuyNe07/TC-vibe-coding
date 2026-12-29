@@ -16,6 +16,8 @@ MSG_NO_GROUP = "Mã {code}: vui lòng chọn nhóm giá."
 
 
 class SaveStockItemSettingsService(BaseService[SaveStockItemSettingsRequest, MaterialSaveResponse]):
+    exclusive = (StockItemSettingRepository,)
+
     def execute(self, request: SaveStockItemSettingsRequest) -> MaterialSaveResponse:
         access = AccessBusiness()
         access.ensure_material_access(self.current_user, USE_CASE)

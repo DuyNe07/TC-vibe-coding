@@ -14,12 +14,14 @@ import logging
 import time
 from abc import ABC, abstractmethod
 from collections.abc import Mapping
+from contextlib import ExitStack
 from typing import TYPE_CHECKING, Any, ClassVar, Generic, TypeVar
 
 from pydantic import ValidationError as PydanticValidationError
 
 from backend.core.base._generics import generic_args, is_abstract
 from backend.core.base.base_dto import BaseRequestDTO, BaseResponseDTO
+from backend.core.base.base_repository import SqlRepository, exclusive_on
 from backend.core.current_user import CurrentUser, get_current_user
 from backend.core.exceptions import ConfigurationError, InvalidInputError
 from backend.core.logger import get_logger
@@ -35,6 +37,9 @@ TResponse = TypeVar("TResponse", bound=BaseResponseDTO)
 class BaseService(ABC, Generic[TRequest, TResponse]):
     request_model: ClassVar[type[BaseRequestDTO]]
     response_model: ClassVar[type[BaseResponseDTO]]
+    # Repositories only ONE run at a time may work on, over all replicas of the server; they are read fresh. Needed when
+    # the use case takes the next number, or checks other rows before it writes (rules 02, "Several replicas").
+    exclusive: ClassVar[tuple[type[SqlRepository[Any]], ...]] = ()
 
     def __init_subclass__(cls, **kwargs: object) -> None:
         super().__init_subclass__(**kwargs)
@@ -80,13 +85,25 @@ class BaseService(ABC, Generic[TRequest, TResponse]):
         name = type(self).__name__
         started = time.perf_counter()
         self.logger.debug("%s started", name)
-        response = self.execute(self._parse_request(payload))
+        request = self._parse_request(payload)
+        with ExitStack() as self._exclusive_part:
+            if self.exclusive and self.writes(request):
+                self._exclusive_part.enter_context(exclusive_on(*self.exclusive))
+            response = self.execute(request)
         if not isinstance(response, self.response_model):
             raise ConfigurationError(
                 f"{name}.execute() must return {self.response_model.__name__}, got {type(response).__name__}"
             )
         self.logger.debug("%s finished in %.0f ms", name, (time.perf_counter() - started) * 1000)
         return response
+
+    def writes(self, request: TRequest) -> bool:
+        """Override it when some requests only show a preview: those do not need ``exclusive``."""
+        return True
+
+    def end_exclusive(self) -> None:
+        """Everything is stored: let the next one in before slow work such as sending a mail (``exclusive``)."""
+        self._exclusive_part.close()
 
     @abstractmethod
     def execute(self, request: TRequest) -> TResponse:

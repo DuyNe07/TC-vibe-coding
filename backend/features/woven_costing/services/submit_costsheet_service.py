@@ -34,6 +34,8 @@ from backend.features.woven_costing.repositories.quote_repository import QuoteRe
 
 
 class SubmitCostsheetService(BaseService[CostsheetActionRequest, CostsheetResponse]):
+    exclusive = (CostsheetRepository,)
+
     def __init__(
         self, repository: CostsheetRepository | None = None, today: date | None = None, mailer: Any = None
     ) -> None:
@@ -117,6 +119,7 @@ class SubmitCostsheetService(BaseService[CostsheetActionRequest, CostsheetRespon
         if not auto:  # BR-148 E-01 (no e-mail when approved automatically)
             emails = EmailBusiness()
             team = sheet.team
+            self.end_exclusive()  # everything is stored: a slow mail server keeps nobody waiting
             outcome = notify(
                 self._mailer or self.mailer,
                 emails.resolve,

@@ -26,6 +26,8 @@ MSG_PERIOD = "Vui lòng chọn tháng."
 
 
 class SaveMonthlySettingService(BaseService[SaveMonthlySettingRequest, MaterialSaveResponse]):
+    exclusive = (MonthlyMaterialSettingRepository,)
+
     def execute(self, request: SaveMonthlySettingRequest) -> MaterialSaveResponse:
         access = AccessBusiness()
         access.ensure_material_access(self.current_user, USE_CASE)

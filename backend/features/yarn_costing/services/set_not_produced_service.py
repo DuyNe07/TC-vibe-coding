@@ -7,7 +7,7 @@ from backend.features.yarn_costing.business.recalc_business import RecalcBusines
 from backend.features.yarn_costing.dto.request_dto import NotProducedResponse, SetNotProducedRequest
 from backend.features.yarn_costing.exceptions import YarnNotFoundError, YarnValidationError
 from backend.features.yarn_costing.models.enums import PriceEvent
-from backend.features.yarn_costing.repositories.factory_data_loader import load_factory_data
+from backend.features.yarn_costing.repositories.factory_data_loader import PRICE_TABLES, load_factory_data
 from backend.features.yarn_costing.repositories.price_history_repository import PriceHistoryRepository
 from backend.features.yarn_costing.repositories.recalc_batch_repository import AuditLogRepository
 from backend.features.yarn_costing.repositories.yarn_repository import YarnRepository
@@ -16,6 +16,8 @@ USE_CASE = "UC-47"
 
 
 class SetNotProducedService(BaseService[SetNotProducedRequest, NotProducedResponse]):
+    exclusive = PRICE_TABLES
+
     def __init__(self, repository: YarnRepository | None = None) -> None:
         self.repository = repository or YarnRepository()
         self.access = AccessBusiness()

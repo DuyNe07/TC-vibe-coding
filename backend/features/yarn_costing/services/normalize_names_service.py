@@ -14,6 +14,7 @@ from backend.features.yarn_costing.dto.name_dto import (
 )
 from backend.features.yarn_costing.models.enums import YarnStatus
 from backend.features.yarn_costing.repositories.customer_name_repository import CustomerYarnNameRepository
+from backend.features.yarn_costing.repositories.factory_data_loader import NAME_TABLES, PRICE_TABLES
 from backend.features.yarn_costing.repositories.price_history_repository import PriceHistoryRepository
 from backend.features.yarn_costing.repositories.recalc_batch_repository import AuditLogRepository
 from backend.features.yarn_costing.repositories.yarn_repository import YarnRepository
@@ -23,6 +24,11 @@ MSG_NOTHING = "Mọi tên đã viết hoa, không có tên trùng."
 
 
 class NormalizeNamesService(BaseService[NormalizeNamesRequest, NormalizeNamesResponse]):
+    exclusive = (*PRICE_TABLES, *NAME_TABLES)
+
+    def writes(self, request: NormalizeNamesRequest) -> bool:
+        return request.commit
+
     def execute(self, request: NormalizeNamesRequest) -> NormalizeNamesResponse:
         access = AccessBusiness()
         access.ensure_allowed(self.current_user, USE_CASE)

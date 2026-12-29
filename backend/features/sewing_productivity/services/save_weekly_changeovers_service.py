@@ -12,6 +12,8 @@ from backend.features.sewing_productivity.repositories.settings_repositories imp
 
 
 class SaveWeeklyChangeoversService(BaseService[SaveWeeklyChangeoversRequest, SaveWeeklyChangeoversResponse]):
+    exclusive = (WeeklyChangeoverRepository,)
+
     def __init__(self, repository: WeeklyChangeoverRepository | None = None) -> None:
         self.repository = repository or WeeklyChangeoverRepository()
         self.access = AccessBusiness()

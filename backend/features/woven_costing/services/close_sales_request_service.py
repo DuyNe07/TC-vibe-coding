@@ -10,6 +10,8 @@ from backend.features.woven_costing.repositories.department_repository import Sa
 
 
 class CloseSalesRequestService(BaseService[CloseRequestRequest, ReviewActionResponse]):
+    exclusive = (SalesRequestRepository,)
+
     def execute(self, request: CloseRequestRequest) -> ReviewActionResponse:
         access = AccessBusiness()
         user = self.current_user

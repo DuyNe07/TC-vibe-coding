@@ -10,6 +10,8 @@ from backend.features.woven_costing.repositories.quote_repository import Chemica
 
 
 class SaveChemicalBlendsService(BaseService[SaveBlendsRequest, MessageResponse]):
+    exclusive = (ChemicalPriceListRepository,)
+
     def execute(self, request: SaveBlendsRequest) -> MessageResponse:
         AccessBusiness().ensure_use_case(self.current_user, "UC-73")
         repository = ChemicalPriceListRepository()

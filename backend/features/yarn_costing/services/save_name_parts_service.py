@@ -6,6 +6,7 @@ from backend.features.yarn_costing.business.name_check_business import NameCheck
 from backend.features.yarn_costing.dto.name_dto import NameSaveResponse, SaveNamePartsRequest
 from backend.features.yarn_costing.models.enums import NamePartKind, NamePartSource
 from backend.features.yarn_costing.models.name_check import NamePart
+from backend.features.yarn_costing.repositories.factory_data_loader import NAME_TABLES
 from backend.features.yarn_costing.repositories.name_check_repository import NamePartRepository
 from backend.features.yarn_costing.repositories.recalc_batch_repository import AuditLogRepository
 
@@ -14,6 +15,8 @@ FIELDS = ("text", "fiber_count", "sequence", "reviewed")
 
 
 class SaveNamePartsService(BaseService[SaveNamePartsRequest, NameSaveResponse]):
+    exclusive = NAME_TABLES
+
     def execute(self, request: SaveNamePartsRequest) -> NameSaveResponse:
         access = AccessBusiness()
         access.ensure_allowed(self.current_user, USE_CASE)

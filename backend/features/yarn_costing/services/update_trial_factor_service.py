@@ -11,6 +11,7 @@ from backend.features.yarn_costing.dto.master_dto import UpdateTrialFactorReques
 from backend.features.yarn_costing.models.costing import RecalcOutcome
 from backend.features.yarn_costing.models.enums import FactoryCode, PriceEvent
 from backend.features.yarn_costing.repositories.exchange_rate_repository import SettingsRepository
+from backend.features.yarn_costing.repositories.factory_data_loader import PRICE_TABLES
 from backend.features.yarn_costing.repositories.price_history_repository import PriceHistoryRepository
 from backend.features.yarn_costing.repositories.recalc_batch_repository import AuditLogRepository, RecalcBatchRepository
 from backend.features.yarn_costing.repositories.yarn_repository import YarnRepository
@@ -25,6 +26,8 @@ def factor_text(value: object) -> str:
 
 
 class UpdateTrialFactorService(BaseService[UpdateTrialFactorRequest, RecalcResultResponse]):
+    exclusive = PRICE_TABLES
+
     def __init__(self, repository: SettingsRepository | None = None) -> None:
         self.repository = repository or SettingsRepository()
         self.access = AccessBusiness()

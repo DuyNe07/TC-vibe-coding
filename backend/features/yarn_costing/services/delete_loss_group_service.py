@@ -6,12 +6,15 @@ from backend.features.yarn_costing.business.loss_business import LossBusiness
 from backend.features.yarn_costing.dto.common_dto import SaveCountResponse
 from backend.features.yarn_costing.dto.loss_dto import DeleteLossGroupRequest
 from backend.features.yarn_costing.exceptions import YarnNotFoundError
+from backend.features.yarn_costing.repositories.factory_data_loader import PRICE_TABLES
 from backend.features.yarn_costing.repositories.loss_group_repository import LossGroupRepository
 from backend.features.yarn_costing.repositories.recalc_batch_repository import AuditLogRepository
 from backend.features.yarn_costing.repositories.yarn_repository import YarnRepository
 
 
 class DeleteLossGroupService(BaseService[DeleteLossGroupRequest, SaveCountResponse]):
+    exclusive = PRICE_TABLES
+
     def __init__(self, repository: LossGroupRepository | None = None) -> None:
         self.repository = repository or LossGroupRepository()
         self.access = AccessBusiness()

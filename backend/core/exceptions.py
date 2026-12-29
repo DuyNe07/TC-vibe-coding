@@ -46,6 +46,25 @@ class ConflictError(AppError):
     default_message = "Entity conflict."
 
 
+class StaleDataError(ConflictError):
+    """The row was changed or deleted by somebody else after it was read: nothing is overwritten."""
+
+    code = "STALE_DATA"
+    default_message = (
+        "Dữ liệu này vừa được người khác thay đổi nên phần của bạn chưa được lưu. "
+        "Hãy tải lại trang để xem bản mới nhất rồi sửa lại."
+    )
+
+
+class BusyError(ConflictError):
+    """Somebody else has been saving the same kind of data for too long (``exclusive_on``)."""
+
+    code = "BUSY"
+    default_message = (
+        "Đang có người khác lưu cùng loại dữ liệu này nên phần của bạn chưa được lưu. Hãy đợi một lát rồi bấm lại."
+    )
+
+
 class FileProcessingError(AppError):
     code = "FILE_ERROR"
     default_message = "Can not process file."

@@ -10,11 +10,19 @@ from backend.features.woven_costing.business.email_business import EmailBusiness
 from backend.features.woven_costing.dto.department_dto import BulkReviewItemsRequest, BulkReviewResponse
 from backend.features.woven_costing.models.department_review import DepartmentReview, ReviewItem
 from backend.features.woven_costing.models.enums import CostsheetStatus, ReviewStatus
+from backend.features.woven_costing.repositories.costsheet_repository import CostsheetRepository
 from backend.features.woven_costing.repositories.department_data import load_review_sources, save_review
+from backend.features.woven_costing.repositories.department_repository import (
+    DepartmentReviewRepository,
+    SalesRequestRepository,
+)
+from backend.features.woven_costing.repositories.dyeing_job_repository import DyeingJobRepository
 from backend.features.woven_costing.repositories.email_data import notify, outcome_texts
 
 
 class BulkReviewItemsService(BaseService[BulkReviewItemsRequest, BulkReviewResponse]):
+    exclusive = (DepartmentReviewRepository, SalesRequestRepository, CostsheetRepository, DyeingJobRepository)
+
     def __init__(self, mailer: Any = None) -> None:
         self._mailer = mailer
 
@@ -61,6 +69,7 @@ class BulkReviewItemsService(BaseService[BulkReviewItemsRequest, BulkReviewRespo
                 approved += 1
         self.logger.info("UC-57/58 %s table: %s approved, %s rejected", department.value, approved, refused)
         emails = EmailBusiness()  # BR-148 E-05: one e-mail per creator
+        self.end_exclusive()  # everything is stored: a slow mail server keeps nobody waiting
         note, warning = outcome_texts(
             notify(self._mailer or self.mailer, emails.resolve, emails.department_rejected(department.value, rows),
                    [sales], by, by_name)

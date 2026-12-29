@@ -12,6 +12,8 @@ from backend.features.woven_costing.repositories.master_repository import Fabric
 
 
 class SaveFabricFactorService(BaseService[SaveFabricFactorRequest, MessageResponse]):
+    exclusive = (FabricFactorRepository,)
+
     def __init__(self, repository: FabricFactorRepository | None = None) -> None:
         self.repository = repository or FabricFactorRepository()
 

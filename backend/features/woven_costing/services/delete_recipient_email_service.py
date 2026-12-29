@@ -9,6 +9,8 @@ from backend.features.woven_costing.repositories.email_repository import Recipie
 
 
 class DeleteRecipientEmailService(BaseService[DeleteRecipientEmailRequest, MessageResponse]):
+    exclusive = (RecipientEmailRepository,)
+
     def execute(self, request: DeleteRecipientEmailRequest) -> MessageResponse:
         AccessBusiness().ensure_use_case(self.current_user, "UC-90")
         repository = RecipientEmailRepository()

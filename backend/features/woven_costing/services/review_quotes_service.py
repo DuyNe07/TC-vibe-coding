@@ -45,6 +45,14 @@ from backend.features.woven_costing.repositories.quote_repository import (
 
 
 class ReviewQuotesService(BaseService[ReviewQuotesRequest, QuoteActionResponse]):
+    exclusive = (
+        ChemicalQuoteRepository,
+        ItemQuoteRepository,
+        QuoteRequestRepository,
+        CostsheetRepository,
+        DyeingJobRepository,
+    )
+
     def __init__(self, mailer: Any = None) -> None:
         self._mailer = mailer
 
@@ -96,6 +104,7 @@ class ReviewQuotesService(BaseService[ReviewQuotesRequest, QuoteActionResponse])
         message = f"Đã {verb[request.action]} {len(done)} báo giá." if done else "Chưa có báo giá nào được xử lý."
         word = {ReviewAction.APPROVE: "đã được duyệt", ReviewAction.RETURN: "bị trả lại",
                 ReviewAction.STOP: "bị ngưng dùng"}[request.action]  # fmt: skip
+        self.end_exclusive()  # everything is stored: a slow mail server keeps nobody waiting
         mailer = self._mailer or self.mailer
         outcomes = [
             notify(mailer, emails.resolve, emails.quotes_decided(rows, word, name, chemical), [creator], username, name)

@@ -34,6 +34,8 @@ def renumber(yarns: list[FabricYarn]) -> list[FabricYarn]:
 
 
 class SaveFabricService(BaseService[SaveFabricRequest, SaveFabricResponse]):
+    exclusive = (FabricRepository,)
+
     def __init__(self, repository: FabricRepository | None = None) -> None:
         self.repository = repository or FabricRepository()
 

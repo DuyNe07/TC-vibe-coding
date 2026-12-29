@@ -9,6 +9,8 @@ from backend.features.sample_product_import.repositories.product_repository impo
 
 
 class CommitImportService(BaseService[CommitImportRequest, CommitImportResponse]):
+    exclusive = (ProductRepository,)
+
     def __init__(self, repository: ProductRepository | None = None) -> None:
         self.repository = repository or ProductRepository()
         self.business = ProductImportBusiness()
