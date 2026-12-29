@@ -19,6 +19,8 @@ from backend.features.woven_costing.repositories.email_data import notify, outco
 
 
 class CreateSalesRequestsService(BaseService[CreateRequestsRequest, CreateRequestsResponse]):
+    exclusive = (SalesRequestRepository,)
+
     def __init__(self, today: date | None = None, mailer: Any = None) -> None:
         self.today = today or date.today()
         self._mailer = mailer
@@ -89,6 +91,7 @@ class CreateSalesRequestsService(BaseService[CreateRequestsRequest, CreateReques
             message = f"Đã gửi {len(created)} yêu cầu." + (f" {len(failed)} yêu cầu không gửi được." if failed else "")
         emails = EmailBusiness()  # BR-148 E-06: one e-mail per sales person
         who, name = access.username(user), access.display_name(user)
+        self.end_exclusive()  # everything is stored: a slow mail server keeps nobody waiting
         note, warning = outcome_texts(
             notify(self._mailer or self.mailer, emails.resolve, emails.sales_requests(department.value, rows, name),
                    [sales], who, name)

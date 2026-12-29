@@ -24,7 +24,7 @@ Requested by the framework owner.
    a list of all apps in the system, with their prefixes and keys.
 ## Verification
 - `scripts/check.py` -> ALL CHECKS PASSED; `scripts/doctor.py` -> APP IS HEALTHY on a throw-away SQLite database
-  (the shared PostgreSQL 172.22.0.79:5433 was unreachable from this machine: connect timeout).
+  (the shared PostgreSQL was unreachable from this machine: connect timeout).
 
 ## Not in scope
 - The `vibe/tinh-gia-soi-1210` branch: its next sync with main (Prompt 6) must re-check its `repository.delete()`

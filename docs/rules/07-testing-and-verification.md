@@ -16,7 +16,7 @@ following `10-self-repair.md`.
 - Every service: happy path + main error path, with injected repositories: `ProductRepository()` (each test gets its
   own empty SQLite database from `conftest.py`) or an `InMemoryRepository` subclass.
 - Build input files in memory (openpyxl `Workbook` -> bytes -> `UploadedFileDTO`).
-- Tests never touch the real `data/` folder nor the real PostgreSQL database (`conftest.py` redirects both).
+- Tests never touch the real `data/` folder nor any real database (`conftest.py` redirects both).
 
 ## What the architecture tests enforce (`tests/architecture/`, never edit)
 | Test | Rule |

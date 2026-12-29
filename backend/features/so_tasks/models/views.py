@@ -115,6 +115,7 @@ class OvertimeView(BaseValueObject):
     time_text: str
     note: str
     can_edit: bool
+    data_stamp: str = ""
 
 
 class RiskView(BaseValueObject):
@@ -232,6 +233,7 @@ class TaskView(BaseValueObject):
     time_text: str  # "8:30-11:30"
     clashes: bool  # BR-47
     has_step_hours: bool  # the hours are the sum of the steps
+    data_stamp: str = ""
 
 
 class GroupView(BaseValueObject):
@@ -331,6 +333,7 @@ class ProjectView(BaseValueObject):
     created_by_name: str
     can_plan: bool
     can_close: bool
+    data_stamp: str = ""
 
 
 class RecurringView(BaseValueObject):
@@ -371,6 +374,7 @@ class TaskEmailView(BaseValueObject):
     preview: FilledMail | None
     previous_by: str
     previous_at: dt.datetime | None
+    data_stamp: str = ""
 
 
 class UnsentView(BaseValueObject):

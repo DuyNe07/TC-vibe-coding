@@ -3,7 +3,7 @@
 from collections.abc import Sequence
 from decimal import Decimal
 
-from backend.core.base import BaseBuilder
+from backend.core.base import BaseBuilder, stamp_of
 from backend.features.woven_costing.dto.costsheet_dto import QuoteItemsDTO, QuotePickDTO
 from backend.features.woven_costing.dto.quote_dto import (
     BlendDTO,
@@ -94,6 +94,7 @@ class PriceListResponseBuilder(BaseBuilder[PriceListResponse]):
                              price_per_kg=self.blend_prices.get(b.name)) for b in (c.blends if c else [])],
             can_edit=self.can_edit,
             default_rate=self.default_rate,
+            data_stamp=stamp_of([c]),
         )  # fmt: skip
 
 
@@ -158,7 +159,7 @@ class ChemicalQuoteResponseBuilder(BaseBuilder[ChemicalQuoteResponse]):
         approved = [v for v in self.versions if v.status == QuoteStatus.APPROVED]
         in_use = approved[-1].id if approved else ""
         return ChemicalQuoteResponse(
-            quote=quote_dto(self.quote, self.quote.id == in_use),
+            quote=quote_dto(self.quote, self.quote.id == in_use), data_stamp=stamp_of([self.quote]),
             versions=[quote_dto(v, v.id == in_use) for v in self.versions],
             actions=list(self.actions), editable=self.editable, warnings=self.warnings, message=self.message,
         )  # fmt: skip
@@ -211,7 +212,8 @@ class ItemQuoteResponseBuilder(BaseBuilder[ItemQuoteResponse]):
         approved = [v for v in self.versions if v.status == QuoteStatus.APPROVED]
         in_use = approved[-1].id if approved else ""
         return ItemQuoteResponse(
-            quote=item_dto(self.quote, self.quote.id == in_use), versions=[item_dto(v, v.id == in_use) for v in self.versions],
+            quote=item_dto(self.quote, self.quote.id == in_use), data_stamp=stamp_of([self.quote]),
+            versions=[item_dto(v, v.id == in_use) for v in self.versions],
             actions=list(self.actions), editable=self.editable, stage_options=self.options,
             chemical_names=self.chemical_names, quote_codes=self.quote_codes, message=self.message,
         )  # fmt: skip

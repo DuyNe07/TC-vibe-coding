@@ -27,6 +27,8 @@ class HolidayDTO(BaseDTO):
 class SettingsResponse(BaseResponseDTO):
     members: list[MemberDTO]
     holidays: list[HolidayDTO]
+    members_stamp: str = ""  # each table goes back with its own save request
+    holidays_stamp: str = ""
 
 
 class MemberInputDTO(BaseDTO):
@@ -44,6 +46,7 @@ class MemberInputDTO(BaseDTO):
 
 class SaveMembersRequest(BaseRequestDTO):
     rows: list[MemberInputDTO] = []
+    data_stamp: str = ""  # of the stored rows the table was merged with; refused when they are not the newest ones
 
 
 class HolidayInputDTO(BaseDTO):
@@ -59,6 +62,7 @@ class OvertimeInputDTO(BaseDTO):
     start_time: dt.time | None = None
     hours: float | None = None
     note: str = ""
+    data_stamp: str = ""  # stored version the form was opened with; refused when somebody else saved in between
 
 
 class SaveHolidaysRequest(BaseRequestDTO):
@@ -67,3 +71,4 @@ class SaveHolidaysRequest(BaseRequestDTO):
     rows: list[HolidayInputDTO] = []  # the complete list: a stored day that is missing is removed
     overtime: OvertimeInputDTO | None = None  # BR-53 add or change this one
     removed_overtime: str | None = None  # BR-53 take this one away
+    data_stamp: str = ""  # of the stored rows the table was merged with; refused when they are not the newest ones

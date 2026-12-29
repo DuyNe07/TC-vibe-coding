@@ -166,6 +166,9 @@ class NsmPricingPage(BasePage):
         prefill: dict[str, Any] | None = self.state.get(f"prefill.{code}")
         result: PricingResultResponse | None = self.state.get(f"result.{code}")
 
+        # cells checked before stay typed when the page is left and opened again: so does what they were typed on
+        kept = self.state.has(f"checked.{code}.{mode}")
+        stamp = self.state.opened_with(self.key(f"open.{code}"), y.data_stamp, kept=kept)
         with panel(f"Mã đang mở: {y.yarn_code} - {y.yarn_name}", icon="🧵"):
             facts = [
                 ("Tên sợi", y.yarn_name),
@@ -185,11 +188,11 @@ class NsmPricingPage(BasePage):
                 columns[index % 3].markdown(f"**{label}:** {value}")
             if y.status_reasons:
                 st.warning("\n".join(f"- {reason}" for reason in y.status_reasons), icon="⚠️")
-            if st.button("Đóng mã", type="tertiary", key=self.key("close")):
+            if st.button("Đóng mã", type="tertiary", key=self.key(f"open.{code}")):
                 self.state.pop(OPEN_CODE_KEY)
                 st.rerun()
             if y.status == YarnStatus.KHONG_SAN_XUAT:
-                self._not_produced_block(feature, detail)
+                self._not_produced_block(feature, detail, stamp)
                 return
             if y.status in FINAL_STATUSES:
                 st.info(f"Mã {y.yarn_code} ở trạng thái '{label_of(STATUS_LABELS, y.status)}' - không nhập NSM được.")
@@ -230,7 +233,7 @@ class NsmPricingPage(BasePage):
 
             if mode == "edit":
                 ref_code = prefill.get("reference_yarn_code") if prefill else y.reference_yarn_code
-                self._edit_buttons(feature, detail, components, nsm, nsm_mode, ref_code, warn_reason)
+                self._edit_buttons(feature, detail, components, nsm, nsm_mode, ref_code, warn_reason, stamp)
             else:
                 self._revision_buttons(feature, detail, components, nsm, adjust_reason, warn_reason)
 
@@ -389,6 +392,7 @@ class NsmPricingPage(BasePage):
         nsm_mode: NsmMode,
         ref_code: str | None,
         warn_reason: str,
+        stamp: str,
     ) -> None:
         y = detail.yarn
         code = y.yarn_code
@@ -410,6 +414,7 @@ class NsmPricingPage(BasePage):
                 reference_yarn_code=ref_code,
                 nsm_warning_reason=warn_reason or "",
                 save=save,
+                data_stamp=stamp,
             )
 
         reasons: list[str | None] = [why]
@@ -462,15 +467,17 @@ class NsmPricingPage(BasePage):
                     f"Từ chối yêu cầu {code} - {y.yarn_name}? Sales sẽ thấy lý do bạn nhập.",
                     "Từ chối",
                     lambda: (
-                        feature.reject_yarn_request(RejectYarnRequestRequest(yarn_code=code, reason=reason)).message
+                        feature.reject_yarn_request(
+                            RejectYarnRequestRequest(yarn_code=code, reason=reason, data_stamp=stamp)
+                        ).message
                     ),
                 )
         if y.status in (YarnStatus.DA_TINH_GIA, YarnStatus.CHUA_TINH_DUOC) and not y.is_locked:
-            reasons.append(self._mark_not_produced(feature, detail))
+            reasons.append(self._mark_not_produced(feature, detail, stamp))
         explain(*reasons)
 
     # ---- UC-47 Không sản xuất (BR-72..BR-74) ----
-    def _mark_not_produced(self, feature: YarnCostingController, detail: YarnDetailResponse) -> str | None:
+    def _mark_not_produced(self, feature: YarnCostingController, detail: YarnDetailResponse, stamp: str) -> str | None:
         y = detail.yarn
         code = y.yarn_code
         disabled, why = action_state("UC-47", str(y.factory_code))
@@ -497,11 +504,15 @@ class NsmPricingPage(BasePage):
                 f"Đánh dấu {y.base_code}{extra} là Không sản xuất? Các dòng giá ({len(detail.lines)} dòng của bản đang "
                 "mở) sẽ bị gỡ khỏi bảng giá; số cũ vẫn còn trong Lịch sử giá.",
                 "Đánh dấu",
-                lambda: feature.set_not_produced(SetNotProducedRequest(yarn_code=code, reason=reason)).message,
+                lambda: (
+                    feature.set_not_produced(
+                        SetNotProducedRequest(yarn_code=code, reason=reason, data_stamp=stamp)
+                    ).message
+                ),
             )
         return why
 
-    def _not_produced_block(self, feature: YarnCostingController, detail: YarnDetailResponse) -> None:
+    def _not_produced_block(self, feature: YarnCostingController, detail: YarnDetailResponse, stamp: str) -> None:
         y = detail.yarn
         code = y.yarn_code
         when = format_datetime(y.not_produced_at) if y.not_produced_at else "-"
@@ -543,7 +554,7 @@ class NsmPricingPage(BasePage):
                 "Bỏ đánh dấu",
                 lambda: (
                     feature.set_not_produced(
-                        SetNotProducedRequest(yarn_code=code, reason=reason, not_produced=False)
+                        SetNotProducedRequest(yarn_code=code, reason=reason, not_produced=False, data_stamp=stamp)
                     ).message
                 ),
             )

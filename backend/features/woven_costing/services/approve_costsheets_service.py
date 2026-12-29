@@ -10,7 +10,7 @@ from backend.features.woven_costing.business.costsheet_business import Costsheet
 from backend.features.woven_costing.business.email_business import EmailBusiness
 from backend.features.woven_costing.business.workflow_business import WorkflowBusiness
 from backend.features.woven_costing.dto.list_dto import BulkApproveRequest, BulkApproveResponse
-from backend.features.woven_costing.models.email import EmailOutcome
+from backend.features.woven_costing.models.costsheet import Costsheet
 from backend.features.woven_costing.models.enums import CostsheetStatus
 from backend.features.woven_costing.repositories.costsheet_repository import (
     CostsheetHistoryRepository,
@@ -20,6 +20,8 @@ from backend.features.woven_costing.repositories.email_data import notify, outco
 
 
 class ApproveCostsheetsService(BaseService[BulkApproveRequest, BulkApproveResponse]):
+    exclusive = (CostsheetRepository,)
+
     def __init__(self, repository: CostsheetRepository | None = None, mailer: Any = None) -> None:
         self.repository = repository or CostsheetRepository()
         self._mailer = mailer
@@ -31,7 +33,7 @@ class ApproveCostsheetsService(BaseService[BulkApproveRequest, BulkApproveRespon
         who, name = access.username(user), access.display_name(user)
         approved: list[str] = []
         failed: list[str] = []
-        outcomes: list[EmailOutcome] = []
+        decided: list[Costsheet] = []
         for costsheet_id in dict.fromkeys(request.ids):
             sheet = self.repository.get(costsheet_id)
             if sheet is None:
@@ -56,11 +58,15 @@ class ApproveCostsheetsService(BaseService[BulkApproveRequest, BulkApproveRespon
             if closing is not None:
                 history.add(closing)
             approved.append(done.label)
-            emails = EmailBusiness()  # BR-148 E-02, one e-mail per costsheet
-            outcomes.append(notify(self._mailer or self.mailer, emails.resolve,
-                                   emails.costsheet_decided(done, True, name), [done.sales_username], who, name))  # fmt: skip
+            decided.append(done)
         self.logger.info("UC-47 %s approved %d costsheets, %d refused", who, len(approved), len(failed))
-        note, warning = outcome_texts(outcomes)
+        self.end_exclusive()  # everything is stored: a slow mail server keeps nobody waiting
+        emails = EmailBusiness()  # BR-148 E-02, one e-mail per costsheet
+        note, warning = outcome_texts(
+            notify(self._mailer or self.mailer, emails.resolve, emails.costsheet_decided(done, True, name),
+                   [done.sales_username], who, name)
+            for done in decided
+        )  # fmt: skip
         return BulkApproveResponse(
             approved=approved, failed=failed, message=approval.summary(len(approved), len(failed), "costsheet"),
             email_note=note, email_warning=warning,

@@ -3,7 +3,7 @@ With ``template``: save one prepared mail instead (BR-59)."""
 
 import datetime as dt
 
-from backend.core.base import BaseService
+from backend.core.base import BaseService, ensure_unchanged
 from backend.features.so_tasks.business.board_business import BoardBusiness
 from backend.features.so_tasks.business.email_business import EmailBusiness
 from backend.features.so_tasks.business.recurring_business import RecurringBusiness
@@ -18,10 +18,12 @@ from backend.features.so_tasks.repositories.master_repositories import (
     RecurringTaskRepository,
 )
 from backend.features.so_tasks.repositories.task_repositories import TaskRepository, TaskStepRepository
-from backend.features.so_tasks.repositories.workspace_data import load_workspace, vietnam_today
+from backend.features.so_tasks.repositories.workspace_data import BOARD_TABLES, load_workspace, vietnam_today
 
 
 class SaveRecurringService(BaseService[SaveRecurringRequest, MessageResponse]):
+    exclusive = BOARD_TABLES
+
     def __init__(self, today: dt.date | None = None) -> None:
         self.today = today or vietnam_today()
 
@@ -37,7 +39,8 @@ class SaveRecurringService(BaseService[SaveRecurringRequest, MessageResponse]):
             stored = repository.get(request.recurring_id)
             if stored is None:
                 raise RecurringNotFoundError()
-        values = RecurringValues(**request.model_dump(exclude={"recurring_id", "own", "template"}))
+            ensure_unchanged(request.data_stamp, [stored])
+        values = RecurringValues(**request.model_dump(exclude={"recurring_id", "own", "template", "data_stamp"}))
         if request.own:
             business.ensure_own(values, stored)
         business.ensure_values(values, stored)
@@ -51,8 +54,10 @@ class SaveRecurringService(BaseService[SaveRecurringRequest, MessageResponse]):
 
     def _template(self, board: BoardBusiness, typed: EmailTemplateInputDTO) -> MessageResponse:
         """BR-59."""
+        if typed.id:
+            ensure_unchanged(typed.data_stamp, [board.templates.get(typed.id)])
         parts = [MailPart(**p.model_dump(exclude_none=True)) for p in typed.parts]
-        values = TemplateValues(**typed.model_dump(exclude={"parts"}), parts=parts)
+        values = TemplateValues(**typed.model_dump(exclude={"parts", "data_stamp"}), parts=parts)
         template = EmailBusiness(board).template(values, RecurringTaskRepository().list_all())
         EmailTemplateRepository().save(template)
         self.logger.info("UC-14 mail template %s saved by %s", template.id, board.viewer.username)

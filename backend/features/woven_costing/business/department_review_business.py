@@ -366,9 +366,9 @@ class DepartmentReviewBusiness(BaseBusiness[ReviewItem]):
             features = [f"{f.name} ({_money(f.amount)} đ/m)" if f.amount else f.name
                         for f in dyeing.special_features if f.name]  # fmt: skip
             outsourcing = [] if job else [
-                f.name + (f" ({', '.join(x for x in (f'{_money(f.amount)} đ/m' if f.amount else '',
-                                                    f'tiêu hao {_pct(f.loss_rate)}' if f.loss_rate else '') if x)})"
-                          if f.amount or f.loss_rate else "")
+                f.name + (" (" + ", ".join(x for x in (f"{_money(f.amount)} đ/m" if f.amount else "",
+                                                    f"tiêu hao {_pct(f.loss_rate)}" if f.loss_rate else "") if x) + ")"
+                            if f.amount or f.loss_rate else "")
                 for f in dyeing.outsourcing_lines if f.name
             ]  # fmt: skip
             special = dyeing.special_dye

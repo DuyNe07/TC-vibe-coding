@@ -68,6 +68,7 @@ class CustomerNameDTO(BaseDTO):
     created_by: str = ""
     created_at: datetime | None = None
     updated_by: str = ""
+    data_stamp: str = ""  # goes back with the save request
 
 
 class ListCustomerNamesRequest(BaseRequestDTO):
@@ -87,6 +88,7 @@ class SaveCustomerNameRequest(BaseRequestDTO):
     note: str = ""
     alias_id: str | None = None
     delete: bool = False
+    data_stamp: str = ""  # stored version the form was opened with; refused when somebody else saved in between
 
 
 class CustomerNameResponse(BaseResponseDTO):

@@ -165,13 +165,22 @@ def notify(
 ) -> EmailOutcome:
     """One e-mail of a use case (BR-148): recipients through ``resolve`` (``EmailBusiness.resolve``, BR-149), then
     ``deliver``. Never breaks the use case that called it (BR-152): any failure becomes a warning."""
-    try:
+
+    def prepare() -> tuple[Outgoing, Sequence[FileDownloadDTO]]:
         book = address_book()
         names = usernames(book) if callable(usernames) else usernames
-        outgoing = resolve(notice, list(names), book, actor, actor_name, **ref)
+        return resolve(notice, list(names), book, actor, actor_name, **ref), attachments
+
+    return deliver_quietly(mailer, prepare)
+
+
+def deliver_quietly(mailer: Any, prepare: Callable[[], tuple[Outgoing, Sequence[FileDownloadDTO]]]) -> EmailOutcome:
+    """``deliver`` what ``prepare`` returns; any failure of either becomes a warning (BR-152)."""
+    try:
+        outgoing, attachments = prepare()
         return deliver(mailer, outgoing, attachments)
     except Exception as exc:  # the main work is saved already: an e-mail problem must not undo or hide it
-        _logger.exception("Mail %s %r could not be prepared", notice.email_type, notice.subject)
+        _logger.exception("Mail could not be prepared")
         reason = mail_error_text(str(exc)) if isinstance(exc, MailError) else "lỗi khi soạn email."
         warning = f"Đã lưu, nhưng chưa gửi được email: {reason.rstrip('.')}. Xem ở Lịch sử email."
         return EmailOutcome(status=EmailStatus.FAILED, warning=warning)

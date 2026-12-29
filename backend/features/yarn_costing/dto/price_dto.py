@@ -96,3 +96,4 @@ class PriceLineListResponse(BaseResponseDTO):
 class SetAccountingCodeRequest(BaseRequestDTO):
     line_code: str
     accounting_code: str = ""
+    data_stamp: str = ""  # stored version the form was opened with; refused when somebody else saved in between

@@ -2,7 +2,7 @@
 
 from collections.abc import Callable
 
-from backend.core.base import BaseService, EmptyRequest
+from backend.core.base import BaseService, EmptyRequest, stamp_of
 from backend.features.sewing_productivity.builders.line_overview_builders import strength_dtos
 from backend.features.sewing_productivity.builders.settings_builders import CatalogsResponseBuilder
 from backend.features.sewing_productivity.business.access_rules import AccessBusiness
@@ -34,13 +34,23 @@ class GetCatalogsService(BaseService[EmptyRequest, CatalogsResponse]):
         rows = self.cleaning.clean(source.production, lookup, source.catalogs)
         strengths = LineStrengthRepository().list_all()
         self.logger.info("Catalogs read over %s rows, %s line strengths", len(rows), len(strengths))
+        products = ProductGroupRuleRepository().list_seeded()
+        customers = CustomerGroupRuleRepository().list_seeded()
+        lines = LineMappingRuleRepository().list_seeded()
+        styles = StyleProductRuleRepository().list_all()
         response = CatalogsResponseBuilder(
-            ProductGroupRuleRepository().list_seeded(),
-            CustomerGroupRuleRepository().list_seeded(),
-            LineMappingRuleRepository().list_seeded(),
-            StyleProductRuleRepository().list_all(),
+            products,
+            customers,
+            lines,
+            styles,
             self.catalogs.unclassified_names(rows),
             self.catalogs.customer_names(rows),
             self.catalogs.styles_without_name(rows),
         ).build()
-        return response.model_copy(update={"line_strengths": strength_dtos(strengths)})  # UC-34
+        stamps = {
+            "products": stamp_of(products),
+            "customers": stamp_of(customers),
+            "lines": stamp_of(lines),
+            "styles": stamp_of(styles),
+        }
+        return response.model_copy(update={"line_strengths": strength_dtos(strengths), "data_stamps": stamps})  # UC-34

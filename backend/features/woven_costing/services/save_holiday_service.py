@@ -12,6 +12,8 @@ from backend.features.woven_costing.repositories.master_repository import Holida
 
 
 class SaveHolidayService(BaseService[SaveHolidayRequest, MessageResponse]):
+    exclusive = (HolidayRepository,)
+
     def __init__(self, repository: HolidayRepository | None = None) -> None:
         self.repository = repository or HolidayRepository()
 

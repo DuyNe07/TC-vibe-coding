@@ -3,7 +3,7 @@
 
 from datetime import date
 
-from backend.core.base import BaseService
+from backend.core.base import BaseService, ensure_unchanged
 from backend.features.woven_costing.builders.quote_builders import ChemicalQuoteResponseBuilder, quote_values
 from backend.features.woven_costing.business.access_business import AccessBusiness
 from backend.features.woven_costing.business.chemical_price_business import ChemicalPriceBusiness
@@ -22,6 +22,8 @@ from backend.features.woven_costing.repositories.quote_repository import (
 
 
 class SaveChemicalQuoteService(BaseService[ChemicalQuoteRequest, ChemicalQuoteResponse]):
+    exclusive = (ChemicalQuoteRepository, QuoteRequestRepository)
+
     def execute(self, request: ChemicalQuoteRequest) -> ChemicalQuoteResponse:
         access = AccessBusiness()
         user = self.current_user
@@ -35,6 +37,7 @@ class SaveChemicalQuoteService(BaseService[ChemicalQuoteRequest, ChemicalQuoteRe
         if request.quote.id and stored is None:
             raise CostsheetNotFoundError("Không tìm thấy báo giá hóa chất.")
         if stored is not None:
+            ensure_unchanged(request.data_stamp, [stored])
             versions = repository.versions(stored.quote_code)
             if versions and versions[-1].id != stored.id:
                 raise CostsheetNotFoundError(

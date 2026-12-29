@@ -114,6 +114,7 @@ class ItemQuotePage(WovenPage):
                                                "request_no": prefill.get("request_no", "")})  # fmt: skip
         rev = f"{open_id or 'new'}.{self.state.get(REV, 0)}"
         editable = view.editable
+        stamp = self.state.opened_with(self.key(f"a.{rev}.close"), view.data_stamp)
         title = f"{base.item_quote_no} v{base.version} · {base.status.value}" if open_id else "Báo giá mới"
         with panel(title, icon="✏️" if editable else "📄"):
             if base.request_no:
@@ -125,7 +126,7 @@ class ItemQuotePage(WovenPage):
             result = self._calculate(feature, typed, rev) if editable else None
             shown = result.quote if result is not None else base
             self._result(shown)
-            self._actions(feature, typed, base, [str(a) for a in view.actions], editable, rev)
+            self._actions(feature, typed, base, [str(a) for a in view.actions], editable, rev, stamp)
             if len(view.versions) > 1:
                 st.markdown("**Lịch sử phiên bản**")
                 data_table([{"Phiên bản": v.version, "Trạng thái": v.status.value, "Tổng đ/m": num(v.result.total),
@@ -253,14 +254,14 @@ class ItemQuotePage(WovenPage):
         stat_row([("Độ co", f"{format_number(r.shrinkage * 100, 2)}%"), ("Hóa chất (đ/m)", format_number(r.items.chemical)),
                   ("Tổng (đ/m)", format_number(r.total)), ("USD/m", "—" if r.usd is None else format_number(r.usd, 4))])  # fmt: skip
 
-    def _review(self, feature: WovenCostingController, action: ReviewAction, quote_id: str,
+    def _review(self, feature: WovenCostingController, action: ReviewAction, quote_id: str, stamp: str,
                 reason: str = "") -> tuple[str, list[str]]:  # fmt: skip
         result = feature.review_quotes(ReviewQuotesRequest(target=QuoteTarget.ITEM, action=action, quote_ids=[quote_id],
-                                                           reason=reason))  # fmt: skip
+                                                           reason=reason, data_stamp=stamp))  # fmt: skip
         return with_mail(result, list(result.failed))
 
     def _actions(self, feature: WovenCostingController, typed: ItemQuoteInputDTO, base: ItemQuoteDTO,
-                 actions: list[str], editable: bool, rev: str) -> None:  # fmt: skip
+                 actions: list[str], editable: bool, rev: str, stamp: str) -> None:  # fmt: skip
         with st.container(horizontal=True, gap="small"):
             save = editable and "Lưu nháp" in actions and st.button("Lưu nháp", type="primary", icon=":material/save:",
                                                                      key=self.key(f"a.{rev}.save"))  # fmt: skip
@@ -286,9 +287,10 @@ class ItemQuotePage(WovenPage):
                 self.state.set(OPEN, None)
                 st.rerun()
         if save or submit:
-            saved = attempt(lambda: feature.save_item_quote(ItemQuoteRequest(quote=typed)))
+            saved = attempt(lambda: feature.save_item_quote(ItemQuoteRequest(quote=typed, data_stamp=stamp)))
             if saved is None:
                 return
+            self.state.forms_saved()
             if submit:
                 result = attempt(lambda: feature.submit_quotes(SubmitQuotesRequest(target=QuoteTarget.ITEM,
                                                                                     quote_ids=[saved.quote.id or ""])))  # fmt: skip
@@ -305,19 +307,19 @@ class ItemQuotePage(WovenPage):
             self.state.set(REV, int(self.state.get(REV, 0)) + 1)
             st.rerun()
         if approve:
-            outcome = attempt(lambda: self._review(feature, ReviewAction.APPROVE, base.id or ""))
+            outcome = attempt(lambda: self._review(feature, ReviewAction.APPROVE, base.id or "", stamp))
             if outcome is not None:
                 set_flash(self.state, outcome[0], outcome[1])
                 st.rerun()
         if give_back:
             confirm_dialog(self.state, self.key(f"a.{rev}.return_dialog"), "Trả lại báo giá",
                            f"Trả lại {base.item_quote_no}?", "Trả lại",
-                           lambda reason: self._review(feature, ReviewAction.RETURN, base.id or "", reason or ""),
+                           lambda reason: self._review(feature, ReviewAction.RETURN, base.id or "", stamp, reason or ""),
                            reason_label="Lý do trả lại")  # fmt: skip
         if stop:
             confirm_dialog(self.state, self.key(f"a.{rev}.stop_dialog"), "Ngưng dùng",
                            f"Ngưng dùng {base.item_quote_no}? Sales sẽ không chọn được báo giá này nữa.", "Ngưng dùng",
-                           lambda _: self._review(feature, ReviewAction.STOP, base.id or ""))  # fmt: skip
+                           lambda _: self._review(feature, ReviewAction.STOP, base.id or "", stamp))  # fmt: skip
         if copy:
             self.state.set(PREFILL, {"target": QuoteTarget.ITEM.value,
                                      "fields": typed.model_dump(exclude={"id", "request_no"})})  # fmt: skip

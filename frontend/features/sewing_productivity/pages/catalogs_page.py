@@ -68,9 +68,10 @@ class CatalogsPage(BasePage):
             self._grid(
                 "products",
                 catalogs.product_groups,
+                catalogs.data_stamps.get("products", ""),
                 {"product_name": "Product name", "product_group": "Product group"},
                 "Save product groups",
-                lambda rows: feature.save_product_groups(SaveProductGroupsRequest(rows=rows)),
+                lambda rows, stamp: feature.save_product_groups(SaveProductGroupsRequest(rows=rows, data_stamp=stamp)),
             )
             section_title("Product names without a group")
             data_table(
@@ -86,9 +87,12 @@ class CatalogsPage(BasePage):
             self._grid(
                 "customers",
                 catalogs.customer_groups,
+                catalogs.data_stamps.get("customers", ""),
                 {"customer_name": "Customer name", "customer_group": "Customer group"},
                 "Save customer groups",
-                lambda rows: feature.save_customer_groups(SaveCustomerGroupsRequest(rows=rows)),
+                lambda rows, stamp: feature.save_customer_groups(
+                    SaveCustomerGroupsRequest(rows=rows, data_stamp=stamp)
+                ),
             )
             section_title("Customer names in the data")
             data_table(
@@ -108,17 +112,19 @@ class CatalogsPage(BasePage):
             self._grid(
                 "lines",
                 catalogs.line_mappings,
+                catalogs.data_stamps.get("lines", ""),
                 {"old_line": "Old line", "new_line": "New line"},
                 "Save line numbers",
-                lambda rows: feature.save_line_mappings(SaveLineMappingsRequest(rows=rows)),
+                lambda rows, stamp: feature.save_line_mappings(SaveLineMappingsRequest(rows=rows, data_stamp=stamp)),
             )
         with styles:
             self._grid(
                 "styles",
                 catalogs.style_products,
+                catalogs.data_stamps.get("styles", ""),
                 {"style": "Style", "product_name": "Product name"},
                 "Save product names",
-                lambda rows: feature.save_style_products(SaveStyleProductsRequest(rows=rows)),
+                lambda rows, stamp: feature.save_style_products(SaveStyleProductsRequest(rows=rows, data_stamp=stamp)),
             )
             section_title("Styles without a product name")
             data_table(
@@ -161,15 +167,18 @@ class CatalogsPage(BasePage):
         self,
         name: str,
         rows: Sequence[Any],
+        stamp: str,
         labels: Mapping[str, str],
         button: str,
-        save: Callable[[list[dict[str, Any]]], SaveCatalogResponse],
+        save: Callable[[list[dict[str, Any]], str], SaveCatalogResponse],
     ) -> None:
         """The columns are the DTO fields, so the edited rows go straight into the request."""
         version = self.state.get(f"grid_{name}_version", 0)
+        grid = self.key(f"grid_{name}_{version}")
+        stamp = self.state.opened_with(grid, stamp)
         edited = editable_table(
             [row.model_dump() for row in rows],
-            key=self.key(f"grid_{name}_{version}"),
+            key=grid,
             columns=list(labels),
             column_config={field: st.column_config.TextColumn(label) for field, label in labels.items()},
             allow_add_delete=True,
@@ -177,7 +186,7 @@ class CatalogsPage(BasePage):
         if not st.button(button, type="primary", key=self.key(f"save_{name}")):
             return
         try:
-            result = save(edited)
+            result = save(edited, stamp)
         except AppError as exc:  # shown under the table, the edits stay (AC-48)
             show_error(exc)
             return

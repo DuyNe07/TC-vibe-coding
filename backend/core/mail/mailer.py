@@ -6,7 +6,7 @@ In a service of a feature::
 
 Which mailbox (``send_as``):
     AUTO (default)  the app's mailbox when an administrator saved one (app on the server: the app sends in its own
-                    name), otherwise the mailbox of the logged-in user (local app: the report goes out under their name)
+                    name), otherwise the mailbox of the logged-in user (the report goes out under their name)
     USER / APP      force one of the two
 
 A mail is sent inside a use case: one a user triggers (a button) or a ``@scheduled`` one (backend.core.jobs),

@@ -10,6 +10,8 @@ from backend.features.sewing_productivity.repositories.settings_repositories imp
 
 
 class DeleteWeeklyChangeoverService(BaseService[DeleteWeeklyChangeoverRequest, DeleteWeeklyChangeoverResponse]):
+    exclusive = (WeeklyChangeoverRepository,)
+
     def __init__(self, repository: WeeklyChangeoverRepository | None = None) -> None:
         self.repository = repository or WeeklyChangeoverRepository()
         self.access = AccessBusiness()

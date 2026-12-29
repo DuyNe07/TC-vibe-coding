@@ -31,8 +31,17 @@ def steps_tab(
 ) -> None:
     """``done(message)`` = reload the window with this message."""
 
+    opened = window.page.state.opened_with(window.key("save_table"), detail.steps_stamp)
+
     def save(message: str, **changes: Any) -> None:
-        request = UpdateTaskRequest(task_id=detail.task.id, **_as_stored(detail.task), **changes)
+        ticks_only = set(changes) == {"steps_done"}  # a tick changes nothing a colleague typed
+        request = UpdateTaskRequest(
+            task_id=detail.task.id,
+            data_stamp=detail.task.data_stamp,
+            steps_stamp="" if ticks_only else opened,
+            **_as_stored(detail.task),
+            **changes,
+        )
         submit(window.page, feature, request, in_window=True, done=lambda _: done(message))
 
     people = _people(detail)

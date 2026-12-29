@@ -9,6 +9,8 @@ from backend.features.sewing_productivity.repositories.settings_repositories imp
 
 
 class SaveGoalService(BaseService[SaveGoalRequest, SaveGoalResponse]):
+    exclusive = (FactoryGoalRepository,)
+
     def __init__(self, repository: FactoryGoalRepository | None = None) -> None:
         self.repository = repository or FactoryGoalRepository()
         self.access = AccessBusiness()

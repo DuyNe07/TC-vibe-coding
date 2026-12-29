@@ -35,6 +35,7 @@ def info_tab(window: Window, feature: SoTasksController, detail: TaskDetailRespo
     if task.can_edit_plan:
         with st.container(border=True):
             _status(window, feature, task)
+    stamp = window.page.state.opened_with(window.key("save"), task.data_stamp)
     fields = _fields(window, detail)
     if not task.can_edit_plan and not task.can_edit_all:
         st.caption("Bạn chỉ xem được việc này.")
@@ -45,7 +46,9 @@ def info_tab(window: Window, feature: SoTasksController, detail: TaskDetailRespo
             "Thông tin khác hãy nhờ người tạo dự án, sếp hoặc trưởng team."
         )
     if st.button("Lưu", type="primary", key=window.key("save")):
-        submit(window.page, feature, UpdateTaskRequest(task_id=task.id, **vars(fields)), in_window=True)
+        submit(
+            window.page, feature, UpdateTaskRequest(task_id=task.id, data_stamp=stamp, **vars(fields)), in_window=True
+        )
 
 
 def _fields(window: Window, detail: TaskDetailResponse) -> TaskFields:
@@ -118,6 +121,7 @@ def _cancel_confirmed(window: Window) -> bool:
 # ---- small forms that keep the window open ----
 def _done(window: Window, tab: str, message: str) -> None:
     """Empty the inputs of this tab, reload the window, show the message inside it."""
+    window.page.state.forms_saved()  # the other tabs now show the saved data
     window.set_note(f"{tab}.count", window.note(f"{tab}.count", 0) + 1)
     window.set_note(f"{tab}.done", message)
     rerun_window()

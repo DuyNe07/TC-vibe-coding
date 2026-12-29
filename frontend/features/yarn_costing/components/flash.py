@@ -7,6 +7,7 @@ FLASH_KEY = "flash"
 
 
 def set_flash(state: SessionState, message: str) -> None:
+    state.forms_saved()  # the forms still on the page now show the saved data
     if message:
         current = state.get(FLASH_KEY)
         state.set(FLASH_KEY, f"{current} {message}" if current else message)

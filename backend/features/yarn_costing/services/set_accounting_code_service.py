@@ -2,7 +2,7 @@
 
 from datetime import date
 
-from backend.core.base import BaseService, utc_now
+from backend.core.base import BaseService, ensure_unchanged, utc_now
 from backend.features.yarn_costing.builders.dto_builders import line_dto
 from backend.features.yarn_costing.business.access_business import AccessBusiness
 from backend.features.yarn_costing.business.costing_business import CostingBusiness
@@ -12,11 +12,14 @@ from backend.features.yarn_costing.constants import ACCOUNTING_CODE_MAX
 from backend.features.yarn_costing.dto.price_dto import PriceLineResponse, SetAccountingCodeRequest
 from backend.features.yarn_costing.exceptions import YarnNotFoundError
 from backend.features.yarn_costing.repositories.exchange_rate_repository import ExchangeRateRepository
+from backend.features.yarn_costing.repositories.factory_data_loader import PRICE_TABLES
 from backend.features.yarn_costing.repositories.recalc_batch_repository import AuditLogRepository
 from backend.features.yarn_costing.repositories.yarn_repository import YarnRepository
 
 
 class SetAccountingCodeService(BaseService[SetAccountingCodeRequest, PriceLineResponse]):
+    exclusive = PRICE_TABLES
+
     def __init__(self, repository: YarnRepository | None = None) -> None:
         self.repository = repository or YarnRepository()
         self.access = AccessBusiness()
@@ -29,6 +32,7 @@ class SetAccountingCodeService(BaseService[SetAccountingCodeRequest, PriceLineRe
         yarn = next((y for y in yarns if y.line(request.line_code) is not None), None)
         if yarn is None:
             raise YarnNotFoundError(f"Không tìm thấy dòng {request.line_code}.")
+        ensure_unchanged(request.data_stamp, [yarn])
         self.access.ensure_allowed(self.current_user, "UC-28", yarn.factory_code.value)
         code = request.accounting_code.strip()
         self.master.require(len(code) <= ACCOUNTING_CODE_MAX, "Mã kế toán tối đa 100 ký tự.")

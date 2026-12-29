@@ -1,6 +1,6 @@
 """UC-24 Nhập / sửa OC và chốt đơn."""
 
-from backend.core.base import BaseService
+from backend.core.base import BaseService, ensure_unchanged
 from backend.features.woven_costing.builders.costsheet_response_builder import CostsheetResponseBuilder
 from backend.features.woven_costing.business.access_business import AccessBusiness
 from backend.features.woven_costing.business.costsheet_business import OC_STATUSES, CostsheetBusiness
@@ -17,6 +17,8 @@ from backend.features.woven_costing.repositories.costsheet_repository import (
 
 
 class SaveOcService(BaseService[SaveOcRequest, CostsheetResponse]):
+    exclusive = (CostsheetRepository,)
+
     def __init__(self, repository: CostsheetRepository | None = None) -> None:
         self.repository = repository or CostsheetRepository()
 
@@ -27,6 +29,7 @@ class SaveOcService(BaseService[SaveOcRequest, CostsheetResponse]):
         sheet = self.repository.get(request.costsheet_id)
         if sheet is None:
             raise CostsheetNotFoundError("Không tìm thấy costsheet.")
+        ensure_unchanged(request.data_stamp, [sheet])
         access.ensure_owner(user, sheet)
         if sheet.status not in OC_STATUSES:
             raise WovenCostingError(f"Costsheet đang ở trạng thái {sheet.status.value}, không sửa OC được.")

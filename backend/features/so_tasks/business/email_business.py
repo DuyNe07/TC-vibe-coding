@@ -5,7 +5,7 @@ import re
 from collections.abc import Iterable, Sequence
 from typing import TypeVar
 
-from backend.core.base import BaseBusiness, BaseBusinessRule
+from backend.core.base import BaseBusiness, BaseBusinessRule, stamp_of
 from backend.core.exceptions import BusinessRuleViolation
 from backend.features.so_tasks.business.board_business import BoardBusiness
 from backend.features.so_tasks.business.settings_business import EMAIL_PATTERN
@@ -440,6 +440,7 @@ class EmailBusiness(BaseBusiness[EmailTemplate]):
         previous = max(before, key=lambda e: e.sent_at, default=None)
         titles = [self.board.tasks[s.task_id].title for s in self.board.email_steps(step.email_id)]
         return TaskEmailView(
+            data_stamp=stamp_of([self.board.emails.get(step.email_id)]),
             template_name=template.name,
             step_date=email.step_date,
             titles=list(dict.fromkeys(titles)) or [task.title],

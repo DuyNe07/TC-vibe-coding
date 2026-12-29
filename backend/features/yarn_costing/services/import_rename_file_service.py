@@ -12,7 +12,7 @@ from backend.features.yarn_costing.dto.name_dto import ImportRenameFileRequest, 
 from backend.features.yarn_costing.exceptions import YarnValidationError
 from backend.features.yarn_costing.models.enums import FactoryCode
 from backend.features.yarn_costing.models.master_checks import FileCheck
-from backend.features.yarn_costing.repositories.factory_data_loader import load_factory_data
+from backend.features.yarn_costing.repositories.factory_data_loader import NAME_TABLES, PRICE_TABLES, load_factory_data
 from backend.features.yarn_costing.repositories.loss_group_repository import LossGroupRepository
 from backend.features.yarn_costing.repositories.name_check_repository import NameWordRepository, PendingWordRepository
 from backend.features.yarn_costing.repositories.price_history_repository import PriceHistoryRepository
@@ -26,6 +26,11 @@ MSG_NO_VALID = "Không có dòng hợp lệ để lưu."
 
 
 class ImportRenameFileService(BaseService[ImportRenameFileRequest, RenameImportResponse]):
+    exclusive = (*PRICE_TABLES, *NAME_TABLES)
+
+    def writes(self, request: ImportRenameFileRequest) -> bool:
+        return request.commit
+
     def execute(self, request: ImportRenameFileRequest) -> RenameImportResponse:
         access = AccessBusiness()
         access.ensure_allowed(self.current_user, USE_CASE)

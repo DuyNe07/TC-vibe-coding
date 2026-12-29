@@ -94,6 +94,7 @@ class SaveFabricRequest(BaseRequestDTO):
     finished_warp_density: Decimal | None = None
     finished_weft_density: Decimal | None = None
     yarns: list[FabricYarnDTO] = Field(default_factory=list)
+    data_stamp: str = ""  # stored version the form was opened with; refused when somebody else saved in between
 
 
 class SaveFabricResponse(BaseResponseDTO):
@@ -143,6 +144,7 @@ class FabricDetailDTO(FabricSpecsDTO):
     updated_at: datetime | None = None
     updated_by: str = ""
     yarns: list[FabricYarnDTO] = Field(default_factory=list)
+    data_stamp: str = ""  # goes back with the save request
 
 
 class SearchFabricsResponse(BaseResponseDTO):

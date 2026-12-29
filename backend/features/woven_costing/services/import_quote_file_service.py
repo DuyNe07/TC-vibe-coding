@@ -20,6 +20,8 @@ from backend.features.woven_costing.repositories.quote_repository import Chemica
 
 
 class ImportQuoteFileService(BaseService[QuoteFileRequest, QuoteFileResponse]):
+    exclusive = (ChemicalQuoteRepository,)
+
     def execute(self, request: QuoteFileRequest) -> QuoteFileResponse:
         access = AccessBusiness()
         user = self.current_user

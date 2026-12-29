@@ -1,6 +1,6 @@
 """UC-61 Khai báo nhóm cho nhà cung cấp + mô tả (đợt 2, BR-91)."""
 
-from backend.core.base import BaseService
+from backend.core.base import BaseService, ensure_unchanged
 from backend.features.yarn_costing.business.access_business import AccessBusiness
 from backend.features.yarn_costing.dto.material_dto import MaterialSaveResponse, SaveArrivalMappingsRequest
 from backend.features.yarn_costing.exceptions import YarnValidationError
@@ -16,10 +16,13 @@ MSG_NO_GROUP = "Cặp {supplier} + {description}: vui lòng chọn nhóm giá."
 
 
 class SaveArrivalMappingsService(BaseService[SaveArrivalMappingsRequest, MaterialSaveResponse]):
+    exclusive = (ArrivalMappingRepository,)
+
     def execute(self, request: SaveArrivalMappingsRequest) -> MaterialSaveResponse:
         access = AccessBusiness()
         access.ensure_material_access(self.current_user, USE_CASE)
         repo = ArrivalMappingRepository()
+        ensure_unchanged(request.data_stamp, repo.list_all())
         existing = repo.by_key()
         group_ids = {g.id for g in MaterialPriceGroupRepository().list_all()}
         label = access.user_label(self.current_user)

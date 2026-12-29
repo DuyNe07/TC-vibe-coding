@@ -169,6 +169,11 @@ class EmailBusiness(BaseBusiness):
         MessageLengthRule().check(Check(ok=len(message.strip()) <= MAX_MESSAGE))
         return cleaned
 
+    def ensure_recipients(self, to_count: int, cc_count: int) -> None:
+        """BR-226: at least one Người nhận, at most 100 with the CC."""
+        RecipientRequiredRule().check(Check(ok=to_count > 0))
+        RecipientLimitRule().check(Check(ok=to_count + cc_count <= MAX_RECIPIENTS))
+
     def ensure_own(self, roles: frozenset[str], me: str, username: str) -> None:
         """BR-153 / BR-158: a user changes only his own address and switches; SO changes everybody's."""
         EmailOwnerRule().check(Check(ok=RoleCode.SO.value in roles or me.lower() == username.strip().lower()))
@@ -267,6 +272,10 @@ class EmailBusiness(BaseBusiness):
             return Outgoing(notice=notice, to=tuple(log.to), to_names=tuple(log.to_names), cc=tuple(log.cc),
                             sent_by=actor, sent_by_name=actor_name, strict=True, attachment_kind=log.attachment_kind,
                             attachment_ref=dict(log.attachment_ref))  # fmt: skip
+        if log.email_type == EmailType.REVENUE_REPORT and log.to:  # 2026-12-28: the people of that time, CC too
+            return Outgoing(notice=notice, to=tuple(log.to), to_names=tuple(log.to_names), cc=tuple(log.cc),
+                            to_users=tuple(log.to_users), sent_by=actor, sent_by_name=actor_name,
+                            attachment_kind=log.attachment_kind, attachment_ref=dict(log.attachment_ref))  # fmt: skip
         users = log.to_users or [u.username for u in book.users if book.emails.get(u.username.lower(), "").lower()
                                  in {a.lower() for a in log.to}]  # fmt: skip
         outgoing = self.resolve(notice, users, book, actor="", actor_name=actor_name,

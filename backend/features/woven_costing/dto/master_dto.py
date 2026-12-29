@@ -214,6 +214,7 @@ class SaveFabricFactorRequest(BaseRequestDTO):
     effective_from: date
     active: bool = True
     note: str = Field(default="", max_length=300)
+    data_stamp: str = ""  # stored version the form was opened with; refused when somebody else saved in between
 
 
 class FabricFactorDTO(BaseDTO):
@@ -226,6 +227,7 @@ class FabricFactorDTO(BaseDTO):
     effective_from: date
     active: bool
     note: str = ""
+    data_stamp: str = ""  # goes back with the save request
 
 
 class FabricFactorListResponse(BaseResponseDTO):
@@ -271,6 +273,7 @@ class UpdateCustomerRequest(BaseRequestDTO):
     customer_code: str
     team: CustomerTeam
     active: bool = True
+    data_stamp: str = ""  # stored version the form was opened with; refused when somebody else saved in between
 
 
 class ListCustomersRequest(BaseRequestDTO):
@@ -285,6 +288,7 @@ class CustomerDTO(BaseDTO):
     created_by: str = ""
     created_at: datetime
     active: bool = True
+    data_stamp: str = ""  # goes back with the save request
 
 
 class CustomerListResponse(BaseResponseDTO):

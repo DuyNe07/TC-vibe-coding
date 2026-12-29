@@ -15,9 +15,10 @@ and STOP. After that, never ask again until the final report.
 ## 1. Hard rules
 1. **Diagnose before you touch anything.** Steps 1-2 are read-only. Never "try a fix" to see what happens.
 2. **The cause decides what you may change** (table of Step 2). Feature code: yes. Your environment (`.venv`): yes.
-   Framework code, `requirements.txt`, tests, hooks, `.env`, the shared database: NEVER - you report them (Step 5).
+   Framework code, `requirements.txt`, tests, hooks, `.env`, the servers' databases: NEVER - you report them (Step 5).
 3. **Never destroy data.** Never delete or edit rows of the database, `data/`, `logs/`, or a migration that already ran;
-   never "reset" anything to make an error disappear. The database is SHARED by every machine and every app.
+   never "reset" anything to make an error disappear. This machine has its own
+   database `data/app.db`; it never connects to the database of the trial server or of the official server.
 4. **Never weaken a check.** No editing / skipping tests, no `# noqa`, `pytest.skip`, `xfail`, `except: pass`, no
    removing a validation, a `BR-xx`, a column or a screen element.
 5. **Secrets.** Never print, copy or write a password, token or the content of `.env`. Name the KEY that is wrong
@@ -30,6 +31,10 @@ Evidence you may already have: the user's message, a screenshot, a pasted traceb
 If there is none, ask exactly this and **STOP**:
 "Lỗi xảy ra ở chức năng nào, bạn bấm gì thì bị lỗi, và màn hình hiện câu gì? Nếu được, chụp màn hình gửi vào đây."
 Any answer is enough. `logs/app.log` you read yourself - never ask the user for it.
+
+"Đồng nghiệp vừa lưu mà tôi chưa thấy" on the trial or the official server, and the row shows up after about half a
+minute: not a bug, change no code (each server runs several replicas, and each one keeps what it read in RAM for a
+short while). Still missing after a full minute: a real bug, diagnose it as usual.
 
 ## 3. Step 1 - Collect evidence (read-only, in this order, keep every output)
 Use `.venv/Scripts/python.exe` (macOS/Linux: `.venv/bin/python`). Commands work in PowerShell and Git Bash.
@@ -52,8 +57,8 @@ If `.venv` is missing or its Python cannot start, that IS the evidence (category
 |---|---|---|---|
 | A | `ModuleNotFoundError` / `No module named ...`, `pip check` complains, `.venv` missing, a package listed by pip but its import fails, Python version not the one of `requirements.txt` | Environment of this machine | YOU (Step 3A), no code change |
 | B | `requirements.txt` cannot be installed (a line without `==`, unknown version, conflict) | Dependency file (framework) | REPORT (Step 5) |
-| C | `password authentication failed`, `Connect call failed`, `could not translate host name`, `database "..." does not exist`, timeout to the database host | Configuration `.env` of this machine | The USER, guided by you (Step 3C) |
-| D | Login or a page fails reading stored rows: `Extra inputs are not permitted`, `ValidationError` on `core__user` / `core__session` / a table of the feature, right after somebody ran another version of the app | Version mismatch on the SHARED database | Sync, never data surgery (Step 3D) |
+| C | `password authentication failed`, `Connect call failed`, `could not translate host name`, `database "..." does not exist`, timeout to the database host | An old version of the app still trying to reach a server's database (this machine), or a server | YOU / REPORT (Step 3C) |
+| D | Login or a page fails reading stored rows: `Extra inputs are not permitted`, `ValidationError` on `core__user` / `core__session` / a table of the feature, or `Can't locate revision` from `migrate.py`, after another branch ran on this machine | `data/app.db` was written by another version | YOU, never data surgery (Step 3D) |
 | E | `PENDING ...` from `migrate.py status`, `Table ... does not exist and APP_DB_AUTO_CREATE is false` | Database not up to date | YOU: `.venv/Scripts/python.exe scripts/migrate.py` (Step 3E) |
 | F | Traceback / gateway line `<Controller>.<action> failed` / failing test inside `backend/features/<key>/` or `frontend/features/<key>/`; a wrong result of a `BR-xx`; a page error box | Bug in ONE feature | YOU (Step 3F) |
 | G | Traceback ends in `backend/core/`, `backend/shared/`, `frontend/core/`, `scripts/` while the feature uses them as documented | Framework | REPORT (Step 5) |
@@ -71,22 +76,28 @@ installed 3.x only if `scripts/check.py` passes with it. Programs that hold file
 language servers) can block the reinstall: stop the app first (Step 6 command) and tell the user to close the editor
 if needed. If the install itself fails because of `requirements.txt`, that is category B.
 
-**3C - `.env`.** You may not read secrets: tell the user exactly which keys to check and what form they take
-(`POSTGRES_IP`, `POSTGRES_PORT`, `POSTGRES_DB`, `POSTGRES_USER`, `POSTGRES_PASSWORD`; or one `APP_DATABASE_URL` that then
-OVERRIDES all of them - a wrong URL is the most common cause; suggest deleting that line and using the five keys).
-Values come from the framework owner. When the user has fixed it, prove it read-only:
-`.venv/Scripts/python.exe scripts/migrate.py status` -> `Database is up to date`.
+**3C - Database connection.** This machine needs none: the app keeps its data in `data/app.db` and ignores every
+`POSTGRES_*` line of `.env`. The error on this machine means the branch is older than that rule: put it on the newest `dev`
+(`docs/prompt/04-sync-to-server.md`). Never ask anybody for the address or the password of a server's database, never
+suggest filling them in. The same error on the trial or the official server: only the framework owner (Step 5).
+Prove it: `.venv/Scripts/python.exe scripts/migrate.py status` -> `Database is up to date`.
 
-**3D - Shared database, different app versions.** Every machine uses ONE database. A newer version may write rows an
-older version cannot read. Never delete or edit rows to "clean" it. Tell the user in plain words which app version is
-behind, and that the fix is to bring that branch up to date with `docs/prompt/04-sync-to-server.md` and deploy it;
-until then, nobody runs the newer version against the shared database. Only the framework owner may decide a data
-repair.
+**3D - `data/app.db` from another version.** Another branch, with a newer or a renumbered migration, ran on this machine
+before. Never edit rows or the stored version number. Stop the app, then set the file aside, never delete it:
+`Rename-Item data/app.db app-<yyyymmdd-hhmm>.db` (also `app.db-wal` / `app.db-shm` when they exist), and run
+`scripts/migrate.py`: the app starts with an empty database, first login `u-admin`. Tell the user in plain words that what
+they had typed on THIS machine is no longer shown but is kept, and that nothing changed for anybody else. When they need
+it back, return to the branch that wrote it and rename the file back.
+The same error on the trial server or the official server: only the framework owner decides (Step 5).
 
 **3E - Migrations.** `.venv/Scripts/python.exe scripts/migrate.py`, then `status` must say `Database is up to date`.
-A failing revision of a FEATURE is a category F bug in that revision; of the framework (`core`), category G.
+A failing revision of a FEATURE is a category F bug in that revision (already in `dev`: never edit, renumber or delete
+it, write a new revision); of the framework (`core`), category G.
 
 **3F - Feature bug.** Now (and only now) open the gate for that feature: `echo <key> > .gate-unlock`.
+A red check on a Pull Request into `dev`: first `git checkout` the branch of that Pull Request and repair it THERE, never
+on a new branch. You do not push: in the report tell the user to paste `docs/prompt/04-sync-to-server.md`, which sends the
+same branch again; the Pull Request then updates by itself.
 1. Reproduce it with a unit test in `backend/features/<key>/tests/` (it stays as a regression test). For a UI-only
    failure, `tests/architecture/test_pages_render.py` plus the log are the reproduction.
 2. Name the wrong layer (models / business / builders / repositories / dto / services / controller / pages / manifest /

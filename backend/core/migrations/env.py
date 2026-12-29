@@ -1,7 +1,7 @@
 """Alembic environment shared by every chain (``backend/core/migrate.py`` passes the chain's version table).
 
 Runs on the app's own database loop and engine (``backend.core.db``), so it uses the same URL as the app:
-APP_DATABASE_URL, else POSTGRES_* from .env, else the local SQLite file.
+data/app.db on a builder's machine, the PostgreSQL of the server in the image built by Jenkins.
 """
 
 from alembic import context

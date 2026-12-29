@@ -43,9 +43,11 @@ from frontend.features.woven_costing.components.i18n import (
     stat_row,
 )
 from frontend.features.woven_costing.components.numbers import local_dt
+from frontend.features.woven_costing.components.report_recipients import recipients_dialog
 from frontend.features.woven_costing.components.woven_page import WovenPage
 
 DEPARTMENT = "rev.department"
+DRAFT_HINT = "Bản nháp. Bỏ tick người chưa cần nhận."  # BR-227, BR-229
 SENT = "rev.sent"  # message of the last "Gửi yêu cầu Sales", shown under that button
 SENT_ROUND = "rev.sent_round"  # grows after each successful send: the ticks of the table are cleared
 CHECKED = "rev.checked"  # message of the last "Lưu kết quả kiểm"
@@ -231,11 +233,17 @@ class RevenueReportPage(WovenPage):
                     help="Ghép lại đơn giá cho các OC của file đã lưu, không cần tải file lại.",
                 )  # UC-101 (2026-12-09)
             if recalc:
-                done = attempt(lambda: feature.recalculate_revenue_report(request))
-                if done is not None:
+                def recalculate(keys: list[str]) -> tuple[str, list[str]]:
+                    done = feature.recalculate_revenue_report(request.model_copy(update={"recipients": keys}))
                     self.state.pop(PREVIEW)
-                    set_flash(self.state, *with_mail(done))
-                    st.rerun()
+                    return with_mail(done)
+
+                recipients_dialog(
+                    self, feature, request, key=self.key("recalc_to"), title="Tính lại báo cáo",
+                    question=f"Tính lại báo cáo tháng {request.month:02d}/{request.year}. Email sẽ gửi cho:",
+                    hint=DRAFT_HINT, send_label="Tính lại và gửi email", skip_label="Tính lại, không gửi email",
+                    action=recalculate,
+                )  # fmt: skip
             if check and file is not None:
                 file_request = RevenueFileRequest(file=file, **request.model_dump())
                 result = attempt(lambda: feature.preview_revenue_report(file_request))
@@ -261,20 +269,17 @@ class RevenueReportPage(WovenPage):
                 st.rerun()
             return
 
-        def run(_: str | None) -> tuple[str, list[str]]:
+        def run(keys: list[str]) -> tuple[str, list[str]]:  # UC-113: the people still ticked, [] = no e-mail
+            saved = feature.save_revenue_report(file_request.model_copy(update={"recipients": keys}))
             self.state.pop(PREVIEW)
-            return with_mail(feature.save_revenue_report(file_request))
+            return with_mail(saved)
 
-        if data.exists:
-            confirm_dialog(self.state, self.key("replace"), "Lưu báo cáo",
-                           f"Tháng {request.month:02d}/{request.year} đã có báo cáo Nháp. Thay bằng file "
-                           f"{file.filename}?", "Thay báo cáo", run)  # fmt: skip
-        else:
-            saved = attempt(lambda: feature.save_revenue_report(file_request))
-            if saved is not None:
-                self.state.pop(PREVIEW)
-                set_flash(self.state, *with_mail(saved))
-                st.rerun()
+        month = f"{request.month:02d}/{request.year}"
+        question = (f"Tháng {month} đã có báo cáo Nháp, sẽ thay bằng file {file.filename}. Email sẽ gửi cho:"
+                    if data.exists else f"Lưu báo cáo tháng {month}. Email sẽ gửi cho:")  # fmt: skip
+        recipients_dialog(self, feature, request, key=self.key("save_to"), title="Lưu báo cáo", question=question,
+                          hint=DRAFT_HINT, send_label="Lưu và gửi email", skip_label="Lưu, không gửi email",
+                          action=run)  # fmt: skip
 
     # ---- UC-66 --------------------------------------------------------------------------------------------------------
     def _report(self, feature: WovenCostingController, request: RevenueReportRequest, data: RevenueReportResponse,
@@ -535,11 +540,15 @@ class RevenueReportPage(WovenPage):
                             file_name=f"BCDT-T{request.month:02d}-{request.year}{suffix}.xlsx")  # fmt: skip
             lock = not plan and st.button("Chốt tháng", icon=":material/lock:", key=self.key("lock"), disabled=locked)
         if lock:
-            confirm_dialog(
-                self.state, self.key("lock_dialog"), "Chốt tháng",
-                f"Chốt báo cáo doanh thu {request.department.value if request.department else ''} tháng "
+            recipients_dialog(
+                self, feature, request, key=self.key("lock_to"), title="Chốt tháng",
+                question=f"Chốt báo cáo doanh thu {request.department.value if request.department else ''} tháng "
                 f"{request.month:02d}/{request.year}? Sau khi chốt, số liệu giữ nguyên và không tải lại file được.",
-                "Chốt tháng", lambda _: (feature.lock_revenue_report(request).message, ()),
+                hint="Bản chính thức. Bỏ tick người không cần nhận email.", send_label="Chốt và gửi email",
+                skip_label="Chốt, không gửi email",
+                action=lambda keys: with_mail(
+                    feature.lock_revenue_report(request.model_copy(update={"recipients": keys}))
+                ),
             )  # fmt: skip
 
     def _months(self, data: RevenueReportResponse) -> None:

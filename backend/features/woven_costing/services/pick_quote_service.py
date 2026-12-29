@@ -12,6 +12,8 @@ from backend.features.woven_costing.repositories.quote_repository import SyMemor
 
 
 class PickQuoteService(BaseService[PickQuoteRequest, PickQuoteResponse]):
+    exclusive = (SyMemoryRepository,)
+
     def execute(self, request: PickQuoteRequest) -> PickQuoteResponse:
         AccessBusiness().ensure_use_case(self.current_user, "UC-86" if request.item else "UC-85")
         business = QuotePickBusiness()

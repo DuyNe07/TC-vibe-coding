@@ -3,7 +3,7 @@
 The repository is locked for writing until the implementation prompt is used: see the workflow gate in `CLAUDE.md`
 and rule A.0 of `00-golden-rules.md`.
 
-## Three rules for every prompt (00-05)
+## Three rules for every prompt (00-06)
 1. **Questions = business + what the user sees.** The user is NOT a programmer. Every question is phrased as the work
    they do, or as what appears on the screen / comes out of the app (bảng hiện cột gì, nút nào, số nào, file Excel
    nào, thông báo gì). Never ask how something is processed, stored or computed inside (backend, database, table,
@@ -11,22 +11,38 @@ and rule A.0 of `00-golden-rules.md`.
    - Sai: "Backend xử lý dữ liệu trùng thế nào?", "Lưu vào bảng riêng hay chung?", "Dùng cache không?"
    - Đúng: "Khi file có 2 dòng trùng mã, màn hình nên (a) báo lỗi dòng đó (b) lấy dòng sau cùng?",
      "Lần sau mở lại, bạn có muốn thấy kết quả lần trước trong bảng không?"
-2. **One feature = one own branch in THIS repository; its base follows the app's `Run mode`.** Never fork the
-   repository, never suggest forking, cloning it again or copying the folder. The business document header row
-   `Run mode` (asked in Prompt 1, changeable in Prompt 4; no row = `Server`) decides:
-   - `Server` (runs on the company server, many users): `git fetch origin`, then
-     `git checkout -b vibe/<prefix>-<key>-<ddmm> origin/dev`. Prompt 4 rebases it on the newest `dev`, pushes it and
-     gives the Pull Request LINK (`.../compare/dev...<branch>?expand=1`); the user opens it and clicks *Create pull
-     request*. The AI never creates a Pull Request, never opens that page itself.
-   - `Local` (runs only on the builder's machine): every person has ONE branch `<name>_local` (`<name>` = their GitHub
-     username in lower case, `a-z 0-9` only), built on `main`, that holds ALL their local apps and is pushed to GitHub
-     to keep the code safe. A new local app: `git checkout -b vibe/<prefix>-<key>-<ddmm> <name>_local` (no
-     `<name>_local` yet: create it first with `git checkout -b <name>_local origin/main`); when the app is built and
-     verified, Prompt 2 / 5 merges it into `<name>_local` (`git merge --no-ff`). Prompt 4 merges the newest `main` into
-     `<name>_local` and pushes it - never into `dev` / `main`, no Pull Request.
-   - Never push to `main` / `dev`; never push to another person's branch; never force-push `<name>_local`.
-3. **Store data by default (the shared database).** With the `.env` from the framework owner, every feature may create
-   its own tables in the company PostgreSQL database (`SqlRepository`, tables prefixed by its `DEVELOPER`). Data kept
+2. **One path for every app: own branch -> `dev` (trial server, "bản dùng thử") -> `prod` (official server, "bản chính
+   thức").** Never fork the repository, never suggest forking, cloning it again or copying the folder.
+   - **Own branch.** One feature = one own branch in THIS repository, always created from `dev`: `git fetch origin`, then
+     `git checkout -b vibe/<prefix>-<key>-<ddmm> origin/dev`. An app with a single user takes the same path: the
+     administrator decides on `/admin` who may open it, and nobody else can (never write extra permission code for
+     this). Unfinished work and mere experiments stay on their `vibe/...` branch, without a Pull Request. An older
+     business document may still have a header row saying where the app runs: ignore its value.
+   - **`dev`** = the team branch and the trial version. It changes only through Pull Requests, and only with work that is
+     already usable.
+   - **`prod`** = the official version. It accepts only a Pull Request from `dev`, always the WHOLE `dev`: never single
+     commits, never a branch created from `prod`.
+   - **`main`** is not part of the flow: never branch from it, never send a Pull Request to it. Only the framework owner
+     updates it.
+   - Nobody pushes directly to `main` / `dev` / `prod`, nobody force-pushes them; never push to another person's branch.
+   - An urgent fix takes the same path (`dev`, then `prod`). Taking the official version back to an earlier one: tell
+     the framework owner.
+   - **Pull Request into `dev`** (Prompt 4): the checks must be green, no approval is needed, the person who created it
+     merges it. **Pull Request into `prod`** (Prompt 6): the checks must be green and only the framework owner merges it.
+     The AI only gives the LINK (`.../compare/dev...<branch>?expand=1`): it never creates a Pull Request, never opens
+     that page, never merges.
+   - **The checks** run on the branch already combined with its target: migrations on an empty database, the app starts
+     and opens its main page, ruff, pytest. Red: paste Prompt 3, repair on the SAME branch, push it again (Prompt 4).
+   - **A new environment variable** needed by the code: write its name and meaning (never its value) in the Pull Request
+     description and tell the framework owner BEFORE merging, for the trial server and for the official server. Without
+     it the app may not start. The real values are set by the framework owner, outside this repository.
+   - **The servers update by themselves** after a merge: no tag, no button, no command
+     (`08-dependencies-and-running.md`, "Server deployment"). Migration rules: `02-backend-architecture.md`,
+     "Migrations and releases".
+3. **Store data by default (the app database).** Every feature may create its own tables
+   (`SqlRepository`, tables prefixed by its `DEVELOPER`). A builder's machine has its own `data/app.db`, the trial server
+   and the official server each have their own database; rows and rights do not travel between them
+   (`02-backend-architecture.md`, "Persistence"). To try with shared data, merge into `dev` and use the trial server. Data kept
    there survives restarts, machines and versions - this is what makes an app worth opening every day. So when you
    design a feature, prefer solutions that save: imported Excel rows, calculation results, statuses, history (ai, lúc
    nào), master lists (danh mục) that later screens and later months reuse instead of uploading the same file again.
@@ -101,8 +117,8 @@ and rule A.0 of `00-golden-rules.md`.
 12. **Report** to the user in Vietnamese: what was built, how to use it, open questions; ask them to test.
 
 ## Changing a feature
-0. Work on the feature's own `vibe/...` branch (rule 2 above); none on this machine: a new one from `origin/dev`
-   (`Server`) or from `<name>_local` (`Local`, merged back into it when done).
+0. Work on the feature's own `vibe/...` branch (rule 2 above); none on this machine, or already merged: a new
+   one from `origin/dev`.
 1. Update the business doc first (rules, use cases, screens), then the code, then the tests.
 2. Keep the implementation map (section 11) up to date.
 3. `python scripts/check.py`, then `run.ps1`.

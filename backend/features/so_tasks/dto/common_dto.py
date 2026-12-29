@@ -69,6 +69,7 @@ class OvertimeDTO(BaseDTO):
     time_text: str
     note: str = ""
     can_edit: bool = False
+    data_stamp: str = ""  # goes back with the save request
 
 
 class RiskDTO(BaseDTO):
@@ -140,6 +141,7 @@ class TaskRowDTO(BaseDTO):
     time_text: str = ""  # "8:30-11:30" (BR-45)
     clashes: bool = False  # BR-47
     has_step_hours: bool = False
+    data_stamp: str = ""  # goes back with the save request
 
 
 class PersonTodayDTO(BaseDTO):

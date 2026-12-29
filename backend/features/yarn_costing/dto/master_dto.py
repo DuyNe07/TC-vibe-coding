@@ -48,6 +48,7 @@ class SaveStageConfigRequest(BaseRequestDTO):
     rows: list[StageRowDTO]
     effective_date: date | None = None
     reason: str = ""
+    data_stamp: str = ""  # stored version the form was opened with; refused when somebody else saved in between
 
 
 class RateLineRowDTO(BaseDTO):
@@ -88,6 +89,7 @@ class SavePackagingTypesRequest(BaseRequestDTO):
     effective_date: date | None = None
     reason: str = ""
     preview: bool = False
+    data_stamp: str = ""  # stored version the form was opened with; refused when somebody else saved in between
 
 
 class RecoveryRowDTO(BaseDTO):
@@ -101,6 +103,7 @@ class SaveRecoveryRatesRequest(BaseRequestDTO):
     rows: list[RecoveryRowDTO]
     effective_date: date | None = None
     reason: str = ""
+    data_stamp: str = ""  # stored version the form was opened with; refused when somebody else saved in between
 
 
 class RecalculateNotPricedRequest(BaseRequestDTO):
@@ -123,6 +126,7 @@ class ProcessRouteRowDTO(BaseDTO):
 class SaveProcessRoutesRequest(BaseRequestDTO):
     factory_code: FactoryCode
     rows: list[ProcessRouteRowDTO]
+    data_stamp: str = ""  # stored version the form was opened with; refused when somebody else saved in between
 
 
 class AddExchangeRateRequest(BaseRequestDTO):
@@ -135,6 +139,7 @@ class UpdateTrialFactorRequest(BaseRequestDTO):
     trial_factor: Decimal | None = None
     effective_date: date | None = None
     reason: str = ""
+    data_stamp: str = ""  # stored version the form was opened with; refused when somebody else saved in between
 
 
 class ListRecalcBatchesRequest(BaseRequestDTO):

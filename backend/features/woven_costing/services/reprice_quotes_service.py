@@ -18,6 +18,8 @@ from backend.features.woven_costing.repositories.quote_repository import Chemica
 
 
 class RepriceQuotesService(BaseService[RepriceRequest, QuoteActionResponse]):
+    exclusive = (ChemicalQuoteRepository, ItemQuoteRepository)
+
     def __init__(self, mailer: Any = None) -> None:
         self._mailer = mailer
 
@@ -81,6 +83,7 @@ class RepriceQuotesService(BaseService[RepriceRequest, QuoteActionResponse]):
         note = warning = ""
         if rows:  # BR-148 E-09 (UC-79): the new versions wait for the heads of the TCDN plant
             notice = emails.quotes_waiting(rows, name, request.target == QuoteTarget.CHEMICAL)
+            self.end_exclusive()  # everything is stored: a slow mail server keeps nobody waiting
             outcome = notify(self._mailer or self.mailer, emails.resolve, notice,
                              lambda book: emails.holders(book, (RoleCode.TRUONG_NGANH_TCDN.value,)), username, name)  # fmt: skip
             note, warning = outcome_texts([outcome])

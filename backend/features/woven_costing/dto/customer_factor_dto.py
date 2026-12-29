@@ -26,6 +26,7 @@ class SaveCustomerFactorsRequest(BaseRequestDTO):
     lines: list[CustomerFactorLineDTO] = Field(default_factory=list)
     active: bool = True
     note: str = Field(default="", max_length=300)
+    data_stamp: str = ""  # stored version the form was opened with; refused when somebody else saved in between
 
 
 class CustomerFactorTableDTO(BaseDTO):
@@ -37,6 +38,7 @@ class CustomerFactorTableDTO(BaseDTO):
     lines: list[CustomerFactorLineDTO]
     active: bool
     note: str = ""
+    data_stamp: str = ""  # goes back with the save request
 
 
 class FactorCustomerDTO(BaseDTO):

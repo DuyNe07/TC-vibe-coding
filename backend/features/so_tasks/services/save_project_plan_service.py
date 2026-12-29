@@ -3,7 +3,7 @@
 import datetime as dt
 from uuid import uuid4
 
-from backend.core.base import BaseService
+from backend.core.base import BaseService, ensure_unchanged
 from backend.features.so_tasks.builders.task_builders import PlanRowBuilder
 from backend.features.so_tasks.business.board_business import BoardBusiness
 from backend.features.so_tasks.business.move_business import MoveBusiness
@@ -14,10 +14,12 @@ from backend.features.so_tasks.dto.common_dto import MessageResponse
 from backend.features.so_tasks.dto.project_dto import SaveProjectPlanRequest
 from backend.features.so_tasks.exceptions import ProjectNotFoundError
 from backend.features.so_tasks.repositories.task_repositories import DateChangeRepository, TaskRepository
-from backend.features.so_tasks.repositories.workspace_data import load_workspace, moment_on, vietnam_today
+from backend.features.so_tasks.repositories.workspace_data import BOARD_TABLES, load_workspace, moment_on, vietnam_today
 
 
 class SaveProjectPlanService(BaseService[SaveProjectPlanRequest, MessageResponse]):
+    exclusive = BOARD_TABLES
+
     def __init__(self, today: dt.date | None = None) -> None:
         self.today = today or vietnam_today()
 
@@ -28,6 +30,7 @@ class SaveProjectPlanService(BaseService[SaveProjectPlanRequest, MessageResponse
             board.ensure_manager()
             raise ProjectNotFoundError()
         ProjectBusiness(board).ensure_planner(project)
+        ensure_unchanged(request.data_stamp, ProjectBusiness(board).tasks_of(project))
         rows = [
             PlanRowBuilder(row, request.project_id, board.tasks.get(row.task_id or "")).build() for row in request.rows
         ]

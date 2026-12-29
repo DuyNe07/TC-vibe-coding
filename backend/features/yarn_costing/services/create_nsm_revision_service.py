@@ -17,7 +17,7 @@ from backend.features.yarn_costing.exceptions import YarnNotFoundError, YarnVali
 from backend.features.yarn_costing.models.enums import NsmMode, PriceEvent, YarnOrigin, YarnStatus
 from backend.features.yarn_costing.models.yarn import Yarn
 from backend.features.yarn_costing.repositories.exchange_rate_repository import ExchangeRateRepository
-from backend.features.yarn_costing.repositories.factory_data_loader import load_factory_data
+from backend.features.yarn_costing.repositories.factory_data_loader import PRICE_TABLES, load_factory_data
 from backend.features.yarn_costing.repositories.price_history_repository import PriceHistoryRepository
 from backend.features.yarn_costing.repositories.recalc_batch_repository import AuditLogRepository
 from backend.features.yarn_costing.repositories.yarn_repository import YarnRepository
@@ -26,6 +26,8 @@ SOURCE_STATUSES = (YarnStatus.DA_TINH_GIA, YarnStatus.CO_MA_KE_TOAN, YarnStatus.
 
 
 class CreateNsmRevisionService(BaseService[CreateNsmRevisionRequest, PricingResultResponse]):
+    exclusive = PRICE_TABLES
+
     def __init__(self, repository: YarnRepository | None = None) -> None:
         self.repository = repository or YarnRepository()
         self.access = AccessBusiness()
@@ -33,6 +35,9 @@ class CreateNsmRevisionService(BaseService[CreateNsmRevisionRequest, PricingResu
         self.lines = PriceLineBusiness()
         self.costing = CostingBusiness()
         self.requests = RequestBusiness()
+
+    def writes(self, request: CreateNsmRevisionRequest) -> bool:
+        return request.save
 
     def execute(self, request: CreateNsmRevisionRequest) -> PricingResultResponse:
         yarns = self.repository.list_all()

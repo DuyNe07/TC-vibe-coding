@@ -10,6 +10,8 @@ from backend.features.woven_costing.repositories.master_repository import Report
 
 
 class SaveReportRateService(BaseService[SaveReportRateRequest, MessageResponse]):
+    exclusive = (ReportExchangeRateRepository,)
+
     def __init__(self, repository: ReportExchangeRateRepository | None = None) -> None:
         self.repository = repository or ReportExchangeRateRepository()
 

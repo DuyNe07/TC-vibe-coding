@@ -106,6 +106,7 @@ def project_window(window: Window, feature: SoTasksController, options: FormOpti
         return
     request = SaveProjectRequest(
         project_id=project.id if project else None,
+        data_stamp=project.data_stamp if project else "",
         name=name,
         description=description,
         start_date=start_date,
@@ -174,16 +175,20 @@ def plan_editor(page: BasePage, feature: SoTasksController, data: ProjectsRespon
                 st.rerun()
             st.caption("Có thay đổi chưa lưu.")
     if save:
-        _save_plan(page, feature, project.id, table, reason)
+        _save_plan(page, feature, project.id, table, reason, data.tasks_stamp)
 
 
-def _save_plan(page: BasePage, feature: SoTasksController, project_id: str, table: EditTable, reason: str) -> None:
-    rows = [
-        PlanRowDTO(**{**_cells(row), "co_worker_ids": list(row.get("Người cùng làm") or [])})
-        for row in rows_to_save(table, keep_removed=True)
-    ]
+def _save_plan(
+    page: BasePage, feature: SoTasksController, project_id: str, table: EditTable, reason: str, stamp: str
+) -> None:
+    merged = guarded(lambda: rows_to_save(table, keep_removed=True))
+    if merged is None:
+        return
+    rows = [PlanRowDTO(**{**_cells(row), "co_worker_ids": list(row.get("Người cùng làm") or [])}) for row in merged]
     result, problem = attempt(
-        lambda: feature.save_project_plan(SaveProjectPlanRequest(project_id=project_id, rows=rows, reason=reason))
+        lambda: feature.save_project_plan(
+            SaveProjectPlanRequest(project_id=project_id, rows=rows, reason=reason, data_stamp=stamp)
+        )
     )
     if result is not None:
         forget_reason(page, PLAN)

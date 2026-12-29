@@ -132,6 +132,8 @@ USE_CASE_ROLES: Final = {
     "UC-106": (_SO,),  # 2026-12-21 tỷ giá báo cáo ngành theo năm (BR-200)
     "UC-107": REPORTERS,  # 2026-12-21 lưu báo cáo kế hoạch (BR-203)
     "UC-111": (_SO,),  # 2026-12-25 hệ số theo khách hàng (BR-224, BR-225)
+    "UC-112": (_SO,),  # 2026-12-28 người nhận báo cáo doanh thu theo ngành (BR-226, BR-228)
+    "UC-113": REPORTERS,  # 2026-12-28 kiểm tra người nhận trước khi gửi (BR-227)
     "UC-108": REPORTERS,  # 2026-12-21 so sánh 2 bản báo cáo (BR-204)
 }
 USE_CASE_NAMES: Final = {
@@ -217,5 +219,7 @@ USE_CASE_NAMES: Final = {
     "UC-106": "Nhập tỷ giá báo cáo ngành theo năm",
     "UC-107": "Lưu báo cáo kế hoạch",
     "UC-111": "Hệ số theo khách hàng",
+    "UC-112": "Người nhận báo cáo doanh thu",
+    "UC-113": "Kiểm tra người nhận báo cáo doanh thu",
     "UC-108": "So sánh 2 bản báo cáo doanh thu",
 }

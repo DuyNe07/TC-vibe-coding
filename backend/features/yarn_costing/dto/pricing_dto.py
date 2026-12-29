@@ -117,6 +117,7 @@ class SaveYarnNsmRequest(BaseRequestDTO):
     reference_yarn_code: str | None = None
     nsm_warning_reason: str = ""
     save: bool = False
+    data_stamp: str = ""  # stored version the form was opened with; refused when somebody else saved in between
 
 
 class CorrectYarnNsmRequest(SaveYarnNsmRequest):

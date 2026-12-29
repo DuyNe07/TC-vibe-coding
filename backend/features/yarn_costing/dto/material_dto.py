@@ -35,6 +35,7 @@ class PriceGroupDTO(BaseDTO):
     origin: CottonOrigin | None = None
     note: str = ""
     code_count: int = 0
+    data_stamp: str = ""  # goes back with the save request
 
 
 class StockItemDTO(BaseDTO):
@@ -61,6 +62,7 @@ class SuffixRuleDTO(BaseDTO):
 
 class SaveSuffixRulesRequest(BaseRequestDTO):
     rows: list[SuffixRuleDTO] = []
+    data_stamp: str = ""  # stored version the form was opened with; refused when somebody else saved in between
 
 
 class GetMaterialSetupRequest(BaseRequestDTO):
@@ -75,6 +77,8 @@ class MaterialSetupResponse(BaseResponseDTO):
     latest_period: str = ""
     suffix_rules: list[SuffixRuleDTO] = []  # 4.32 (bổ sung 2026-11-17)
     unknown_suffix_count: int = 0  # BR-116
+    suffix_stamp: str = ""  # each table goes back with its own save request
+    items_stamp: str = ""
 
 
 class SavePriceGroupRequest(BaseRequestDTO):
@@ -84,6 +88,7 @@ class SavePriceGroupRequest(BaseRequestDTO):
     origin: CottonOrigin | None = None
     note: str = ""
     delete: bool = False
+    data_stamp: str = ""  # stored version the form was opened with; refused when somebody else saved in between
 
 
 class StockItemRowDTO(BaseDTO):
@@ -95,6 +100,7 @@ class StockItemRowDTO(BaseDTO):
 
 class SaveStockItemSettingsRequest(BaseRequestDTO):
     rows: list[StockItemRowDTO] = []
+    data_stamp: str = ""  # stored version the form was opened with; refused when somebody else saved in between
 
 
 # ---- UC-56 ----
@@ -170,6 +176,7 @@ class MonthlySettingResponse(BaseResponseDTO):
     loss_other: Decimal = Decimal("0.08")
     loss_carded: Decimal = Decimal("0.12")
     loss_combed: Decimal = Decimal("0.24")
+    data_stamp: str = ""  # goes back with the save request
 
 
 class SaveMonthlySettingRequest(BaseRequestDTO):
@@ -186,6 +193,7 @@ class SaveMonthlySettingRequest(BaseRequestDTO):
     loss_other: Decimal = Decimal("0.08")
     loss_carded: Decimal = Decimal("0.12")
     loss_combed: Decimal = Decimal("0.24")
+    data_stamp: str = ""  # stored version the form was opened with; refused when somebody else saved in between
 
 
 # ---- UC-59 ----
@@ -310,6 +318,8 @@ class ArrivalListResponse(BaseResponseDTO):
     groups: list[PriceGroupDTO] = []
     total_qty: Decimal = ZERO
     unmapped_count: int = 0
+    lots_stamp: str = ""  # each table goes back with its own save request
+    mappings_stamp: str = ""
 
 
 class ArrivalLotRowDTO(BaseDTO):
@@ -332,6 +342,7 @@ class ArrivalLotRowDTO(BaseDTO):
 class SaveArrivalLotsRequest(BaseRequestDTO):
     rows: list[ArrivalLotRowDTO] = []
     deleted_ids: list[str] = []
+    data_stamp: str = ""  # stored version the form was opened with; refused when somebody else saved in between
 
 
 class ArrivalMappingRowDTO(BaseDTO):
@@ -343,6 +354,7 @@ class ArrivalMappingRowDTO(BaseDTO):
 
 class SaveArrivalMappingsRequest(BaseRequestDTO):
     rows: list[ArrivalMappingRowDTO] = []
+    data_stamp: str = ""  # stored version the form was opened with; refused when somebody else saved in between
 
 
 # ---- UC-62 / UC-63 ----

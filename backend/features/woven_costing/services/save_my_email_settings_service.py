@@ -14,6 +14,8 @@ from backend.features.woven_costing.repositories.email_repository import (
 
 
 class SaveMyEmailSettingsService(BaseService[SaveMyEmailSettingsRequest, MessageResponse]):
+    exclusive = (RecipientEmailRepository, EmailPreferenceRepository)
+
     def execute(self, request: SaveMyEmailSettingsRequest) -> MessageResponse:
         access = AccessBusiness()
         user = self.current_user

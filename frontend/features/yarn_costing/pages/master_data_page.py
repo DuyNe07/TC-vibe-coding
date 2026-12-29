@@ -274,6 +274,7 @@ class MasterDataPage(BasePage):
             }
             for s in ref.stages
         ]
+        stamp = self.state.opened_with(self.key(f"stages_grid.{factory}"), ref.data_stamps.get("stages", ""))
         edited = editable_table(
             rows,
             key=self.key(f"stages_grid.{factory}"),
@@ -313,6 +314,7 @@ class MasterDataPage(BasePage):
                     rows=stage_rows,
                     effective_date=effective,
                     reason=reason,
+                    data_stamp=stamp,
                 )
             ),
             "UC-03",
@@ -451,6 +453,7 @@ class MasterDataPage(BasePage):
             }
             for p in ref.packaging
         ]
+        stamp = self.state.opened_with(self.key(f"packaging_grid.{factory}"), ref.data_stamps.get("packaging", ""))
         edited = editable_table(
             rows,
             key=self.key(f"packaging_grid.{factory}"),
@@ -489,7 +492,7 @@ class MasterDataPage(BasePage):
         st.caption(
             "Ngày hiệu lực và lý do chỉ bắt buộc khi Phút/kg của loại đang có mã sợi dùng thay đổi (app sẽ tính lại)."
         )
-        self._packaging_save_button(feature, factory, packaging_rows, effective, reason)
+        self._packaging_save_button(feature, factory, packaging_rows, effective, reason, stamp)
 
     def _packaging_save_button(
         self,
@@ -498,6 +501,7 @@ class MasterDataPage(BasePage):
         rows: list[PackagingRowDTO],
         effective: date,
         reason: str,
+        stamp: str,
     ) -> None:
         """UC-05 / BR-62: xem trước để hộp xác nhận ghi đúng có tính lại hay "Giá các mã không thay đổi."."""
         disabled, why = action_state("UC-05")
@@ -509,6 +513,7 @@ class MasterDataPage(BasePage):
                 effective_date=effective,
                 reason=reason,
                 preview=preview,
+                data_stamp=stamp,
             )
 
         if st.button("Lưu đóng gói", type="primary", key=self.key("packaging_save"), disabled=disabled, help=why):
@@ -538,6 +543,7 @@ class MasterDataPage(BasePage):
     # ---- UC-06 ----
     def _recovery_tab(self, feature: YarnCostingController, factory: str, ref: ReferenceDataResponse) -> None:
         by_type = {r.recovery_type: r.rate for r in ref.recovery}
+        stamp = self.state.opened_with(self.key(f"recovery_grid.{factory}"), ref.data_stamps.get("recovery", ""))
         edited = editable_table(
             [{"Loại hồi phế": t.value, "Tỷ lệ (%)": pct(by_type.get(t))} for t in RECOVERY_ROWS],
             key=self.key(f"recovery_grid.{factory}"),
@@ -569,6 +575,7 @@ class MasterDataPage(BasePage):
                     rows=recovery_rows,
                     effective_date=effective,
                     reason=reason,
+                    data_stamp=stamp,
                 )
             ),
             "UC-06",
@@ -586,6 +593,7 @@ class MasterDataPage(BasePage):
             }
             for r in ref.routes
         ]
+        stamp = self.state.opened_with(self.key(f"routes_grid.{factory}"), ref.data_stamps.get("routes", ""))
         edited = editable_table(
             rows,
             key=self.key(f"routes_grid.{factory}"),
@@ -609,6 +617,7 @@ class MasterDataPage(BasePage):
             result = feature.save_process_routes(
                 SaveProcessRoutesRequest(
                     factory_code=factory,
+                    data_stamp=stamp,
                     rows=[
                         ProcessRouteRowDTO(
                             yarn_group=_text(row.get("Nhóm sợi")),
@@ -680,6 +689,7 @@ class MasterDataPage(BasePage):
 
         with panel("Hệ số thí nghiệm", icon="🧪"):
             old_factor = float(reference.trial_factor)
+            stamp = self.state.opened_with(self.key("trial_factor"), reference.data_stamps.get("settings", ""))
             c1, c2, c3 = st.columns([1, 1, 2])
             factor = c1.number_input(
                 "Hệ số thí nghiệm",
@@ -696,7 +706,7 @@ class MasterDataPage(BasePage):
             disabled, why = action_state("UC-09")
             if st.button("Lưu hệ số", type="primary", key=self.key("trial_save"), disabled=disabled, help=why):
                 request = UpdateTrialFactorRequest(
-                    trial_factor=to_decimal(factor), effective_date=effective, reason=reason
+                    trial_factor=to_decimal(factor), effective_date=effective, reason=reason, data_stamp=stamp
                 )
 
                 def action() -> str:

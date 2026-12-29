@@ -14,6 +14,8 @@ from backend.features.so_tasks.repositories.workspace_data import load_workspace
 
 
 class RemoveLinkService(BaseService[RemoveLinkRequest, MessageResponse]):
+    exclusive = (TaskLinkRepository,)
+
     def __init__(self, today: dt.date | None = None) -> None:
         self.today = today or vietnam_today()
 

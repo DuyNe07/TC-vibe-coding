@@ -6,8 +6,8 @@ One independent chain for the framework and one per feature, each with ITS OWN v
     feature <key> (only if it has     backend/features/<key>/migrations/    version table <developer>__<key>__alembic_version
     revisions)
 
-Every developer's branch shares one database but contains only its own feature's revisions, so the chains never see
-each other. Revisions change data with the helpers of ``backend.core.migration_ops`` (tables hold JSON documents).
+A builder's machine migrates its own SQLite file; the trial and the official database get revisions only from ``dev``
+and ``prod`` (Jenkins). The chains never see each other. Revisions change data with the helpers of ``backend.core.migration_ops`` (tables hold JSON documents).
 
 Until the schema is frozen ("chốt"), ``APP_DB_AUTO_CREATE=true`` (default) also lets repositories create missing
 tables on first use. Afterwards set it to false: then only revisions create or change tables.

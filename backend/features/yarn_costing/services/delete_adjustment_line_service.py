@@ -6,11 +6,14 @@ from backend.features.yarn_costing.business.price_line_business import PriceLine
 from backend.features.yarn_costing.dto.common_dto import SaveCountResponse
 from backend.features.yarn_costing.dto.price_dto import DeleteAdjustmentLineRequest
 from backend.features.yarn_costing.exceptions import YarnNotFoundError
+from backend.features.yarn_costing.repositories.factory_data_loader import PRICE_TABLES
 from backend.features.yarn_costing.repositories.recalc_batch_repository import AuditLogRepository
 from backend.features.yarn_costing.repositories.yarn_repository import YarnRepository
 
 
 class DeleteAdjustmentLineService(BaseService[DeleteAdjustmentLineRequest, SaveCountResponse]):
+    exclusive = PRICE_TABLES
+
     def __init__(self, repository: YarnRepository | None = None) -> None:
         self.repository = repository or YarnRepository()
         self.access = AccessBusiness()

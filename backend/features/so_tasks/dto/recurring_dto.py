@@ -44,6 +44,7 @@ class RecurringRowDTO(BaseDTO):
     created_by_name: str = ""
     self_made: bool = False  # declared by who does it (BR-56)
     access: RecurringAccess = RecurringAccess.NONE
+    data_stamp: str = ""  # goes back with the save request
 
 
 class RecurringListResponse(BaseResponseDTO):
@@ -70,3 +71,4 @@ class SaveRecurringRequest(BaseRequestDTO):
     start_time: dt.time | None = None
     steps: list[RecurringStepDTO] = []
     own: bool = False  # BR-56 a member saves their own declaration; without it only managers may
+    data_stamp: str = ""  # stored version the form was opened with; refused when somebody else saved in between

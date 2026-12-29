@@ -10,11 +10,19 @@ from backend.features.woven_costing.dto.department_dto import ReviewActionReques
 from backend.features.woven_costing.exceptions import CostsheetNotFoundError
 from backend.features.woven_costing.models.department_review import DepartmentReview
 from backend.features.woven_costing.models.enums import CostsheetStatus, ReviewDocType, ReviewStatus
+from backend.features.woven_costing.repositories.costsheet_repository import CostsheetRepository
 from backend.features.woven_costing.repositories.department_data import load_review_sources, save_review
+from backend.features.woven_costing.repositories.department_repository import (
+    DepartmentReviewRepository,
+    SalesRequestRepository,
+)
+from backend.features.woven_costing.repositories.dyeing_job_repository import DyeingJobRepository
 from backend.features.woven_costing.repositories.email_data import notify, outcome_texts
 
 
 class ReviewDocumentService(BaseService[ReviewActionRequest, ReviewActionResponse]):
+    exclusive = (DepartmentReviewRepository, SalesRequestRepository, CostsheetRepository, DyeingJobRepository)
+
     def __init__(self, mailer: Any = None) -> None:
         self._mailer = mailer
 
@@ -61,6 +69,7 @@ class ReviewDocumentService(BaseService[ReviewActionRequest, ReviewActionRespons
         if request.approve:
             return ReviewActionResponse(message=f"Đã duyệt phần {department.value} của {label}.")
         emails = EmailBusiness()  # BR-148 E-05 (a document waiting for approval gets only this e-mail)
+        self.end_exclusive()  # everything is stored: a slow mail server keeps nobody waiting
         outcome = notify(self._mailer or self.mailer, emails.resolve,
                          emails.department_rejected(department.value, [(item, reason)]), [item.sales_username],
                          access.username(user), access.display_name(user))  # fmt: skip

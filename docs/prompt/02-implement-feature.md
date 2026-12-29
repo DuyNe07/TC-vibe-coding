@@ -67,8 +67,8 @@ Otherwise, for every in-scope feature:
      4. Bộ lọc phía trên bảng và thứ tự cột của bảng (đề xuất từ mục 4 và 8 của tài liệu).
      5. Ô số liệu tổng hợp và biểu đồ: những số nào, loại biểu đồ nào - hoặc không cần.
      6. Hỏi lại trước khi lưu / xoá (hộp thoại xác nhận): có / không.
-     7. Tên tài khoản GitHub của người làm chức năng này (dùng làm tiền tố tên bảng dữ liệu, vì cơ sở dữ liệu dùng chung
-        cho mọi người) - đề xuất lấy từ `git config user.name` / `git remote -v` nếu đã rõ. Chỉ hỏi khi tạo chức năng mới.
+     7. Tên tài khoản GitHub của người làm chức năng này (dùng làm tiền tố tên bảng dữ liệu, vì trên bản dùng thử và
+        bản chính thức mọi ứng dụng lưu chung một nơi) - đề xuất lấy từ `git config user.name` / `git remote -v` nếu đã rõ. Chỉ hỏi khi tạo chức năng mới.
    - End with exactly: "Trả lời theo số (ví dụ: 1a, 2b, 5: bỏ biểu đồ), hoặc gõ "ok" để dùng toàn bộ đề xuất. Sau câu
      trả lời này AI sẽ tự làm đến khi xong, không hỏi thêm."
 3. **STOP** and wait for the reply.
@@ -78,7 +78,7 @@ Otherwise, for every in-scope feature:
      table type (chỉ xem / sửa trong ô / chọn dòng), columns in order, filters, KPI tiles, charts, buttons,
      confirmations.
    - The UI changes only how things are shown and entered, never the business rules. An impossible wish (another
-     library, own colours/logo, login, a schedule on a local app...) gets the closest possible option, recorded in section 10 as
+     library, own colours/logo, login, a schedule more than once a day...) gets the closest possible option, recorded in section 10 as
      `Giả định (triển khai): ...`.
    - If a UI choice needs an action without a use case (e.g. saving many edited rows at once), add it to section 6 as
      the next `UC-xx` that applies the existing BRs, and note it in section 10.
@@ -185,8 +185,7 @@ and use that port in the health check and stop commands.
     place to match the document. Keep stored data readable: new model fields MUST have defaults; for a removed/renamed
     field add a small conversion in the repository (models use `extra="forbid"`). Never delete `data/<key>/` or database tables.
 12. Never `git push`, never create a Pull Request, never fork. Commit only in Step 1 item 0b (saving ANOTHER feature's
-    work on its own branch) and, for a `Local` app, in Step 6 item 0 (commit + merge into `<name>_local` on this
-    machine - pasting this prompt is the user's request for it). Saving on GitHub / sending to the server is Prompt 4.
+    work on its own branch). Saving on GitHub / sending to the trial server is Prompt 4.
 13. **The sample feature disappears by itself.** As soon as the app has your feature, `sample_product_import` (manifest
     `sample=True`) is hidden from the menu, Home, URLs and the permission list. Do NOT delete or edit its folders: it is
     the reference implementation and the framework tests use it. Tell the user in the final report that the sample is
@@ -196,31 +195,25 @@ and use that port in the health check and stop commands.
 0. Open the gate: write the in-scope feature keys into `.gate-unlock` (section 3). Without it every write to code is
    refused by `scripts/hooks/gate_guard.sh`. Do this only now, never before the user's Step 0 answer.
 0b. ONE own branch per feature in THIS repository (never a fork, never a new clone - `docs/rules/05-feature-workflow.md`
-   rule 2). Never tell the user to fork the repository on GitHub. Its base = the document's header row `Run mode`
-   (no row = `Server`): `Server` -> `<base>` = `origin/dev`; `Local` -> `<base>` = `<name>_local` (`<name>` = GitHub
-   username in lower case, `a-z 0-9` only, from `gh config get -h github.com user`, else `git config user.name`).
+   rule 2). Never tell the user to fork the repository on GitHub. Its base is always `origin/dev`.
 ```
 git fetch origin --prune
 git branch --show-current
 git status --short
-git branch --list "vibe/*<key>*" "*_local"                # this feature's branch? the person's local branch?
-git branch -r --list "origin/*_local"
+git branch --list "vibe/*<key>*"                          # this feature's branch?
 ```
-   - `Local` and `<name>_local` does not exist on this machine: `git branch <name>_local origin/<name>_local` if it is
-     on GitHub, otherwise `git branch <name>_local origin/main`.
    - The current branch is already this feature's branch (its name contains `<key>`, or its own commits
-     `git diff --stat <base>...HEAD -- backend/features` touch only `<key>`): stay on it.
+     `git diff --stat origin/dev...HEAD -- backend/features` touch only `<key>`): stay on it.
    - This feature has a branch on this machine: `git checkout <that branch>`.
-   - Otherwise (on `main`, `dev`, `<name>_local` or ANOTHER feature's branch):
-     `git checkout -b vibe/<prefix>-<key>-<ddmm> <base>`.
+   - Otherwise (on `dev`, `main` or ANOTHER branch):
+     `git checkout -b vibe/<prefix>-<key>-<ddmm> origin/dev`.
      Uncommitted files of THIS feature (its business document, discovery note, plans) move with it.
    - Leaving another feature's `vibe/...` branch that has uncommitted work of THAT feature: first save it there, so it
      is not mixed into the new branch (the only commit this prompt makes):
      `git add -A -- . ":!docs/business/<key>.md" ":!docs/plans/<key>-*" ":!docs/business/_sources"` then
      `git commit -m "wip(<other key>): lưu công việc trước khi chuyển sang <key>"` (check that `git status --short`
      shows no `.env`, `data/`, `logs/`, `.gate-unlock` before committing).
-   - One person building 10 apps = 10 branches; `Server` ones are rebased on `dev` by Prompt 4, `Local` ones are
-     merged into `<name>_local` (Step 6 item 0) so that branch runs all the person's local apps together.
+   - One person building 10 apps = 10 branches; Prompt 4 rebases each of them on `dev`.
    - The checkout refuses (conflicting local changes): stay where you are and say so in the final report. Never
      `git stash`, `reset` or `clean` here.
 1. If `.venv` is missing, create it (section 3). Run the quality gate once BEFORE changing anything (baseline).
@@ -451,11 +444,8 @@ Read first: `CLAUDE.md`, `docs/rules/00`-`03`, `06`, `07`, `09`, the business do
    quality gate.
 
 ## 14. Step 6 - Final report (Vietnamese, simple words, no questions)
-0. `Local` app only, once both checks are green: `git add -A`, `git status --short` (no `.env`, `data/`, `logs/`,
-   `.gate-unlock`), `git commit -m "feat(<key>): <tên chức năng>"`, then `git checkout <name>_local` and
-   `git merge --no-ff --no-edit vibe/<prefix>-<key>-<ddmm>` (conflict in `backend/app_registry.py`: keep every line);
-   stay on `<name>_local` (it runs all the person's local apps). Never push here. `Server` app: no commit.
-   Then close the gate again: delete `.gate-unlock` (section 3), so the repository is locked for the next session.
+0. Close the gate again: delete `.gate-unlock` (section 3), so the repository is locked for the next session. No commit,
+   no push: Prompt 4 does it.
 1. Đã làm gì: each screen (where it is in the menu) and what each button does; how the chosen UI was applied.
 2. Cách dùng: `powershell -ExecutionPolicy Bypass -File .\run.ps1`, open the feature from the Home page or the left
    menu, then click-by-click steps for each main scenario (how to get the Excel template if any).
@@ -464,5 +454,5 @@ Read first: `CLAUDE.md`, `docs/rules/00`-`03`, `06`, `07`, `09`, the business do
 4. Giả định khi triển khai (from section 10), in plain words; pre-existing problems outside the scope, if any.
 5. Muốn thay đổi: thêm vào chức năng -> `docs/prompt/05-extend-feature.md`; chỉ giao diện -> write "Đổi giao diện chức
    năng <tên>" and paste Prompt 2 in the same message (the UI questions come back with the current UI as the
-   proposal). The feature is updated in place and existing data is kept. Lưu code lên GitHub (ứng dụng chạy trên máy)
-   hoặc gửi lên server công ty -> `docs/prompt/04-sync-to-server.md`.
+   proposal). The feature is updated in place and existing data is kept. Lưu lên GitHub và gửi lên bản dùng thử
+   -> `docs/prompt/04-sync-to-server.md`.

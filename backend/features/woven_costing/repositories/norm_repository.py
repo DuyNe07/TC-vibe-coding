@@ -2,7 +2,7 @@
 
 from datetime import date
 
-from backend.core.base import SqlRepository
+from backend.core.base import SqlRepository, exclusive_on
 from backend.features.woven_costing.models.norm_set import NormSet, initial_norm_set
 from backend.features.woven_costing.models.parameter_set import (
     NEW_TABLES_DATE,
@@ -14,9 +14,7 @@ from backend.features.woven_costing.models.parameter_set import (
 
 class NormSetRepository(SqlRepository[NormSet]):
     def list_with_seed(self) -> list[NormSet]:
-        rows = self.list_all()
-        if not rows:
-            rows = [self.add(initial_norm_set())]
+        rows = self.seed_once(lambda: [initial_norm_set()])
         return sorted(rows, key=lambda s: s.effective_from, reverse=True)
 
     def effective_on(self, day: date) -> NormSet | None:
@@ -29,12 +27,13 @@ class NormSetRepository(SqlRepository[NormSet]):
 
 class ParameterSetRepository(SqlRepository[ParameterSet]):
     def list_with_seed(self) -> list[ParameterSet]:
-        rows = self.list_all()
-        if not rows:
-            rows = [self.add(initial_parameter_set())]
-        elif self._needs_company_rule_set(rows):
-            base = max((s for s in rows if s.effective_from < NEW_TABLES_DATE), key=lambda s: s.effective_from)
-            rows.append(self.add(company_rule_set(base)))
+        rows = self.seed_once(lambda: [initial_parameter_set()])
+        if self._needs_company_rule_set(rows):
+            with exclusive_on(ParameterSetRepository):  # two replicas may find it missing at the same moment
+                rows = self.list_all()
+                if self._needs_company_rule_set(rows):
+                    base = max((s for s in rows if s.effective_from < NEW_TABLES_DATE), key=lambda s: s.effective_from)
+                    rows.append(self.add(company_rule_set(base)))
         return sorted(rows, key=lambda s: s.effective_from, reverse=True)
 
     @staticmethod

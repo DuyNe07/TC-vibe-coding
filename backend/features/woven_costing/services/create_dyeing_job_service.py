@@ -17,6 +17,8 @@ from backend.features.woven_costing.repositories.master_repository import Custom
 
 
 class CreateDyeingJobService(BaseService[CreateDyeingJobRequest, DyeingJobResponse]):
+    exclusive = (DyeingJobRepository,)
+
     def __init__(self, repository: DyeingJobRepository | None = None, today: date | None = None) -> None:
         self.repository = repository or DyeingJobRepository()
         self.today = today or date.today()

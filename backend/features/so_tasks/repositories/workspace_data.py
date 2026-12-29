@@ -11,11 +11,26 @@ from backend.features.so_tasks.repositories.master_repositories import (
     OvertimeRepository,
     PeriodEmailRepository,
     ProjectRepository,
+    RecurringTaskRepository,
 )
 from backend.features.so_tasks.repositories.task_repositories import (
     DateChangeRepository,
     TaskRepository,
     TaskStepRepository,
+)
+
+# Every use case that changes the board runs alone (``exclusive``) and reads it fresh: it changes only what the person
+# touched, so two people never undo each other. The mails have their own lock (UpdateTaskService).
+BOARD_TABLES = (
+    TaskRepository,
+    TaskStepRepository,
+    DateChangeRepository,
+    ProjectRepository,
+    MemberRepository,
+    RecurringTaskRepository,
+    EmailTemplateRepository,
+    HolidayRepository,
+    OvertimeRepository,
 )
 
 

@@ -4,13 +4,12 @@ here is kept in the history as rejected (BR-74)."""
 
 from collections.abc import Callable
 from datetime import date
-from threading import Lock
 from time import perf_counter
 from typing import TypeVar
 
-from backend.core.base import BaseRepository, BaseService, UploadedFileDTO, utc_now
+from backend.core.base import BaseRepository, BaseService, UploadedFileDTO, exclusive_on, utc_now
 from backend.core.current_user import CurrentUser
-from backend.core.exceptions import AppError
+from backend.core.exceptions import AppError, BusyError
 from backend.features.sewing_productivity.builders.strength_read_builders import LineStrengthReadBuilder
 from backend.features.sewing_productivity.builders.upload_read_builders import RawWorkbookBuilder, WorkbookSheetsBuilder
 from backend.features.sewing_productivity.builders.upload_response_builders import (
@@ -52,7 +51,8 @@ from backend.features.sewing_productivity.repositories.source_repositories impor
 )
 
 TRecord = TypeVar("TRecord", ProductionRecord, TargetRecord, WorkerRecord)
-_SAVING = Lock()  # fix log 2026-11-16: one data save at a time in this app (all sessions)
+# fix log 2026-11-16: one data save at a time in this app (all sessions, all replicas)
+UPLOAD_TABLES = (ProductionRecordRepository, TargetRecordRepository, WorkerRecordRepository, LineStrengthRepository)
 
 
 Laps = list[tuple[str, float]]  # (step, moment it ended); the first item is the start
@@ -95,13 +95,12 @@ class SaveUploadService(BaseService[SaveUploadRequest, SaveUploadResponse]):
         user = self.current_user
         self.access.ensure_valid(user)  # BR-09 first: a refused person leaves no history row (BR-74)
         # fix log 2026-11-16: one save at a time in the app; a second click or tab is told to wait, never run alongside
-        if not _SAVING.acquire(blocking=False):
-            self.logger.info("Refused %s: another save is still running", request.file.filename)
-            raise SaveInProgressError()
         try:
-            return self._read_and_store(request, user)
-        finally:
-            _SAVING.release()
+            with exclusive_on(*UPLOAD_TABLES, wait=0):
+                return self._read_and_store(request, user)
+        except BusyError as exc:
+            self.logger.info("Refused %s: another save is still running", request.file.filename)
+            raise SaveInProgressError() from exc
 
     def _read_and_store(self, request: SaveUploadRequest, user: CurrentUser | None) -> SaveUploadResponse:
         file = request.file

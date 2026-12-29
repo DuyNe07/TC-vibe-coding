@@ -3,6 +3,7 @@
 from collections.abc import Callable
 from typing import Any
 
+from backend.core.exceptions import AppError
 from backend.features.woven_costing import WovenCostingController
 from backend.features.woven_costing.dto.common_dto import CostsheetAction, CostsheetStatus
 from backend.features.woven_costing.dto.costsheet_dto import (
@@ -22,7 +23,7 @@ from frontend.features.woven_costing.components.flash import set_flash, with_mai
 from frontend.features.woven_costing.components.i18n import st
 from frontend.features.woven_costing.components.label_dialog import label_dialog
 from frontend.features.woven_costing.components.labels import MISSING_KEY, mark_missing, missing_banner, pct_text
-from frontend.features.woven_costing.components.working import DIRTY, replace_working
+from frontend.features.woven_costing.components.working import DIRTY, WORKING, replace_working
 
 A = CostsheetAction
 UNSAVED = "Có thay đổi chưa lưu"
@@ -66,7 +67,12 @@ def toolbar(page: BasePage, feature: WovenCostingController, w: CostsheetRespons
         id_request: Callable[[str | None], CostsheetResponse], warnings: bool = False
     ) -> Callable[..., ActionResult]:
         def run(reason: str | None) -> ActionResult:
-            response = id_request(reason)
+            try:
+                response = id_request(reason)
+            except AppError as refused:
+                if refused.data_stamp:  # UC-20 refused, but the typed cells are saved: they are the new version
+                    state.set(WORKING, w.model_copy(update={"data_stamp": refused.data_stamp}))
+                raise
             replace_working(state, response)
             return with_mail(response, response.warning_texts if warnings else warning_hint(response))
 
@@ -117,22 +123,27 @@ def toolbar(page: BasePage, feature: WovenCostingController, w: CostsheetRespons
                 state, f"{key}.close", "Lưu OC và chốt đơn",
                 f"Lưu OC và chốt đơn costsheet {label} với OC {oc_no or '(trống)'}? Sau khi chốt, phiếu không hủy "
                 "được.", "Lưu OC và chốt đơn",
-                act(lambda _: feature.save_oc(SaveOcRequest(costsheet_id=w.id, oc_no=oc_no))),
+                act(lambda _: feature.save_oc(SaveOcRequest(costsheet_id=w.id, data_stamp=w.data_stamp, oc_no=oc_no))),
             )  # fmt: skip
         else:
-            apply(attempt(lambda: feature.save_oc(SaveOcRequest(costsheet_id=w.id, oc_no=oc_no))), "Đã lưu OC.")
+            apply(
+                attempt(
+                    lambda: feature.save_oc(SaveOcRequest(costsheet_id=w.id, data_stamp=w.data_stamp, oc_no=oc_no))
+                ),
+                "Đã lưu OC.",
+            )
     if clicked.get(A.SUBMIT):
         confirm_dialog(
             state, f"{key}.submit", "Gửi duyệt", f"Lưu các thay đổi và gửi duyệt costsheet {label}?", "Gửi duyệt",
             act(lambda _: feature.submit_costsheet(
-                CostsheetActionRequest(costsheet_id=w.id, input=request() if w.editable else None)
+                CostsheetActionRequest(costsheet_id=w.id, data_stamp=state.get(WORKING, w).data_stamp, input=request() if w.editable else None)
             ), warnings=True),
         )  # fmt: skip
     if clicked.get(A.APPROVE):
         notes = [x.message for x in w.warnings if not x.blocking]
         low = w.result.gp_below  # BR-220 (2026-12-24)
         approve = act(lambda reason: feature.approve_costsheet(
-            CostsheetActionRequest(costsheet_id=w.id, reason=reason, gp_warned=low)))  # fmt: skip
+            CostsheetActionRequest(costsheet_id=w.id, data_stamp=w.data_stamp, reason=reason, gp_warned=low)))  # fmt: skip
         if low:
             low_gp_dialog(state, f"{key}.approve_low", [costsheet_row(w)], 1, approve, jobs=False, notes=notes)
         else:
@@ -144,20 +155,20 @@ def toolbar(page: BasePage, feature: WovenCostingController, w: CostsheetRespons
     if clicked.get(A.RETURN):
         confirm_dialog(
             state, f"{key}.return", "Trả lại costsheet", f"Trả lại costsheet {label} cho người lập?", "Trả lại",
-            act(lambda reason: feature.return_costsheet(CostsheetActionRequest(costsheet_id=w.id, reason=reason))),
+            act(lambda reason: feature.return_costsheet(CostsheetActionRequest(costsheet_id=w.id, data_stamp=w.data_stamp, reason=reason))),
             reason_label="Lý do trả lại",
         )  # fmt: skip
     if clicked.get(A.RECALL):
         confirm_dialog(
             state, f"{key}.recall", "Rút lại costsheet", f"Rút costsheet {label} về Nháp để sửa?", "Rút lại",
-            act(lambda reason: feature.recall_costsheet(CostsheetActionRequest(costsheet_id=w.id, reason=reason))),
+            act(lambda reason: feature.recall_costsheet(CostsheetActionRequest(costsheet_id=w.id, data_stamp=w.data_stamp, reason=reason))),
             reason_label="Lý do rút lại (không bắt buộc)",
         )  # fmt: skip
     if clicked.get(A.CANCEL):
         confirm_dialog(
             state, f"{key}.cancel", "Hủy costsheet",
             f"Hủy costsheet {label}? Phiếu đã hủy chỉ còn xem và sao chép.", "Hủy phiếu",
-            act(lambda reason: feature.cancel_costsheet(CostsheetActionRequest(costsheet_id=w.id, reason=reason))),
+            act(lambda reason: feature.cancel_costsheet(CostsheetActionRequest(costsheet_id=w.id, data_stamp=w.data_stamp, reason=reason))),
             reason_label="Lý do hủy",
         )  # fmt: skip
     if clicked.get(A.PRINT_LABEL):

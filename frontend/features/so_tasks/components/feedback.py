@@ -24,6 +24,7 @@ WRONG_INPUT = "Thông tin nhập chưa đúng. Hãy kiểm tra lại các ô v�
 # ---- success messages ----
 def set_flash(state: SessionState, message: str) -> None:
     """The message is shown by the next run of the page."""
+    state.forms_saved()  # the forms still on the page now show the saved data
     state.set("flash", message)
 
 

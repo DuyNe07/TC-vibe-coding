@@ -26,9 +26,10 @@ curl.exe -s https://api.github.com/repos/<owner>/<repo>/commits/dev/status
 ```
 - The first `git log` is empty: say "Bản chính thức đã giống bản dùng thử, chưa có gì mới để gửi." and stop.
 - From the last command read the state of `continuous-integration/jenkins/branch`. `success` = the trial server runs the
-  newest version. `pending` or missing: "Bản dùng thử đang được cập nhật, bạn đợi khoảng 10 phút rồi dán lại prompt
-  này." and stop. `failure` / `error`: "Bản dùng thử đang bị lỗi nên chưa gửi được, nhờ người phụ trách xem giúp." and
-  stop. The command itself fails (no network): go on, and write "Chưa kiểm tra được trạng thái" in the description.
+  newest version. `pending` or missing: "Bản dùng thử đang được cập nhật, bạn đợi khoảng 15 phút rồi dán lại prompt
+  này." and stop. `failure` / `error`: "Phiên bản mới nhất chưa lên được bản dùng thử (bản trước vẫn đang chạy) nên chưa
+  gửi được, nhờ người phụ trách xem giúp." and stop. The command itself fails (no network): go on, and write "Chưa
+  kiểm tra được trạng thái" in the description.
 - Group the changes by app: the folder names under `backend/features/` and `frontend/features/`, with each app's title
   from `docs/business/<key>.md`. Anything outside those folders = "phần chung".
 - New files from the migrations command = stored data changes shape. New settings in the `git diff` = the framework owner
@@ -57,7 +58,9 @@ Never write a password, a key or any setting's VALUE in it. Encode both texts fo
 ```
 Then answer with this text, the link on its own line:
 "**Bấm link dưới đây, trang GitHub mở ra, rồi bấm nút *Create pull request*. Xong là phần việc của bạn đã hết.** Người phụ
-trách sẽ đọc và duyệt; khoảng 10 phút sau khi duyệt, bản chính thức có thay đổi mới.
+trách sẽ đọc và duyệt; khoảng 15 phút sau khi duyệt, bản chính thức có thay đổi mới.
+**Dữ liệu đã nhập và quyền đã cấp ở bản dùng thử không tự sang bản chính thức:** khi có thay đổi mới, bạn nhập lại dữ liệu
+cần dùng ở đó và nhờ quản trị viên cấp quyền ở trang `/admin` của bản chính thức.
 Nếu trang hiện *View pull request* thì đã có người gửi trước rồi, bạn không cần làm gì thêm."
 
 `https://github.com/<owner>/<repo>/compare/prod...dev?expand=1&title=<encoded title>&body=<encoded description>`

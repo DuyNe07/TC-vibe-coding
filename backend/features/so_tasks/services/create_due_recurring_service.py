@@ -8,10 +8,12 @@ from backend.features.so_tasks.business.recurring_business import RecurringBusin
 from backend.features.so_tasks.dto.common_dto import MessageResponse
 from backend.features.so_tasks.repositories.master_repositories import RecurringTaskRepository
 from backend.features.so_tasks.repositories.task_repositories import TaskRepository, TaskStepRepository
-from backend.features.so_tasks.repositories.workspace_data import load_workspace, vietnam_today
+from backend.features.so_tasks.repositories.workspace_data import BOARD_TABLES, load_workspace, vietnam_today
 
 
 class CreateDueRecurringService(BaseService[EmptyRequest, MessageResponse]):
+    exclusive = BOARD_TABLES
+
     def __init__(self, today: dt.date | None = None) -> None:
         self.today = today or vietnam_today()
 

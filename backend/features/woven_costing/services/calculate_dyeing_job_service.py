@@ -26,5 +26,5 @@ class CalculateDyeingJobService(BaseService[DyeingJobInputRequest, DyeingJobResp
         business.ensure_editable(job)
         job = business.recalculate(apply_input(job, request), load_costing_data(""))
         return DyeingJobResponseBuilder(
-            job, business.allowed_actions(job, user), business.is_editable(job, user)
+            job, business.allowed_actions(job, user), business.is_editable(job, user), data_stamp=request.data_stamp
         ).build()

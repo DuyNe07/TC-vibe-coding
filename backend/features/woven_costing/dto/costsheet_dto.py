@@ -233,6 +233,7 @@ class CostsheetInputRequest(BaseRequestDTO, CostsheetInputDTO):
 
     costsheet_id: str | None = None
     confirm_yarn_prices: bool = False
+    data_stamp: str = ""  # stored version the screen shows: somebody else's save in between is refused
 
 
 class CreateCostsheetRequest(BaseRequestDTO):
@@ -258,12 +259,14 @@ class CostsheetActionRequest(BaseRequestDTO):
     reason: str | None = None
     input: CostsheetInputRequest | None = None
     gp_warned: bool | None = None  # BR-220 (2026-12-24): the approver saw the low GP window; None = not told
+    data_stamp: str = ""  # stored version the screen shows: somebody else's save in between is refused
 
 
 class SaveOcRequest(BaseRequestDTO):
     costsheet_id: str
     oc_no: str = ""
     close_order: bool = False
+    data_stamp: str = ""  # stored version the screen shows: somebody else's save in between is refused
 
 
 class GetCostsheetRequest(BaseRequestDTO):
@@ -276,6 +279,7 @@ class UpdateFabricOverrideRequest(BaseRequestDTO):
     costsheet_id: str
     specs: FabricSpecsDTO = Field(default_factory=FabricSpecsDTO)
     yarns: list[FabricYarnDTO] = Field(default_factory=list)
+    data_stamp: str = ""  # stored version the screen shows: somebody else's save in between is refused
 
 
 # ---- outputs ------------------------------------------------------------------------------------------------------
@@ -460,6 +464,7 @@ class HistoryDTO(BaseDTO):
 
 class CostsheetResponse(BaseResponseDTO):
     id: str = ""
+    data_stamp: str = ""  # goes back with every action on this costsheet
     email_note: str = ""  # e-mail extension 2026-12-03: "Đã gửi email cho <n> người."
     email_warning: str = ""  # BR-152
     costsheet_no: str = ""

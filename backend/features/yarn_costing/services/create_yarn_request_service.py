@@ -13,6 +13,7 @@ from backend.features.yarn_costing.dto.request_dto import CreateYarnRequestReque
 from backend.features.yarn_costing.models.enums import YarnOrigin, YarnStatus
 from backend.features.yarn_costing.models.yarn import Yarn
 from backend.features.yarn_costing.repositories.customer_name_repository import CustomerYarnNameRepository
+from backend.features.yarn_costing.repositories.factory_data_loader import NAME_TABLES, PRICE_TABLES
 from backend.features.yarn_costing.repositories.name_check_repository import (
     NamePartRepository,
     NameWordRepository,
@@ -30,6 +31,8 @@ MSG_LENGTH = "Khách hàng tối đa 100 ký tự, lý do tối đa 500 ký tự
 
 
 class CreateYarnRequestService(BaseService[CreateYarnRequestRequest, YarnResponse]):
+    exclusive = (*PRICE_TABLES, *NAME_TABLES)
+
     def __init__(self, repository: YarnRepository | None = None) -> None:
         self.repository = repository or YarnRepository()
         self.access = AccessBusiness()

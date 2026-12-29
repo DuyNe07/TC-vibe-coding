@@ -82,6 +82,7 @@ class DyeingJobInputRequest(BaseRequestDTO, DyeingJobInputDTO):
     """UC-41 / UC-42 / UC-43 (submit): the job order and the cells typed on screen (None = keep the stored ones)."""
 
     job_id: str
+    data_stamp: str = ""  # stored version the screen shows: somebody else's save in between is refused
 
 
 class CreateDyeingJobRequest(BaseRequestDTO):
@@ -96,6 +97,7 @@ class DyeingJobActionRequest(BaseRequestDTO):
     reason: str = ""
     input: DyeingJobInputDTO | None = None  # submit: the typed cells are saved first
     gp_warned: bool | None = None  # BR-220 (2026-12-24): the approver saw the low GP window; None = not told
+    data_stamp: str = ""  # stored version the screen shows: somebody else's save in between is refused
 
 
 class GetDyeingJobRequest(BaseRequestDTO):
@@ -104,6 +106,7 @@ class GetDyeingJobRequest(BaseRequestDTO):
 
 class DyeingJobResponse(BaseResponseDTO):
     id: str = ""
+    data_stamp: str = ""  # goes back with every action on this job order
     email_note: str = ""  # e-mail extension 2026-12-03: "Đã gửi email cho <n> người."
     email_warning: str = ""  # BR-152
     job_no: str = ""

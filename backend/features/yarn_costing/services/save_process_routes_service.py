@@ -1,6 +1,6 @@
 """UC-07 Khai báo quy trình công nghệ (không tính lại giá)."""
 
-from backend.core.base import BaseService
+from backend.core.base import BaseService, ensure_unchanged
 from backend.features.yarn_costing.business.access_business import AccessBusiness
 from backend.features.yarn_costing.business.costing_business import CostingBusiness
 from backend.features.yarn_costing.business.master_business import MasterBusiness
@@ -8,12 +8,15 @@ from backend.features.yarn_costing.business.name_business import group_key_of
 from backend.features.yarn_costing.dto.common_dto import SaveCountResponse
 from backend.features.yarn_costing.dto.master_dto import SaveProcessRoutesRequest
 from backend.features.yarn_costing.models.process_route import ProcessRoute
+from backend.features.yarn_costing.repositories.factory_data_loader import PRICE_TABLES
 from backend.features.yarn_costing.repositories.process_route_repository import ProcessRouteRepository
 from backend.features.yarn_costing.repositories.recalc_batch_repository import AuditLogRepository
 from backend.features.yarn_costing.repositories.stage_repository import StageRepository
 
 
 class SaveProcessRoutesService(BaseService[SaveProcessRoutesRequest, SaveCountResponse]):
+    exclusive = PRICE_TABLES
+
     def __init__(self, repository: ProcessRouteRepository | None = None) -> None:
         self.repository = repository or ProcessRouteRepository()
         self.access = AccessBusiness()
@@ -25,6 +28,7 @@ class SaveProcessRoutesService(BaseService[SaveProcessRoutesRequest, SaveCountRe
         self.access.ensure_allowed(self.current_user, "UC-07", factory.value)
         stages = StageRepository().for_factory(factory.value)
         old = {(r.yarn_group, r.technology): r for r in self.repository.for_factory(factory.value)}
+        ensure_unchanged(request.data_stamp, self.repository.for_factory(factory.value))
         seen: set = set()
         items = []
         for r in request.rows:

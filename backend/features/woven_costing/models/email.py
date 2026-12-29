@@ -87,6 +87,30 @@ class EmailPreference(BaseEntity):
     enabled: bool = False
 
 
+class RevenueRecipients(BaseEntity):
+    """4.42 (2026-12-28) who gets the revenue report of one department (no row = by role, BR-226)."""
+
+    department: str
+    to_users: list[str] = Field(default_factory=list)  # usernames
+    to_addresses: list[str] = Field(default_factory=list)
+    cc_users: list[str] = Field(default_factory=list)
+    cc_addresses: list[str] = Field(default_factory=list)
+    updated_by: str = ""
+    updated_by_name: str = ""
+
+
+class ReportRecipient(BaseValueObject):
+    """One line of the window "Email sẽ gửi cho" (BR-227). ``note`` = why the person can not be chosen."""
+
+    key: str  # "u:<username>" or "a:<address>"
+    name: str
+    email: str = ""
+    cc: bool = False
+    me: bool = False
+    checked: bool = True
+    note: str = ""
+
+
 class AppUser(BaseValueObject):
     """A user of the app with the roles granted on /admin (no automatic role for administrators)."""
 

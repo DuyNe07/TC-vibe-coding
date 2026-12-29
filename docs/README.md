@@ -22,7 +22,7 @@ backend/features/<key>/controllers/     (TOP layer of the business: 1 method = 1
 backend/features/<key>/services/        (orchestrates one use case)
         ├── builders/      convert: file -> models, models -> DTO / Excel / Word
         ├── business/      business rules BR-xx + calculations (pure)
-        └── repositories/  save / load data (database: SqlRepository -> PostgreSQL)
+        └── repositories/  save / load data (database: SqlRepository -> SQLite on this machine, PostgreSQL on the servers)
 
 logs/app.log  <── failed calls, crashes and the services' log lines (no log panel on screen)
 ```
@@ -38,8 +38,9 @@ is not. The only allowed path has 3 steps, each started by the user pasting a pr
 | 1 Business analysis | [prompt/01-business-analysis.md](prompt/01-business-analysis.md) (key `TC-UNLOCK-ANALYSIS`) | + `business/<key>.md`, `plans/business-analysis-plan.md` |
 | 2 Implementation | [prompt/02-implement-feature.md](prompt/02-implement-feature.md) (key `TC-UNLOCK-IMPLEMENT`, document `Status: Ready for implementation`) | + the feature's code in `backend/features/<key>/` and `frontend/features/<key>/` |
 | 2b Repair (when needed) | [prompt/03-fix-error.md](prompt/03-fix-error.md) (same key) | the broken feature's folders, once the diagnosis puts the cause there |
-| 2c Sync to the server | [prompt/04-sync-to-server.md](prompt/04-sync-to-server.md) (same key) | the user's features, refactored to the newest framework: local apps merged into the person's `<name>_local` branch (built on `main`), server apps rebased on `dev` with a Pull Request link |
+| 2c Sync to the server | [prompt/04-sync-to-server.md](prompt/04-sync-to-server.md) (same key) | the user's features, refactored to the newest framework: each app branch rebased on `dev`, with a Pull Request link into `dev` (the trial server) |
 | 2d Extend a feature | [prompt/05-extend-feature.md](prompt/05-extend-feature.md) (same key) | the feature's document first, its code after the user confirms |
+| 2e Release to the official server | [prompt/06-release-to-prod.md](prompt/06-release-to-prod.md) (no key) | nothing: it only reads, then gives the Pull Request link `dev` -> `prod` |
 
 Details and the mechanical guard (`scripts/hooks/gate_guard.sh`, file `.gate-unlock`): [CLAUDE.md](../CLAUDE.md) and
 rule A.0 of [rules/00-golden-rules.md](rules/00-golden-rules.md).
@@ -78,7 +79,7 @@ rule A.0 of [rules/00-golden-rules.md](rules/00-golden-rules.md).
 | Read/write Excel, Word, PDF | `backend/shared/file_io` (ExcelReader/ExcelWriter, WordReader/WordWriter/WordTemplateRenderer, PdfTextReader) |
 | Take data from a public web page | `backend/shared/web` (`fetch_page(url).tables()`, `fetch_file(url)`) - from builders/services only |
 | Send an e-mail (report, notice) | `self.mailer.send(MailMessage(to=[...], subject=..., content=MailContent()...))` in a service - rules 02 "Mail" |
-| Run something by itself every day / week / month (server apps) | `@scheduled(at="17:30", ...)` on the controller method - rules 02 "Scheduled jobs" |
+| Run something by itself every day / week / month (official server only) | `@scheduled(at="17:30", ...)` on the controller method - rules 02 "Scheduled jobs" |
 | Build the UI | `frontend/core/components` (panel, stat_row, data_table, file_upload, download_button, ...) |
 | Restrict who sees a feature / page | Nothing to code: the admin grants it on `/admin` (rules 02 "Users and permissions") |
 | Group pages in the app's menu | `menu_group = "..."` on the page class (rules 04 #9) |

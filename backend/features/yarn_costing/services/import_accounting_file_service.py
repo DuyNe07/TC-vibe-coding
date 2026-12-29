@@ -34,6 +34,8 @@ def month_label(period: str) -> str:
 
 
 class ImportAccountingFileService(BaseService[ImportAccountingFileRequest, AccountingImportResponse]):
+    exclusive = (AccountingCostMonthRepository, AccountingCostLineRepository)
+
     def __init__(
         self,
         months: AccountingCostMonthRepository | None = None,
@@ -43,6 +45,9 @@ class ImportAccountingFileService(BaseService[ImportAccountingFileRequest, Accou
         self.lines = lines or AccountingCostLineRepository()
         self.access = AccessBusiness()
         self.business = AccountingCostBusiness()
+
+    def writes(self, request: ImportAccountingFileRequest) -> bool:
+        return request.commit
 
     def execute(self, request: ImportAccountingFileRequest) -> AccountingImportResponse:
         file = request.file

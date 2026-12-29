@@ -29,6 +29,7 @@ class LossGroupDTO(BaseDTO):
     parent_groups: list[str] = []
     updated_by: str = ""
     updated_at: datetime | None = None
+    data_stamp: str = ""  # goes back with the save request
 
 
 class ListLossGroupsRequest(BaseRequestDTO):
@@ -69,11 +70,13 @@ class UpdateLossGroupRequest(BaseRequestDTO):
     components: list[ComponentRowDTO] | None = None
     reason: str = ""
     effective_date: date | None = None
+    data_stamp: str = ""  # stored version the form was opened with; refused when somebody else saved in between
 
 
 class DeleteLossGroupRequest(BaseRequestDTO):
     factory_code: FactoryCode
     group_key: str
+    data_stamp: str = ""  # stored version the form was opened with; refused when somebody else saved in between
 
 
 class LossGroupSaveResponse(BaseResponseDTO):

@@ -6,6 +6,7 @@ from backend.features.so_tasks import SoTasksController
 from backend.features.so_tasks.dto.common_dto import MoveMode, Priority, TaskRowDTO, TaskStatus
 from backend.features.so_tasks.dto.task_dto import ChangeStatusRequest, MoveTasksRequest
 from frontend.core.base_page import BasePage
+from frontend.core.components import align_text
 from frontend.features.so_tasks.components.dialog_state import open_dialog
 from frontend.features.so_tasks.components.display import (
     CATEGORY_COLORS,
@@ -63,7 +64,8 @@ def task_card(
     with st.container(border=True, gap="xxsmall"):
         high = " :red-badge[Ưu tiên cao]" if task.priority == Priority.HIGH and is_open(task) else ""
         st.markdown(f":{CATEGORY_COLORS[task.category]}-badge[{task.category.value}]{high}")
-        title_button(page, task, spot="card", copy=copy)
+        with align_text("left", key=page.key(f"name.{task.id}{copy}")):
+            title_button(page, task, spot="card", copy=copy)
         if task.project_name:
             st.caption(md_escape(task.project_name))
         if task.waiting_for:

@@ -1,17 +1,20 @@
 """UC-14 Xoá nhóm tiêu hao (BR-29)."""
 
-from backend.core.base import BaseService
+from backend.core.base import BaseService, ensure_unchanged
 from backend.features.yarn_costing.business.access_business import AccessBusiness
 from backend.features.yarn_costing.business.loss_business import LossBusiness
 from backend.features.yarn_costing.dto.common_dto import SaveCountResponse
 from backend.features.yarn_costing.dto.loss_dto import DeleteLossGroupRequest
 from backend.features.yarn_costing.exceptions import YarnNotFoundError
+from backend.features.yarn_costing.repositories.factory_data_loader import PRICE_TABLES
 from backend.features.yarn_costing.repositories.loss_group_repository import LossGroupRepository
 from backend.features.yarn_costing.repositories.recalc_batch_repository import AuditLogRepository
 from backend.features.yarn_costing.repositories.yarn_repository import YarnRepository
 
 
 class DeleteLossGroupService(BaseService[DeleteLossGroupRequest, SaveCountResponse]):
+    exclusive = PRICE_TABLES
+
     def __init__(self, repository: LossGroupRepository | None = None) -> None:
         self.repository = repository or LossGroupRepository()
         self.access = AccessBusiness()
@@ -24,6 +27,7 @@ class DeleteLossGroupService(BaseService[DeleteLossGroupRequest, SaveCountRespon
         target = next((g for g in groups if g.group_key == request.group_key), None)
         if target is None:
             raise YarnNotFoundError(f"Không tìm thấy nhóm tiêu hao '{request.group_key}' ở xưởng {factory.value}.")
+        ensure_unchanged(request.data_stamp, [target])
         yarn_count = sum(
             1 for y in YarnRepository().list_all() if y.factory_code == factory and y.loss_group_key == target.group_key
         )

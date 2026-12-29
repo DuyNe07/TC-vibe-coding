@@ -109,6 +109,8 @@ class UpdateTaskRequest(BaseRequestDTO):
     start_time: dt.time | None = None
     adjustments: list[PartMoveDTO] = []  # BR-47 new times of the other tasks in the way
     allow_clash: bool = False  # BR-47 "Vẫn để trùng"
+    data_stamp: str = ""  # stored version the form was opened with; refused when somebody else saved in between
+    steps_stamp: str = ""  # the same for the steps, when their table or form is saved
 
 
 class ChangeStatusRequest(BaseRequestDTO):
@@ -213,6 +215,7 @@ class TaskDetailResponse(BaseResponseDTO):
     history: list[DateChangeDTO]
     links: list[LinkDTO]
     email: TaskEmailDTO | None = None  # the part "Email", when a step sends one
+    steps_stamp: str = ""  # goes back when the steps are saved
 
 
 class AddLinkRequest(BaseRequestDTO):

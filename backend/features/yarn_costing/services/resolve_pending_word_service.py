@@ -7,6 +7,7 @@ from backend.features.yarn_costing.dto.name_dto import ResolvePendingResponse, R
 from backend.features.yarn_costing.exceptions import YarnNotFoundError, YarnValidationError
 from backend.features.yarn_costing.models.enums import NameWordKind, NameWordSource, PendingWordStatus
 from backend.features.yarn_costing.models.name_check import NameWord
+from backend.features.yarn_costing.repositories.factory_data_loader import NAME_TABLES, PRICE_TABLES
 from backend.features.yarn_costing.repositories.loss_group_repository import LossGroupRepository
 from backend.features.yarn_costing.repositories.name_check_repository import NameWordRepository, PendingWordRepository
 from backend.features.yarn_costing.repositories.recalc_batch_repository import AuditLogRepository
@@ -19,6 +20,11 @@ MSG_SAME = "Chữ đúng phải khác chữ sai."
 
 
 class ResolvePendingWordService(BaseService[ResolvePendingWordRequest, ResolvePendingResponse]):
+    exclusive = (*PRICE_TABLES, *NAME_TABLES)
+
+    def writes(self, request: ResolvePendingWordRequest) -> bool:
+        return not request.preview
+
     def execute(self, request: ResolvePendingWordRequest) -> ResolvePendingResponse:
         access = AccessBusiness()
         access.ensure_allowed(self.current_user, USE_CASE)

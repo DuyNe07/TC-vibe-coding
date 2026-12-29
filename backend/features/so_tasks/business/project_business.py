@@ -4,7 +4,7 @@ import datetime as dt
 import unicodedata
 from decimal import ROUND_HALF_UP, Decimal
 
-from backend.core.base import BaseBusiness, BaseBusinessRule
+from backend.core.base import BaseBusiness, BaseBusinessRule, stamp_of
 from backend.features.so_tasks.business.access_business import (
     CloseProjectRule,
     ManagerRule,
@@ -154,6 +154,7 @@ class ProjectBusiness(BaseBusiness[ProjectCheck]):
             **project.model_dump(
                 include={"id", "name", "description", "start_date", "end_date", "status", "owner_id", "created_by_name"}
             ),
+            data_stamp=stamp_of([project]),
             owner_name=owner.full_name if owner else "",
             can_plan=PlanProjectRule().is_satisfied_by(access),
             can_close=CloseProjectRule().is_satisfied_by(access),

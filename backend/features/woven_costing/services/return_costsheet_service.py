@@ -2,7 +2,7 @@
 
 from typing import Any
 
-from backend.core.base import BaseService
+from backend.core.base import BaseService, ensure_unchanged
 from backend.features.woven_costing.builders.costsheet_response_builder import CostsheetResponseBuilder
 from backend.features.woven_costing.business.access_business import AccessBusiness
 from backend.features.woven_costing.business.costsheet_business import CostsheetBusiness
@@ -21,6 +21,8 @@ from backend.features.woven_costing.repositories.email_data import notify, outco
 
 
 class ReturnCostsheetService(BaseService[CostsheetActionRequest, CostsheetResponse]):
+    exclusive = (CostsheetRepository,)
+
     def __init__(self, repository: CostsheetRepository | None = None, mailer: Any = None) -> None:
         self.repository = repository or CostsheetRepository()
         self._mailer = mailer
@@ -32,6 +34,7 @@ class ReturnCostsheetService(BaseService[CostsheetActionRequest, CostsheetRespon
         sheet = self.repository.get(request.costsheet_id)
         if sheet is None:
             raise CostsheetNotFoundError("Không tìm thấy costsheet.")
+        ensure_unchanged(request.data_stamp, [sheet])
         workflow = WorkflowBusiness()
         workflow.ensure_pending(sheet)
         access.ensure_approve(user, sheet)
@@ -54,6 +57,7 @@ class ReturnCostsheetService(BaseService[CostsheetActionRequest, CostsheetRespon
         self.logger.info("UC-22 %s returned: %s", sheet.label, reason)
         emails = EmailBusiness()  # BR-148 E-02 with the reason
         name = access.display_name(user)
+        self.end_exclusive()  # everything is stored: a slow mail server keeps nobody waiting
         outcome = notify(self._mailer or self.mailer, emails.resolve,
                          emails.costsheet_decided(sheet, False, name, reason), [sheet.sales_username],
                          access.username(user), name)  # fmt: skip

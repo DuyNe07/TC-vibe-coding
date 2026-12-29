@@ -7,6 +7,8 @@ from backend.features.woven_costing.repositories.user_language_repository import
 
 
 class SetMyLanguageService(BaseService[SetLanguageRequest, LanguageResponse]):
+    exclusive = (UserLanguageRepository,)
+
     def execute(self, request: SetLanguageRequest) -> LanguageResponse:
         user = self.current_user
         if user is None:  # nobody logged in: nothing to remember

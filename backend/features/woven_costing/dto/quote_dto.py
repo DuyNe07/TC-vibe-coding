@@ -96,6 +96,7 @@ class PriceListResponse(BaseResponseDTO):
     blends: list[BlendDTO] = Field(default_factory=list)
     can_edit: bool = False
     default_rate: Decimal | None = None
+    data_stamp: str = ""  # goes back with the save request
 
 
 class PriceFileRequest(BaseRequestDTO):
@@ -127,6 +128,7 @@ class PriceFilePreviewResponse(BaseResponseDTO):
 class SaveBlendsRequest(BaseRequestDTO):
     price_list_id: str
     blends: list[BlendDTO] = Field(default_factory=list)
+    data_stamp: str = ""  # stored version the form was opened with; refused when somebody else saved in between
 
 
 # ---- 4.33 chemical quotes (Screen 13) ------------------------------------------------------------------------------
@@ -214,6 +216,7 @@ class ChemicalQuoteDTO(ChemicalQuoteInputDTO):
 
 class ChemicalQuoteRequest(BaseRequestDTO):
     quote: ChemicalQuoteInputDTO
+    data_stamp: str = ""  # stored version the form was opened with; refused when somebody else saved in between
 
 
 class GetQuoteRequest(BaseRequestDTO):
@@ -227,6 +230,7 @@ class ChemicalQuoteResponse(BaseResponseDTO):
     editable: bool = False
     warnings: list[str] = Field(default_factory=list)
     message: str = ""
+    data_stamp: str = ""  # goes back with the save request
 
 
 class ChemicalQuoteListRequest(BaseRequestDTO):
@@ -286,6 +290,7 @@ class ReviewQuotesRequest(BaseRequestDTO):
     action: ReviewAction
     quote_ids: list[str] = Field(default_factory=list)
     reason: str = ""
+    data_stamp: str = ""  # stored version of the ONE quote opened on screen; not sent for rows ticked in the list
 
 
 class QuoteActionResponse(BaseResponseDTO):
@@ -417,6 +422,7 @@ class StageOptionDTO(BaseDTO):
 
 class ItemQuoteRequest(BaseRequestDTO):
     quote: ItemQuoteInputDTO
+    data_stamp: str = ""  # stored version the form was opened with; refused when somebody else saved in between
 
 
 class ItemQuoteResponse(BaseResponseDTO):
@@ -428,6 +434,7 @@ class ItemQuoteResponse(BaseResponseDTO):
     chemical_names: list[str] = Field(default_factory=list)
     quote_codes: list[str] = Field(default_factory=list)
     message: str = ""
+    data_stamp: str = ""  # goes back with the save request
 
 
 class ItemQuoteListRequest(BaseRequestDTO):
