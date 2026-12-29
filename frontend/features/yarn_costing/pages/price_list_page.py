@@ -289,6 +289,7 @@ class PriceListPage(BasePage):
                 st.rerun()
         if picked:
             alias = next(a for a in items if a.id == picked[0]["id"])
+            stamp = self.state.opened_with(self.key(f"alias_name.{alias.id}"), alias.data_stamp)
             e1, e2 = st.columns([3, 3])
             new_name = e1.text_input(
                 f"Tên khách gọi ({alias.customer_name})",
@@ -301,7 +302,11 @@ class PriceListPage(BasePage):
             if left.button("Lưu", type="primary", key=self.key("alias_save"), disabled=disabled, help=why):
                 result = feature.save_customer_name(
                     SaveCustomerNameRequest(
-                        base_code=base_code, alias_id=alias.id, customer_yarn_name=new_name, note=new_note
+                        base_code=base_code,
+                        alias_id=alias.id,
+                        customer_yarn_name=new_name,
+                        note=new_note,
+                        data_stamp=stamp,
                     )
                 )
                 set_flash(self.state, result.message)
@@ -315,7 +320,9 @@ class PriceListPage(BasePage):
                     "Xoá tên",
                     lambda: (
                         feature.save_customer_name(
-                            SaveCustomerNameRequest(base_code=base_code, alias_id=alias.id, delete=True)
+                            SaveCustomerNameRequest(
+                                base_code=base_code, alias_id=alias.id, delete=True, data_stamp=stamp
+                            )
                         ).message
                     ),
                 )
@@ -373,6 +380,7 @@ class PriceListPage(BasePage):
         line_type = getattr(line, "line_type", None)
         reasons: list[str | None] = []
 
+        stamp = self.state.opened_with(self.key(f"acc.{line_code}"), yarn.data_stamp)
         acc_col, button_col = st.columns([3, 1], vertical_alignment="bottom")
         accounting_code = acc_col.text_input(
             "Mã kế toán", value=current_code, max_chars=100, key=self.key(f"acc.{line_code}")
@@ -383,7 +391,7 @@ class PriceListPage(BasePage):
             "Lưu mã kế toán", type="primary", key=self.key("acc_save"), disabled=acc_disabled, help=acc_why
         ):
             result = feature.set_accounting_code(
-                SetAccountingCodeRequest(line_code=line_code, accounting_code=accounting_code)
+                SetAccountingCodeRequest(line_code=line_code, accounting_code=accounting_code, data_stamp=stamp)
             )
             set_flash(self.state, result.message)
             st.rerun()

@@ -1,6 +1,6 @@
 """UC-06 Khai báo hồi phế (+ tính lại toàn bộ xưởng)."""
 
-from backend.core.base import BaseService, utc_now
+from backend.core.base import BaseService, ensure_unchanged, utc_now
 from backend.features.yarn_costing.builders.dto_builders import batch_dto
 from backend.features.yarn_costing.business.access_business import AccessBusiness
 from backend.features.yarn_costing.business.master_business import MasterBusiness
@@ -33,6 +33,7 @@ class SaveRecoveryRatesService(BaseService[SaveRecoveryRatesRequest, RecalcResul
             self.master.ensure_recovery_rate(r.rate if r.rate is not None else -1)  # type: ignore[arg-type]
         self.master.require_date_and_reason(request.effective_date, request.reason)
         old = {r.recovery_type: r for r in self.repository.for_factory(factory.value)}
+        ensure_unchanged(request.data_stamp, self.repository.for_factory(factory.value))
         details = []
         items = []
         for r in rows:

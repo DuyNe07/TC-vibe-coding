@@ -1,6 +1,6 @@
 """UC-07 Khai báo quy trình công nghệ (không tính lại giá)."""
 
-from backend.core.base import BaseService
+from backend.core.base import BaseService, ensure_unchanged
 from backend.features.yarn_costing.business.access_business import AccessBusiness
 from backend.features.yarn_costing.business.costing_business import CostingBusiness
 from backend.features.yarn_costing.business.master_business import MasterBusiness
@@ -28,6 +28,7 @@ class SaveProcessRoutesService(BaseService[SaveProcessRoutesRequest, SaveCountRe
         self.access.ensure_allowed(self.current_user, "UC-07", factory.value)
         stages = StageRepository().for_factory(factory.value)
         old = {(r.yarn_group, r.technology): r for r in self.repository.for_factory(factory.value)}
+        ensure_unchanged(request.data_stamp, self.repository.for_factory(factory.value))
         seen: set = set()
         items = []
         for r in request.rows:

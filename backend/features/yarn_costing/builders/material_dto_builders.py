@@ -3,6 +3,7 @@
 from collections.abc import Sequence
 from decimal import Decimal
 
+from backend.core.base import stamp_of
 from backend.features.yarn_costing.dto.material_dto import (
     AverageRowDTO,
     AverageSourceDTO,
@@ -25,7 +26,13 @@ from backend.features.yarn_costing.models.material_price import (
 
 def group_dto(group: MaterialPriceGroup, code_count: int = 0) -> PriceGroupDTO:
     return PriceGroupDTO(
-        id=group.id, name=group.name, kind=group.kind, origin=group.origin, note=group.note, code_count=code_count
+        id=group.id,
+        name=group.name,
+        kind=group.kind,
+        origin=group.origin,
+        note=group.note,
+        code_count=code_count,
+        data_stamp=stamp_of([group]),
     )
 
 

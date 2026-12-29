@@ -2,7 +2,7 @@
 
 Lần mở đầu tiên khởi tạo từ điển và nhóm sợi / từ khoá (BR-103); chữ chờ duyệt của sợi đã được tính giá tự vào từ điển (BR-104)."""
 
-from backend.core.base import BaseService, exclusive_on, utc_now
+from backend.core.base import BaseService, exclusive_on, stamp_of, utc_now
 from backend.features.yarn_costing.business.access_business import AccessBusiness
 from backend.features.yarn_costing.business.name_check_business import NameCheckBusiness
 from backend.features.yarn_costing.dto.name_dto import (
@@ -87,6 +87,8 @@ class GetNameCheckService(BaseService[GetNameCheckRequest, NameCheckResponse]):
                 for p in pending
             ],
             groups=[NamePartDTO(**p.model_dump(exclude={"created_at", "updated_at"})) for p in parts_repo.groups()],
+            words_stamp=stamp_of(words),
+            parts_stamp=stamp_of(parts_repo.list_all()),
             keywords=[NamePartDTO(**p.model_dump(exclude={"created_at", "updated_at"})) for p in parts_repo.keywords()],
         )
 

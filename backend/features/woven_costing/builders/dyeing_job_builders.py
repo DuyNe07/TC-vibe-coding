@@ -2,7 +2,7 @@
 
 from decimal import Decimal
 
-from backend.core.base import BaseBuilder, FileDownloadDTO, MimeType
+from backend.core.base import BaseBuilder, FileDownloadDTO, MimeType, stamp_of
 from backend.features.woven_costing.builders.costsheet_input_builder import hcm_input, quote_pick, tcdn_input
 from backend.features.woven_costing.builders.costsheet_response_builder import _extra
 from backend.features.woven_costing.dto.common_dto import WarningDTO
@@ -121,8 +121,10 @@ class DyeingJobResponseBuilder(BaseBuilder[DyeingJobResponse]):
         actions: list[CostsheetAction] | None = None,
         editable: bool = False,
         message: str = "",
+        data_stamp: str = "",  # UC-41: the version the user opened, when the results are not saved
     ) -> None:
         self.job = job
+        self.data_stamp = data_stamp
         self.actions = actions or []
         self.editable = editable
         self.message = message
@@ -139,6 +141,7 @@ class DyeingJobResponseBuilder(BaseBuilder[DyeingJobResponse]):
         ]
         return DyeingJobResponse(
             id=j.id,
+            data_stamp=self.data_stamp or stamp_of([j]),
             job_no=j.job_no,
             status=j.status,
             editable=self.editable,

@@ -2,7 +2,7 @@
 
 from decimal import Decimal
 
-from backend.core.base import BaseBuilder
+from backend.core.base import BaseBuilder, stamp_of
 from backend.features.yarn_costing.constants import FACTORY_NAMES, NO_CARDING_LABEL
 from backend.features.yarn_costing.dto.common_dto import RecalcBatchDTO, YarnComponentDTO
 from backend.features.yarn_costing.dto.loss_dto import ComponentRowDTO, LossGroupDTO
@@ -247,7 +247,12 @@ def yarn_dto(yarn: Yarn, rate: Decimal | None = None, packaging_name: str = "") 
         }
     )
     return YarnDTO(
-        **data, packaging_name=packaging_name, is_locked=yarn.is_locked, total_vnd=total, usd_per_kg=usd(total, rate)
+        **data,
+        data_stamp=stamp_of([yarn]),
+        packaging_name=packaging_name,
+        is_locked=yarn.is_locked,
+        total_vnd=total,
+        usd_per_kg=usd(total, rate),
     )
 
 
@@ -281,6 +286,7 @@ def summary_dto(yarn: Yarn, rate: Decimal | None = None) -> YarnSummaryDTO:
         loss_group_key=yarn.loss_group_key,
         customer_name=yarn.customer_name,
         duplicate_reason=yarn.duplicate_reason,
+        data_stamp=stamp_of([yarn]),
     )
 
 
@@ -304,6 +310,7 @@ def loss_group_dto(group: LossGroup, used_by: list[str], locked_codes: list[str]
         parent_groups=parents,
         updated_by=group.updated_by,
         updated_at=group.updated_at,
+        data_stamp=stamp_of([group]),
     )
 
 
@@ -327,4 +334,5 @@ def customer_name_dto(alias: CustomerYarnName) -> CustomerNameDTO:
         created_by=alias.created_by,
         created_at=alias.created_at,
         updated_by=alias.updated_by,
+        data_stamp=stamp_of([alias]),
     )

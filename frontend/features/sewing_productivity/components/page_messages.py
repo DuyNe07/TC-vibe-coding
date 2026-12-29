@@ -16,6 +16,7 @@ def show_no_permission(exc: AppError) -> None:
 
 def leave_flash(state: SessionState, message: str) -> None:
     """Keep the message of a save for the next run: the save is followed by st.rerun(), which would drop a toast."""
+    state.forms_saved()  # the forms still on the page now show the saved data
     state.set(FLASH, english_terms(message))
 
 

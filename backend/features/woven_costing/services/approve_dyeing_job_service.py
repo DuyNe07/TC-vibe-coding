@@ -2,7 +2,7 @@
 
 from typing import Any
 
-from backend.core.base import BaseService
+from backend.core.base import BaseService, ensure_unchanged
 from backend.core.exceptions import AppError
 from backend.features.woven_costing.builders.dyeing_job_builders import DyeingJobResponseBuilder
 from backend.features.woven_costing.business.access_business import AccessBusiness
@@ -31,6 +31,7 @@ class ApproveDyeingJobService(BaseService[DyeingJobActionRequest, DyeingJobRespo
         job = self.repository.get(request.job_id)
         if job is None:
             raise CostsheetNotFoundError("Không tìm thấy phiếu gia công.")
+        ensure_unchanged(request.data_stamp, [job])
         workflow = WorkflowBusiness()
         workflow.ensure_pending(job)
         access.ensure_approve(user, job)

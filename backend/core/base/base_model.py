@@ -1,10 +1,14 @@
 """Base classes for data models (``models/`` folder of every feature)."""
 
+import hashlib
+from collections.abc import Iterable
 from datetime import UTC, datetime
 from typing import Any, Self
 from uuid import uuid4
 
 from pydantic import BaseModel, ConfigDict, Field, PrivateAttr
+
+from backend.core.exceptions import StaleDataError
 
 
 def utc_now() -> datetime:
@@ -80,6 +84,21 @@ class BaseEntity(BaseSchema):
     def restored(self) -> Self:
         """A copy with the delete flag cleared."""
         return self.model_copy(update={"is_deleted": False, "deleted_at": None, "deleted_by": None})
+
+
+def stamp_of(rows: "Iterable[BaseEntity | None]") -> str:
+    """Short mark of the stored rows a form shows (never empty, also when nothing is stored yet). The response carries it
+    to the screen (``data_stamp``), the save request brings it back, ``ensure_unchanged`` compares."""
+    seen = sorted(f"{row.id}@{row.updated_at.isoformat()}" for row in rows if row is not None)
+    return hashlib.sha256("|".join(seen).encode()).hexdigest()[:16]
+
+
+def ensure_unchanged(stamp: str, rows: "Iterable[BaseEntity | None]") -> None:
+    """Raise ``StaleDataError`` when ``rows`` are not the ones the user had on screen (somebody saved in between).
+    Call it before writing, in a service whose ``exclusive`` names the repositories the rows come from.
+    An empty stamp (callers without a form: imports, jobs) is not checked."""
+    if stamp and stamp != stamp_of(rows):
+        raise StaleDataError()
 
 
 class BaseValueObject(BaseSchema):

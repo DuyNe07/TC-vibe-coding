@@ -1,6 +1,6 @@
 """UC-57 Khai báo mã kho nguyên liệu (đợt 2): nhóm giá / Không tính, loại hàng."""
 
-from backend.core.base import BaseService
+from backend.core.base import BaseService, ensure_unchanged
 from backend.features.yarn_costing.business.access_business import AccessBusiness
 from backend.features.yarn_costing.dto.material_dto import MaterialSaveResponse, SaveStockItemSettingsRequest
 from backend.features.yarn_costing.exceptions import YarnValidationError
@@ -22,6 +22,7 @@ class SaveStockItemSettingsService(BaseService[SaveStockItemSettingsRequest, Mat
         access = AccessBusiness()
         access.ensure_material_access(self.current_user, USE_CASE)
         repo = StockItemSettingRepository()
+        ensure_unchanged(request.data_stamp, repo.list_all())
         existing = repo.by_code()
         group_ids = {g.id for g in MaterialPriceGroupRepository().list_all()}
         label = access.user_label(self.current_user)

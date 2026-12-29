@@ -186,6 +186,7 @@ class TaskDetailBuilder(BaseBuilder[TaskDetailResponse]):
         removable: set[str],
         web: set[str],
         email: TaskEmailView | None = None,
+        steps_stamp: str = "",
     ) -> None:
         self.options = options
         self.task = task
@@ -200,6 +201,7 @@ class TaskDetailBuilder(BaseBuilder[TaskDetailResponse]):
         self.removable = removable
         self.web = web
         self.email = email
+        self.steps_stamp = steps_stamp
 
     def build(self) -> TaskDetailResponse:
         return TaskDetailResponse(
@@ -210,6 +212,7 @@ class TaskDetailBuilder(BaseBuilder[TaskDetailResponse]):
             can_edit_steps=self.can_edit_steps,
             steps=[StepDTO(**s.model_dump()) for s in self.steps],
             unplanned_hours=self.unplanned_hours,
+            steps_stamp=self.steps_stamp,
             email=TaskEmailBuilder(self.email).build() if self.email else None,
             notes=[
                 NoteDTO(author=n.author, written_at=n.written_at, content=n.content, is_auto=n.is_auto)

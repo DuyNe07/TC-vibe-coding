@@ -15,6 +15,8 @@ class AppError(Exception):
 
     code: ClassVar[str] = "APP_ERROR"
     default_message: ClassVar[str] = "Have an error in app."
+    # an action that was refused AFTER it stored the typed values tells the form its new ``data_stamp`` (stamp_of)
+    data_stamp: str = ""
 
     def __init__(self, message: str | None = None, *, details: Any = None) -> None:
         self.message = message or self.default_message

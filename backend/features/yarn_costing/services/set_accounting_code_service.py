@@ -2,7 +2,7 @@
 
 from datetime import date
 
-from backend.core.base import BaseService, utc_now
+from backend.core.base import BaseService, ensure_unchanged, utc_now
 from backend.features.yarn_costing.builders.dto_builders import line_dto
 from backend.features.yarn_costing.business.access_business import AccessBusiness
 from backend.features.yarn_costing.business.costing_business import CostingBusiness
@@ -32,6 +32,7 @@ class SetAccountingCodeService(BaseService[SetAccountingCodeRequest, PriceLineRe
         yarn = next((y for y in yarns if y.line(request.line_code) is not None), None)
         if yarn is None:
             raise YarnNotFoundError(f"Không tìm thấy dòng {request.line_code}.")
+        ensure_unchanged(request.data_stamp, [yarn])
         self.access.ensure_allowed(self.current_user, "UC-28", yarn.factory_code.value)
         code = request.accounting_code.strip()
         self.master.require(len(code) <= ACCOUNTING_CODE_MAX, "Mã kế toán tối đa 100 ký tự.")

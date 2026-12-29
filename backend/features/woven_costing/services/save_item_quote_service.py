@@ -3,7 +3,7 @@
 
 from datetime import date
 
-from backend.core.base import BaseService
+from backend.core.base import BaseService, ensure_unchanged
 from backend.features.woven_costing.builders.quote_builders import ItemQuoteResponseBuilder, item_values
 from backend.features.woven_costing.business.access_business import AccessBusiness
 from backend.features.woven_costing.business.chemical_price_business import ChemicalPriceBusiness
@@ -41,6 +41,7 @@ class SaveItemQuoteService(BaseService[ItemQuoteRequest, ItemQuoteResponse]):
         if request.quote.id and stored is None:
             raise CostsheetNotFoundError("Không tìm thấy báo giá từng mặt hàng.")
         if stored is not None:
+            ensure_unchanged(request.data_stamp, [stored])
             versions = repository.versions(stored.item_quote_no)
             if versions and versions[-1].id != stored.id:
                 raise CostsheetNotFoundError(

@@ -56,8 +56,14 @@ class NormParameterPage(WovenPage):
         feature = gateway.open(WovenCostingController)
         is_so = has_any(RoleCode.SO.value)
         tabs = st.tabs(
-            ["Bộ định mức", "Tham số chung", "Hệ số theo mã hàng", "Hệ số theo khách hàng", "Ngày lễ",
-             "Quy trình ngành"],
+            [
+                "Bộ định mức",
+                "Tham số chung",
+                "Hệ số theo mã hàng",
+                "Hệ số theo khách hàng",
+                "Ngày lễ",
+                "Quy trình ngành",
+            ],
             key=self.key("tabs"),
             on_change="rerun",
         )
@@ -287,6 +293,7 @@ class NormParameterPage(WovenPage):
                     lambda: feature.save_fabric_factor(
                         SaveFabricFactorRequest(
                             id=factor.id if factor else None,
+                            data_stamp=factor.data_stamp if factor else "",
                             tcfno=(tcfno or "").strip(),
                             stage=stage,
                             cost_item=item,

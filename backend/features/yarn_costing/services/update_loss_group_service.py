@@ -2,7 +2,7 @@
 
 from datetime import date
 
-from backend.core.base import BaseService, utc_now
+from backend.core.base import BaseService, ensure_unchanged, utc_now
 from backend.features.yarn_costing.builders.dto_builders import loss_group_dto
 from backend.features.yarn_costing.business.access_business import AccessBusiness
 from backend.features.yarn_costing.business.display_business import format_percent
@@ -37,6 +37,7 @@ class UpdateLossGroupService(BaseService[UpdateLossGroupRequest, LossGroupSaveRe
         current = data.loss_groups.get(request.group_key)
         if current is None:
             raise YarnNotFoundError(f"Không tìm thấy nhóm tiêu hao '{request.group_key}' ở xưởng {factory.value}.")
+        ensure_unchanged(request.data_stamp, [current])
         yarn_repo = YarnRepository()
         yarns = yarn_repo.list_all()
         groups = list(data.loss_groups.values())

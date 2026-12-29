@@ -93,6 +93,7 @@ def recurring_window(window: Window, feature: SoTasksController, options: FormOp
         return
     request = SaveRecurringRequest(
         recurring_id=item.id if item else None,
+        data_stamp=item.data_stamp if item else "",
         title=title,
         description=description,
         assignee_id=assignee_id,

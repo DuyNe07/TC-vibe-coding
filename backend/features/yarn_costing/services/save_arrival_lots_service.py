@@ -1,6 +1,6 @@
 """UC-61 Sửa lô hàng sắp về (đợt 2, BR-90, BR-91): thêm / sửa / xoá (cờ xoá) trên bảng."""
 
-from backend.core.base import BaseService
+from backend.core.base import BaseService, ensure_unchanged
 from backend.features.yarn_costing.business.access_business import AccessBusiness
 from backend.features.yarn_costing.business.material_stock_business import MaterialStockBusiness
 from backend.features.yarn_costing.dto.material_dto import MaterialSaveResponse, SaveArrivalLotsRequest
@@ -23,6 +23,7 @@ class SaveArrivalLotsService(BaseService[SaveArrivalLotsRequest, MaterialSaveRes
         access.ensure_material_access(self.current_user, USE_CASE)
         business = MaterialStockBusiness()
         repo = ArrivalLotRepository()
+        ensure_unchanged(request.data_stamp, repo.list_all())
         label = access.user_label(self.current_user)
         added, edited = [], []
         for index, row in enumerate(request.rows, start=1):

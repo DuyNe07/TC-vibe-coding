@@ -3,7 +3,7 @@
 from datetime import date
 from typing import Any
 
-from backend.core.base import BaseService, utc_now
+from backend.core.base import BaseService, ensure_unchanged, stamp_of, utc_now
 from backend.features.woven_costing.builders.costsheet_input_builder import CostsheetInputBuilder
 from backend.features.woven_costing.builders.costsheet_response_builder import CostsheetResponseBuilder
 from backend.features.woven_costing.business.access_business import AccessBusiness
@@ -50,6 +50,7 @@ class SubmitCostsheetService(BaseService[CostsheetActionRequest, CostsheetRespon
         sheet = self.repository.get(request.costsheet_id)
         if sheet is None:
             raise CostsheetNotFoundError("Không tìm thấy costsheet.")
+        ensure_unchanged(request.data_stamp, [sheet])
         access.ensure_owner(user, sheet)
         workflow = WorkflowBusiness()
         workflow.ensure_editable(sheet)
@@ -83,7 +84,9 @@ class SubmitCostsheetService(BaseService[CostsheetActionRequest, CostsheetRespon
         if errors:
             self.repository.update(sheet)
             self.logger.info("UC-20 %s blocked: %s", sheet.label, errors)
-            raise CostsheetValidationError("Chưa gửi duyệt được:\n" + "\n".join(errors), details=errors)
+            refused = CostsheetValidationError("Chưa gửi duyệt được:\n" + "\n".join(errors), details=errors)
+            refused.data_stamp = stamp_of([sheet])
+            raise refused
         versions = self.repository.versions(sheet.costsheet_no)
         auto = workflow.auto_approves(sheet, versions)
         history = CostsheetHistoryRepository()

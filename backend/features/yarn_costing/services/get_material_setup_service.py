@@ -1,6 +1,6 @@
 """UC-55 / UC-57 (đợt 2): nhóm giá nguyên liệu và khai báo mã kho (dữ liệu của thẻ Khai báo)."""
 
-from backend.core.base import BaseService
+from backend.core.base import BaseService, stamp_of
 from backend.features.yarn_costing.builders.material_dto_builders import group_dto, group_options
 from backend.features.yarn_costing.business.access_business import AccessBusiness
 from backend.features.yarn_costing.business.material_stock_business import MaterialStockBusiness
@@ -72,4 +72,6 @@ class GetMaterialSetupService(BaseService[GetMaterialSetupRequest, MaterialSetup
                 for r in sorted(rules, key=lambda r: r.suffix)
             ],
             unknown_suffix_count=sum(1 for i in items if i.suffix_note),
+            suffix_stamp=stamp_of(rules),
+            items_stamp=stamp_of(settings),
         )

@@ -1,6 +1,6 @@
 """UC-111 Quản lý hệ số theo khách hàng (thêm / sửa / ngừng dùng, không xóa hẳn; 2026-12-25, BR-225)."""
 
-from backend.core.base import BaseService
+from backend.core.base import BaseService, ensure_unchanged
 from backend.features.woven_costing.business.access_business import AccessBusiness
 from backend.features.woven_costing.business.customer_factor_business import CustomerFactorBusiness
 from backend.features.woven_costing.dto.common_dto import MessageResponse
@@ -20,13 +20,15 @@ class SaveCustomerFactorsService(BaseService[SaveCustomerFactorsRequest, Message
         AccessBusiness().ensure_use_case(self.current_user, "UC-111")
         business = CustomerFactorBusiness()
         stored = self.repository.get_or_raise(request.id) if request.id else None
+        if stored is not None:
+            ensure_unchanged(request.data_stamp, [stored])
         found = CustomerRepository().get(request.customer_id) if request.customer_id else None
         customer = business.ensure_customer(found, stored)
         # the materials already stored stay accepted when a newer norm set no longer has them
         known = [n.material for s in NormSetRepository().list_with_seed() for n in s.tables.size_norms]
         lines = [(x.stage, x.cost_item, x.multiplier, x.size_materials, x.max_ends) for x in request.lines]
         business.ensure_lines(len(request.sale_forms), lines, known)
-        values = request.model_dump(exclude={"id", "lines"}) | {
+        values = request.model_dump(exclude={"id", "lines", "data_stamp"}) | {
             "lines": [CustomerFactorLine(**x.model_dump()) for x in request.lines]
         }
         wanted = stored.model_copy(update=values) if stored else CustomerFactorTable(**values)

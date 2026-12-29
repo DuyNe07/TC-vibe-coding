@@ -2,7 +2,7 @@
 
 from datetime import date
 
-from backend.core.base import BaseService
+from backend.core.base import BaseService, stamp_of
 from backend.features.yarn_costing.builders.dto_builders import (
     exchange_rate_dto,
     factory_dto,
@@ -62,6 +62,7 @@ class GetReferenceDataService(BaseService[GetReferenceDataRequest, ReferenceData
             recovery += [recovery_row(r) for r in RecoveryRateRepository().for_factory(f.value)]
             routes += [route_row(r) for r in ProcessRouteRepository().for_factory(f.value)]
         rates = ExchangeRateRepository().list_ordered()
+        settings = SettingsRepository().get_settings()
         current_rate = self.costing.current_exchange_rate(rates, date.today())
         warnings: list[str] = []
         try:
@@ -87,7 +88,14 @@ class GetReferenceDataService(BaseService[GetReferenceDataRequest, ReferenceData
             routes=routes,
             exchange_rates=[exchange_rate_dto(r) for r in rates],
             current_exchange_rate=exchange_rate_dto(current_rate) if current_rate else None,
-            trial_factor=SettingsRepository().get_settings().trial_factor,
+            trial_factor=settings.trial_factor,
             yarn_groups=yarn_groups,
             data_warnings=warnings,
+            data_stamps={
+                "stages": stamp_of(s for f in factories for s in stage_repo.for_factory(f.value)),
+                "packaging": stamp_of(p for f in factories for p in packaging_repo.for_factory(f.value)),
+                "recovery": stamp_of(r for f in factories for r in RecoveryRateRepository().for_factory(f.value)),
+                "routes": stamp_of(r for f in factories for r in ProcessRouteRepository().for_factory(f.value)),
+                "settings": stamp_of([settings]),
+            },
         )

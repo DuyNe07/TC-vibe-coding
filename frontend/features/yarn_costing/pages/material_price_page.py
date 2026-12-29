@@ -328,6 +328,7 @@ class MaterialPricePage(BasePage):
             )
             current = next((g for g in setup.groups if selected and g.name == selected[0]["Tên"]), None)
             scope = current.id if current else "new"
+            stamp = self.state.opened_with(self.key(f"g_name.{scope}"), current.data_stamp) if current else ""
             st.markdown("**Sửa nhóm đang chọn**" if current else "**Thêm nhóm**")
             c1, c2, c3, c4 = st.columns([2, 1, 1, 2])
             name = c1.text_input(
@@ -353,7 +354,12 @@ class MaterialPricePage(BasePage):
                 "Ghi chú", value=current.note if current else "", max_chars=500, key=self.key(f"g_note.{scope}")
             )
             request = SavePriceGroupRequest(
-                group_id=current.id if current else None, name=name, kind=kind, origin=origin, note=note
+                group_id=current.id if current else None,
+                name=name,
+                kind=kind,
+                origin=origin,
+                note=note,
+                data_stamp=stamp,
             )
             b1, b2, _ = st.columns([1, 1, 3])
             if b1.button(
@@ -372,7 +378,11 @@ class MaterialPricePage(BasePage):
                     "Xác nhận xoá nhóm giá",
                     f"Xoá nhóm '{current.name}'? {current.code_count} mã kho đang gán sẽ trở về Chưa khai báo.",
                     "Xoá",
-                    lambda: feature.save_price_group(SavePriceGroupRequest(group_id=current.id, delete=True)).message,
+                    lambda: (
+                        feature.save_price_group(
+                            SavePriceGroupRequest(group_id=current.id, delete=True, data_stamp=stamp)
+                        ).message
+                    ),
                 )
             explain(why)
 
@@ -388,6 +398,7 @@ class MaterialPricePage(BasePage):
                 "(so đúng đuôi); đuôi chưa có trong bảng gợi ý Chung. Mã đã có không đổi."
             ),
         ):
+            stamp = self.state.opened_with(self.key("suffix_rules"), setup.suffix_stamp)
             edited = editable_table(
                 [{"Đuôi mã": r.suffix, "Loại hàng": r.market.value if r.market else None, "Ghi chú": r.note}
                  for r in setup.suffix_rules],
@@ -412,7 +423,10 @@ class MaterialPricePage(BasePage):
                     for r in edited
                     if any(r.get(c) for c in ("Đuôi mã", "Loại hàng", "Ghi chú"))  # dòng trống hoàn toàn: bỏ qua
                 ]
-                run_save(self.state, lambda: feature.save_suffix_rules(SaveSuffixRulesRequest(rows=rows)).message)
+                run_save(
+                    self.state,
+                    lambda: feature.save_suffix_rules(SaveSuffixRulesRequest(rows=rows, data_stamp=stamp)).message,
+                )
             explain(why)
 
     def _stock_items(self, feature: YarnCostingController, setup: MaterialSetupResponse) -> None:
@@ -434,6 +448,7 @@ class MaterialPricePage(BasePage):
             if not setup.stock_items:
                 empty_state("Chưa có mã kho nào. Tải file kho ở thẻ File kho.")
                 return
+            stamp = self.state.opened_with(self.key(f"items.{only_new}"), setup.items_stamp)
             edited = editable_table(
                 [
                     {
@@ -486,7 +501,11 @@ class MaterialPricePage(BasePage):
                 ]
                 run_save(
                     self.state,
-                    lambda: feature.save_stock_item_settings(SaveStockItemSettingsRequest(rows=rows)).message,
+                    lambda: (
+                        feature.save_stock_item_settings(
+                            SaveStockItemSettingsRequest(rows=rows, data_stamp=stamp)
+                        ).message
+                    ),
                 )
             explain(why)
 
@@ -498,6 +517,7 @@ class MaterialPricePage(BasePage):
             "Tháng", months, index=months.index(current_period()), format_func=month_text, key=self.key("m_period")
         )
         data = feature.get_monthly_setting(GetMonthlySettingRequest(period=period))
+        stamp = self.state.opened_with(self.key(f"m_factor.{period}"), data.data_stamp)
         if data.saved:
             st.caption(f"Đã lưu{' bởi ' + data.updated_by if data.updated_by else ''}.")
         elif data.copied_from:
@@ -601,6 +621,7 @@ class MaterialPricePage(BasePage):
         ):
             request = SaveMonthlySettingRequest(
                 period=period,
+                data_stamp=stamp,
                 norm_factor=dec(factor) / HUNDRED,
                 default_fi=dec(fi),
                 cotton_plan_note=plan_note,

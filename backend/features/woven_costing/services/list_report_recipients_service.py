@@ -1,6 +1,6 @@
 """UC-112 "Người nhận báo cáo doanh thu": the list of every department and the people to choose from (SO, BR-226)."""
 
-from backend.core.base import BaseService, EmptyRequest
+from backend.core.base import BaseService, EmptyRequest, stamp_of
 from backend.features.woven_costing.business.access_business import AccessBusiness
 from backend.features.woven_costing.business.revenue_recipient_business import RevenueRecipientBusiness
 from backend.features.woven_costing.dto.email_dto import (
@@ -27,6 +27,7 @@ class ListReportRecipientsService(BaseService[EmptyRequest, ReportRecipientSetti
                 department=department, configured=saved is not None, to_users=[u.lower() for u in shown.to_users],
                 to_addresses=shown.to_addresses, cc_users=shown.cc_users, cc_addresses=shown.cc_addresses,
                 updated_by_name=shown.updated_by_name, updated_at=saved.updated_at if saved else None,
+                data_stamp=stamp_of([saved]),
             ))  # fmt: skip
         people = [RecipientPersonDTO(username=u.username.lower(), display_name=u.display_name,
                                      email=book.emails.get(u.username.lower(), "")) for u in book.users]  # fmt: skip

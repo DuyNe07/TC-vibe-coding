@@ -1,6 +1,6 @@
 """UC-13 Sửa khách hàng."""
 
-from backend.core.base import BaseService
+from backend.core.base import BaseService, ensure_unchanged
 from backend.features.woven_costing.business.access_business import AccessBusiness
 from backend.features.woven_costing.business.customer_business import CustomerBusiness
 from backend.features.woven_costing.dto.common_dto import MessageResponse
@@ -23,6 +23,7 @@ class UpdateCustomerService(BaseService[UpdateCustomerRequest, MessageResponse])
         AccessBusiness().ensure_use_case(self.current_user, "UC-13")
         business = CustomerBusiness()
         stored = self.repository.get_or_raise(request.id)
+        ensure_unchanged(request.data_stamp, [stored])
         customers = self.repository.list_all()
         name = business.clean_name(request.name)
         code = request.customer_code.strip().upper()

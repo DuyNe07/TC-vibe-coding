@@ -27,9 +27,4 @@ class SettingsRepository(YarnSqlRepository[CostingSettings]):
     legacy_file = "settings.json"
 
     def get_settings(self) -> CostingSettings:
-        items = self.list_all()
-        if items:
-            return items[0]
-        settings = CostingSettings(trial_factor=SEED_TRIAL_FACTOR)
-        self.add(settings)
-        return settings
+        return self.seed_once(lambda: [CostingSettings(trial_factor=SEED_TRIAL_FACTOR)])[0]

@@ -107,10 +107,13 @@ class NameCheckResponse(BaseResponseDTO):
     pending: list[PendingWordDTO] = []
     groups: list[NamePartDTO] = []
     keywords: list[NamePartDTO] = []
+    words_stamp: str = ""  # each table goes back with its own save request
+    parts_stamp: str = ""
 
 
 class SaveNameDictionaryRequest(BaseRequestDTO):
     words: list[NameWordDTO] = []  # the whole table as edited (missing rows = deleted)
+    data_stamp: str = ""  # stored version the form was opened with; refused when somebody else saved in between
 
 
 class ResolvePendingWordRequest(BaseRequestDTO):
@@ -127,6 +130,7 @@ class ResolvePendingResponse(BaseResponseDTO):
 
 class SaveNamePartsRequest(BaseRequestDTO):
     parts: list[NamePartDTO] = []  # both lists as edited (missing rows = deleted)
+    data_stamp: str = ""  # stored version the form was opened with; refused when somebody else saved in between
 
 
 # ---- UC-68 / UC-69 ----

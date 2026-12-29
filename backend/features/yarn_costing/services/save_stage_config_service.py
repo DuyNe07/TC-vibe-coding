@@ -1,6 +1,6 @@
 """UC-03 Sửa cấu hình công đoạn (+ tính lại toàn bộ xưởng)."""
 
-from backend.core.base import BaseService, utc_now
+from backend.core.base import BaseService, ensure_unchanged, utc_now
 from backend.features.yarn_costing.builders.dto_builders import batch_dto
 from backend.features.yarn_costing.business.access_business import AccessBusiness
 from backend.features.yarn_costing.business.master_business import MasterBusiness
@@ -31,6 +31,7 @@ class SaveStageConfigService(BaseService[SaveStageConfigRequest, RecalcResultRes
         self.access.ensure_allowed(self.current_user, "UC-03", factory.value)
         self.master.require_date_and_reason(request.effective_date, request.reason)
         old = {s.stage_code: s for s in self.repository.for_factory(factory.value)}
+        ensure_unchanged(request.data_stamp, old.values())
         rows = [r for r in request.rows if r.stage_code and r.stage_code.strip()]
         self.master.require(
             all(r.sequence is not None and r.sequence >= 1 for r in rows),

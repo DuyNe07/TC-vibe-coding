@@ -2,7 +2,7 @@
 
 from decimal import Decimal
 
-from backend.core.base import BaseBuilder
+from backend.core.base import BaseBuilder, stamp_of
 from backend.features.woven_costing.constants import NORM_GROUP_LISTS, NORM_SHEET_GROUPS, NORM_SHEET_TITLES
 from backend.features.woven_costing.dto.customer_factor_dto import CustomerFactorTableDTO
 from backend.features.woven_costing.dto.fabric_dto import FabricDetailDTO, FabricRowDTO, FabricYarnDTO
@@ -116,6 +116,7 @@ class FabricDetailBuilder(BaseBuilder[FabricDetailDTO]):
             tcfno=f.tcfno, tcfno_raw=f.tcfno_raw, sy_item=f.sy_item, fabric_name=f.fabric_name, structure=f.structure,
             fabric_kind=f.fabric_kind, tcfno_status=f.tcfno_status, created_date=f.created_date,
             in_charge=f.in_charge, source=f.source, remark=f.remark, updated_at=f.updated_at, updated_by=f.updated_by,
+            data_stamp=stamp_of([f]),
             yarns=[FabricYarnDTO(**y.model_dump()) for y in f.yarns], **f.specs.model_dump(),
         )  # fmt: skip
 
@@ -146,18 +147,24 @@ class MasterRowsBuilder(BaseBuilder[None]):
                                 updated_at=r.updated_at) for r in rates]  # fmt: skip
 
     def factors(self, factors: list[FabricFactor]) -> list[FabricFactorDTO]:
-        return [FabricFactorDTO(**f.model_dump(include=set(FabricFactorDTO.model_fields))) for f in factors]
+        return [
+            FabricFactorDTO(data_stamp=stamp_of([f]), **f.model_dump(include=set(FabricFactorDTO.model_fields)))
+            for f in factors
+        ]
 
     def customer_factors(self, factors: list[NamedCustomerFactors]) -> list[CustomerFactorTableDTO]:
         fields = {"id", "customer_id", "sale_forms", "effective_from", "lines", "active", "note"}
-        return [CustomerFactorTableDTO(customer_name=f.customer_name, **f.table.model_dump(include=fields))
+        return [CustomerFactorTableDTO(customer_name=f.customer_name, data_stamp=stamp_of([f.table]), **f.table.model_dump(include=fields))
                 for f in factors]  # fmt: skip
 
     def holidays(self, holidays: list[Holiday]) -> list[HolidayDTO]:
         return [HolidayDTO(date=h.date, name=h.name) for h in sorted(holidays, key=lambda h: h.date)]
 
     def customers(self, customers: list[Customer]) -> list[CustomerDTO]:
-        return [CustomerDTO(**c.model_dump(include=set(CustomerDTO.model_fields))) for c in customers]
+        return [
+            CustomerDTO(data_stamp=stamp_of([c]), **c.model_dump(include=set(CustomerDTO.model_fields)))
+            for c in customers
+        ]
 
     def norm_sets(self, sets: list[NormSet], current_code: str) -> list[NormSetRowDTO]:
         return [

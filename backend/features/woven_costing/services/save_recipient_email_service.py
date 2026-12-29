@@ -1,6 +1,6 @@
 """UC-90 / UC-91 save the e-mail address of a user (BR-153: SO for everybody, a user only his own)."""
 
-from backend.core.base import BaseService
+from backend.core.base import BaseService, ensure_unchanged
 from backend.features.woven_costing.business.access_business import AccessBusiness
 from backend.features.woven_costing.business.email_business import EmailBusiness
 from backend.features.woven_costing.dto.common_dto import MessageResponse
@@ -23,6 +23,7 @@ class SaveRecipientEmailService(BaseService[SaveRecipientEmailRequest, MessageRe
         business.ensure_own(access.roles(user), me, username)  # someone else's address: SO only (UC-90)
         repository = RecipientEmailRepository()
         found = repository.of(username)
+        ensure_unchanged(request.data_stamp, [found])
         name = next((u.display_name for u in app_users() if u.username.lower() == username.lower()),
                     found.display_name if found else username)  # fmt: skip
         if not request.email.strip():

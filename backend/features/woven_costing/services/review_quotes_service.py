@@ -4,7 +4,7 @@ approved answer of a quote request is written into the Sales document while it c
 from datetime import UTC, date, datetime
 from typing import Any
 
-from backend.core.base import BaseService
+from backend.core.base import BaseService, ensure_unchanged
 from backend.core.exceptions import AppError
 from backend.features.woven_costing.business.access_business import AccessBusiness
 from backend.features.woven_costing.business.chemical_quote_business import ChemicalQuoteBusiness
@@ -69,6 +69,7 @@ class ReviewQuotesService(BaseService[ReviewQuotesRequest, QuoteActionResponse])
         answered: list[QuoteRequest] = []
         chemical = request.target == QuoteTarget.CHEMICAL
         repository = ChemicalQuoteRepository() if chemical else ItemQuoteRepository()
+        ensure_unchanged(request.data_stamp, [repository.get(i) for i in request.quote_ids])
         for quote_id in request.quote_ids:
             quote = repository.get(quote_id)
             if quote is None:

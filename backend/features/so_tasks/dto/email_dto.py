@@ -72,6 +72,7 @@ class EmailTemplateDTO(BaseDTO):
     used_by: int
     preview_day: dt.date
     preview: FilledMailDTO
+    data_stamp: str = ""  # goes back with the save request
 
 
 class EmailTemplateInputDTO(BaseDTO):
@@ -83,6 +84,7 @@ class EmailTemplateInputDTO(BaseDTO):
     parts: list[MailPartDTO] = []
     reply_days: int = 1
     is_active: bool = True
+    data_stamp: str = ""  # stored version the form was opened with; refused when somebody else saved in between
 
 
 class EmailFieldDTO(BaseDTO):
@@ -110,6 +112,7 @@ class TaskEmailDTO(BaseDTO):
     preview: FilledMailDTO | None
     previous_by: str
     previous_at: dt.datetime | None
+    data_stamp: str = ""  # goes back with the save request
 
 
 class EmailActionDTO(BaseDTO):
@@ -124,3 +127,4 @@ class EmailActionDTO(BaseDTO):
     values: dict[str, str] = {}
     tables: dict[str, list[list[str]]] = {}
     links: dict[str, str] = {}
+    data_stamp: str = ""  # stored version the form was opened with; refused when somebody else saved in between

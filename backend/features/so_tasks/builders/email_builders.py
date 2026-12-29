@@ -1,6 +1,6 @@
 """Prepared mails -> what the screens show, and the content that is really sent."""
 
-from backend.core.base import BaseBuilder
+from backend.core.base import BaseBuilder, stamp_of
 from backend.core.mail import MailContent
 from backend.features.so_tasks.dto.email_dto import EmailFieldDTO, EmailTemplateDTO, TaskEmailDTO
 from backend.features.so_tasks.models.emails import FilledMail
@@ -34,7 +34,9 @@ class EmailTemplateBuilder(BaseBuilder[EmailTemplateDTO]):
     def build(self) -> EmailTemplateDTO:
         fields = {"id", "name", "to", "cc", "subject", "parts", "reply_days", "is_active", "created_by_name"}
         return EmailTemplateDTO(
-            **self.view.template.model_dump(include=fields), **self.view.model_dump(exclude={"template"})
+            **self.view.template.model_dump(include=fields),
+            **self.view.model_dump(exclude={"template"}),
+            data_stamp=stamp_of([self.view.template]),
         )
 
 

@@ -43,8 +43,10 @@ class RecipientEmailPage(WovenPage):
         )  # fmt: skip
         one = next((r for r in data.rows if picked and r.username == picked[0]["id"]), None)
         if one is not None:
+            box = self.key(f"email.{one.username}")
+            stamp = self.state.opened_with(box, one.data_stamp)
             email = st.text_input(f"Email của {one.display_name}", value=one.email, max_chars=254,
-                                  key=self.key(f"email.{one.username}"), placeholder="ten@thanhcong.com.vn")  # fmt: skip
+                                  key=box, placeholder="ten@thanhcong.com.vn")  # fmt: skip
             with st.container(horizontal=True, gap="small"):
                 save = st.button("Lưu email", type="primary", icon=":material/save:", key=self.key("save"))
                 delete = st.button(
@@ -52,7 +54,7 @@ class RecipientEmailPage(WovenPage):
                 )
             if save:
                 done = attempt(lambda: feature.save_recipient_email(
-                    SaveRecipientEmailRequest(username=one.username, email=email or "")))  # fmt: skip
+                    SaveRecipientEmailRequest(username=one.username, email=email or "", data_stamp=stamp)))  # fmt: skip
                 if done is not None:
                     set_flash(self.state, done.message)
                     st.rerun()
@@ -61,7 +63,7 @@ class RecipientEmailPage(WovenPage):
                     self.state, self.key("delete_dialog"), "Xoá email",
                     f"Xoá email {one.email} của {one.display_name}? Người này sẽ không nhận email của ứng dụng.", "Xoá",
                     lambda _: (feature.delete_recipient_email(
-                        DeleteRecipientEmailRequest(username=one.username)).message, ()),
+                        DeleteRecipientEmailRequest(username=one.username, data_stamp=stamp)).message, ()),
                 )  # fmt: skip
         with st.expander(f"Chưa có email ({len(missing)})", expanded=False):
             if missing:

@@ -139,6 +139,7 @@ def fabric_dialog(page: BasePage, feature: WovenCostingController, detail: Fabri
                 lambda: feature.save_fabric(
                     SaveFabricRequest(
                         is_new=detail is None,
+                        data_stamp=detail.data_stamp if detail else "",
                         tcfno=(tcfno or "").strip(),
                         fabric_name=(name or "").strip(),
                         remark=(remark or "").strip(),
@@ -180,6 +181,7 @@ def override_dialog(page: BasePage, feature: WovenCostingController, working: Co
                 lambda: feature.update_fabric_override(
                     UpdateFabricOverrideRequest(
                         costsheet_id=working.id,
+                        data_stamp=working.data_stamp,
                         specs=FabricSpecsDTO(**specs, warping_loss_rate=from_pct(warping)),
                         yarns=[FabricYarnDTO(**y) for y in yarns],
                     )

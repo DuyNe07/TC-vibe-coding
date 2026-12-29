@@ -5,7 +5,7 @@ import datetime as dt
 from collections.abc import Sequence
 from uuid import uuid4
 
-from backend.core.base import BaseService, exclusive_on
+from backend.core.base import BaseService, ensure_unchanged, exclusive_on
 from backend.core.mail import AppMailer, MailMessage, SendAs
 from backend.features.so_tasks.builders.email_builders import MailContentBuilder
 from backend.features.so_tasks.builders.task_builders import TaskValuesBuilder
@@ -50,6 +50,8 @@ class UpdateTaskService(BaseService[UpdateTaskRequest, MessageResponse]):
         board = BoardBusiness(load_workspace(), self.current_user, self.today)
         business = TaskEditBusiness(board)
         task = board.task_or_raise(request.task_id)
+        ensure_unchanged(request.data_stamp, [task])
+        ensure_unchanged(request.steps_stamp, board.steps_of(task.id))
         values = business.settled(task, TaskValuesBuilder(request).build())
         changed = business.changed(task, values)
         steps = StepChanges(
@@ -97,10 +99,11 @@ class UpdateTaskService(BaseService[UpdateTaskRequest, MessageResponse]):
         now = moment_on(self.today)
         email = business.current(step)
         EmailSentRule().check((email, now.tzinfo))
+        ensure_unchanged(asked.data_stamp, [board.emails.get(step.email_id)])
         if asked.action == EmailAction.RESET:
             PeriodEmailRepository().save(business.reset(email))
             return MessageResponse(message="Đã lấy lại nội dung của mẫu.", count=1)
-        typed = asked.model_dump(exclude={"action", "confirmed", "parts"})
+        typed = asked.model_dump(exclude={"action", "confirmed", "parts", "data_stamp"})
         parts = [MailPart(**p.model_dump(exclude_none=True)) for p in asked.parts]
         email = business.typed(email, EmailTyped(**typed, parts=parts))
         if asked.action == EmailAction.DRAFT:

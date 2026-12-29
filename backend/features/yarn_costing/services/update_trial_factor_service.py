@@ -1,6 +1,6 @@
 """UC-09 Cập nhật hệ số thí nghiệm (cập nhật dòng thí nghiệm của cả hai xưởng)."""
 
-from backend.core.base import BaseService
+from backend.core.base import BaseService, ensure_unchanged
 from backend.features.yarn_costing.builders.dto_builders import batch_dto
 from backend.features.yarn_costing.business.access_business import AccessBusiness
 from backend.features.yarn_costing.business.master_business import MasterBusiness
@@ -40,6 +40,7 @@ class UpdateTrialFactorService(BaseService[UpdateTrialFactorRequest, RecalcResul
         self.master.ensure_positive(request.trial_factor, "Hệ số thí nghiệm phải lớn hơn 0.")
         self.master.require_date_and_reason(request.effective_date, request.reason)
         settings = self.repository.get_settings()
+        ensure_unchanged(request.data_stamp, [settings])
         old_factor, new_factor = settings.trial_factor, request.trial_factor
         self.repository.update(
             settings.model_copy(

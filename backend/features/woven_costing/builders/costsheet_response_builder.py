@@ -2,7 +2,7 @@
 
 from decimal import Decimal
 
-from backend.core.base import BaseBuilder
+from backend.core.base import BaseBuilder, stamp_of
 from backend.features.woven_costing.builders.demand_chain_builder import DemandChainBuilder, warning_section
 from backend.features.woven_costing.builders.parameter_builders import parameter_rows
 from backend.features.woven_costing.dto.common_dto import WarningDTO
@@ -135,6 +135,7 @@ class CostsheetResponseBuilder(BaseBuilder[CostsheetResponse]):
         message: str = "",
         auto_approved: bool = False,
         saved: bool = True,
+        data_stamp: str = "",  # UC-16: the version the user opened, when the results are not saved
     ) -> None:
         self.sheet = sheet
         self.defaults = view.defaults
@@ -146,6 +147,7 @@ class CostsheetResponseBuilder(BaseBuilder[CostsheetResponse]):
         self.message = message
         self.auto_approved = auto_approved
         self.saved = saved
+        self.data_stamp = data_stamp
 
     def fabric(self) -> FabricSnapshotDTO:
         snap = self.sheet.fabric_snapshot
@@ -240,6 +242,7 @@ class CostsheetResponseBuilder(BaseBuilder[CostsheetResponse]):
         ]
         return CostsheetResponse(
             id=s.id,
+            data_stamp=self.data_stamp or stamp_of([s]),
             costsheet_no=s.costsheet_no,
             version=s.version,
             status=s.status,

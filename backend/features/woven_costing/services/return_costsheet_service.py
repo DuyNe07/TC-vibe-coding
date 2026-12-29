@@ -2,7 +2,7 @@
 
 from typing import Any
 
-from backend.core.base import BaseService
+from backend.core.base import BaseService, ensure_unchanged
 from backend.features.woven_costing.builders.costsheet_response_builder import CostsheetResponseBuilder
 from backend.features.woven_costing.business.access_business import AccessBusiness
 from backend.features.woven_costing.business.costsheet_business import CostsheetBusiness
@@ -34,6 +34,7 @@ class ReturnCostsheetService(BaseService[CostsheetActionRequest, CostsheetRespon
         sheet = self.repository.get(request.costsheet_id)
         if sheet is None:
             raise CostsheetNotFoundError("Không tìm thấy costsheet.")
+        ensure_unchanged(request.data_stamp, [sheet])
         workflow = WorkflowBusiness()
         workflow.ensure_pending(sheet)
         access.ensure_approve(user, sheet)

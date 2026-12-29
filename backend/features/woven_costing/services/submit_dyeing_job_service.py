@@ -2,7 +2,8 @@
 
 from typing import Any
 
-from backend.core.base import BaseService
+from backend.core.base import BaseService, ensure_unchanged, stamp_of
+from backend.core.exceptions import AppError
 from backend.features.woven_costing.builders.dyeing_job_builders import DyeingJobResponseBuilder, apply_input
 from backend.features.woven_costing.business.access_business import AccessBusiness
 from backend.features.woven_costing.business.dyeing_job_business import DyeingJobBusiness
@@ -34,6 +35,7 @@ class SubmitDyeingJobService(BaseService[DyeingJobActionRequest, DyeingJobRespon
         job = self.repository.get(request.job_id)
         if job is None:
             raise CostsheetNotFoundError("Không tìm thấy phiếu gia công.")
+        ensure_unchanged(request.data_stamp, [job])
         access.ensure_owner(user, job)
         business = DyeingJobBusiness()
         business.ensure_editable(job)
@@ -41,14 +43,18 @@ class SubmitDyeingJobService(BaseService[DyeingJobActionRequest, DyeingJobRespon
             job = apply_input(job, request.input)
         business.check_lines(job.lines)
         job = self.repository.update(business.recalculate(job, load_costing_data("")))
-        business.ensure_submittable(job)  # BR-98 (the typed cells stay saved)
-        if job.dye_plant == DyePlant.TCDN:  # 2026-12-03 phase 2: BR-142 / BR-143 reasons, BR-144 open requests
-            picks = QuotePickBusiness()
-            errors = [f"Dòng {n}: {e}" for n, line in enumerate(job.lines, start=1)
-                      for e in picks.job_reason_errors(line.quoted_items, line.tcdn_dyeing, line.item_quote)]  # fmt: skip
-            errors += QuoteRequestBusiness().open_errors(QuoteRequestRepository().of_document(job.id), job.id)
-            if errors:
-                raise CostsheetValidationError("Chưa gửi duyệt được:\n" + "\n".join(errors), details=errors)
+        try:
+            business.ensure_submittable(job)  # BR-98 (the typed cells stay saved)
+            if job.dye_plant == DyePlant.TCDN:  # 2026-12-03 phase 2: BR-142 / BR-143 reasons, BR-144 open requests
+                picks = QuotePickBusiness()
+                errors = [f"Dòng {n}: {e}" for n, line in enumerate(job.lines, start=1)
+                          for e in picks.job_reason_errors(line.quoted_items, line.tcdn_dyeing, line.item_quote)]  # fmt: skip
+                errors += QuoteRequestBusiness().open_errors(QuoteRequestRepository().of_document(job.id), job.id)
+                if errors:
+                    raise CostsheetValidationError("Chưa gửi duyệt được:\n" + "\n".join(errors), details=errors)
+        except AppError as refused:
+            refused.data_stamp = stamp_of([job])
+            raise
         WorkflowBusiness().ensure_transition(job, CostsheetStatus.CHO_DUYET)
         job = self.repository.update(job.model_copy(update={"status": CostsheetStatus.CHO_DUYET}))
         approver = "Phòng SO" if job.team == SO_TEAM else f"trưởng team {job.team}"  # BR-53

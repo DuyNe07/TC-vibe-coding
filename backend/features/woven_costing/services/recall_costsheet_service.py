@@ -1,6 +1,6 @@
 """UC-49 Rút lại costsheet đang chờ duyệt (2026-11-30)."""
 
-from backend.core.base import BaseService
+from backend.core.base import BaseService, ensure_unchanged
 from backend.features.woven_costing.builders.costsheet_response_builder import CostsheetResponseBuilder
 from backend.features.woven_costing.business.access_business import AccessBusiness
 from backend.features.woven_costing.business.costsheet_business import CostsheetBusiness
@@ -29,6 +29,7 @@ class RecallCostsheetService(BaseService[CostsheetActionRequest, CostsheetRespon
         sheet = self.repository.get(request.costsheet_id)
         if sheet is None:
             raise CostsheetNotFoundError("Không tìm thấy costsheet.")
+        ensure_unchanged(request.data_stamp, [sheet])
         workflow = WorkflowBusiness()
         workflow.ensure_recall(sheet, access.can_edit(user, sheet))
         reason = workflow.recall_reason(request.reason)

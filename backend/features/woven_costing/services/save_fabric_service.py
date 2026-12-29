@@ -2,7 +2,7 @@
 
 from decimal import Decimal
 
-from backend.core.base import BaseService
+from backend.core.base import BaseService, ensure_unchanged
 from backend.core.exceptions import ConflictError, NotFoundError
 from backend.features.woven_costing.business.access_business import AccessBusiness
 from backend.features.woven_costing.business.fabric_business import FabricBusiness
@@ -87,6 +87,7 @@ class SaveFabricService(BaseService[SaveFabricRequest, SaveFabricResponse]):
         else:
             if stored is None:
                 raise NotFoundError(f"Mã vải {code} chưa có trong dữ liệu gốc.")
+            ensure_unchanged(request.data_stamp, [stored])
             kept = {k: getattr(stored.specs, k) for k in FabricSpecs.model_fields if "shrink" in k}
             fabric = stored.model_copy(
                 update={

@@ -12,6 +12,7 @@ from typing import Any
 
 import streamlit as st
 
+from backend.core.exceptions import StaleDataError
 from frontend.core.base_page import BasePage
 from frontend.core.components import editable_table
 
@@ -83,7 +84,7 @@ def rows_to_save(table: EditTable, *, keep_removed: bool) -> list[Row]:
     """Stored rows in their order, then the new ones, so that "Dòng 2" of an error is the row the user sees.
 
     ``keep_removed``: a stored row taken off the table is sent unchanged (it cannot be deleted here); otherwise it is
-    left out, and rows a colleague added meanwhile are kept.
+    left out, and rows a colleague added meanwhile are kept. ``StaleDataError`` when a colleague changed the same cell.
     """
     now = {row[ID]: row for row in table.now}
     shown = {row[ID]: row for row in table.shown if row.get(ID)}
@@ -94,6 +95,12 @@ def rows_to_save(table: EditTable, *, keep_removed: bool) -> list[Row]:
             if keep_removed:
                 result.append(stored or {})
             continue
+        if stored is not None and any(
+            typed.get(column) not in (given[column], stored.get(column)) and stored.get(column) != given[column]
+            for column in given
+            if column != LINE
+        ):
+            raise StaleDataError()  # the same cell was changed by a colleague meanwhile, to something else
         changed = {column: typed.get(column) for column in given if typed.get(column) != given[column]}
         if stored is None and not changed:
             result.append({})  # gone meanwhile: an empty row is ignored and keeps the numbers right

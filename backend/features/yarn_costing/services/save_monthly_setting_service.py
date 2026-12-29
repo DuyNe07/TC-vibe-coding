@@ -2,7 +2,7 @@
 
 import re
 
-from backend.core.base import BaseService
+from backend.core.base import BaseService, ensure_unchanged
 from backend.features.yarn_costing.business.access_business import AccessBusiness
 from backend.features.yarn_costing.business.material_price_business import MaterialPriceBusiness, month_text
 from backend.features.yarn_costing.dto.material_dto import MaterialSaveResponse, SaveMonthlySettingRequest
@@ -57,6 +57,7 @@ class SaveMonthlySettingService(BaseService[SaveMonthlySettingRequest, MaterialS
         )
         repo = MonthlyMaterialSettingRepository()
         current = repo.for_period(request.period)
+        ensure_unchanged(request.data_stamp, [current])
         all_settings = repo.list_all()
         previous = MaterialPriceBusiness().latest_before(request.period, all_settings)
         label = access.user_label(self.current_user)

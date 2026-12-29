@@ -2,7 +2,7 @@
 
 from datetime import date
 
-from backend.core.base import BaseService, utc_now
+from backend.core.base import BaseService, ensure_unchanged, utc_now
 from backend.features.yarn_costing.builders.dto_builders import components_from_rows
 from backend.features.yarn_costing.builders.pricing_result_builder import PricingResultBuilder
 from backend.features.yarn_costing.business.access_business import AccessBusiness
@@ -38,6 +38,8 @@ class CorrectYarnNsmService(BaseService[CorrectYarnNsmRequest, PricingResultResp
         yarn = next((y for y in yarns if y.yarn_code == request.yarn_code), None)
         if yarn is None:
             raise YarnNotFoundError(f"Không tìm thấy mã {request.yarn_code}.")
+        if request.save:
+            ensure_unchanged(request.data_stamp, [yarn])
         self.access.ensure_allowed(self.current_user, "UC-23", yarn.factory_code.value)
         self.pricing.ensure_status(yarn)
         data = load_factory_data(yarn.factory_code)

@@ -1,6 +1,6 @@
 """UC-24: save the Fac 1 line table; Fac 1 data before 07/07/2026 uses it at once."""
 
-from backend.core.base import BaseService
+from backend.core.base import BaseService, ensure_unchanged
 from backend.features.sewing_productivity.business.access_rules import AccessBusiness
 from backend.features.sewing_productivity.business.record_sync import rows_to_write
 from backend.features.sewing_productivity.business.settings_business import SettingsBusiness
@@ -22,6 +22,7 @@ class SaveLineMappingsService(BaseService[SaveLineMappingsRequest, SaveCatalogRe
         values = self.settings.catalog_pairs([(row.old_line, row.new_line) for row in request.rows], lines_only=True)
         self.settings.ensure_catalog(values)
         self.repository.list_seeded()
+        ensure_unchanged(request.data_stamp, self.repository.list_all())
         writes = rows_to_write(
             self.repository.list_all(),
             self.repository.list_deleted(),

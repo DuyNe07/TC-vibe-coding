@@ -1,6 +1,6 @@
 """UC-22: save the product groups; every report uses them at once."""
 
-from backend.core.base import BaseService
+from backend.core.base import BaseService, ensure_unchanged
 from backend.features.sewing_productivity.business.access_rules import AccessBusiness
 from backend.features.sewing_productivity.business.record_sync import rows_to_write
 from backend.features.sewing_productivity.business.settings_business import SettingsBusiness
@@ -22,6 +22,7 @@ class SaveProductGroupsService(BaseService[SaveProductGroupsRequest, SaveCatalog
         values = self.settings.catalog_pairs([(row.product_name, row.product_group) for row in request.rows])
         self.settings.ensure_catalog(values)
         self.repository.list_seeded()
+        ensure_unchanged(request.data_stamp, self.repository.list_all())
         writes = rows_to_write(
             self.repository.list_all(),
             self.repository.list_deleted(),

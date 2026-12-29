@@ -2,7 +2,7 @@
 
 import datetime as dt
 
-from backend.core.base import BaseService
+from backend.core.base import BaseService, stamp_of
 from backend.features.so_tasks.builders.list_builders import ProjectsResponseBuilder
 from backend.features.so_tasks.business.board_business import BoardBusiness
 from backend.features.so_tasks.business.project_business import ProjectBusiness
@@ -28,4 +28,5 @@ class GetProjectsService(BaseService[GetProjectsRequest, ProjectsResponse]):
             board.views(business.tasks_of(selected)) if selected else [],
             business.timeline(selected, request.first_week) if selected else None,
             board.risks(business.tasks_of(selected)) if selected else [],
+            stamp_of(business.tasks_of(selected)) if selected else "",
         ).build()

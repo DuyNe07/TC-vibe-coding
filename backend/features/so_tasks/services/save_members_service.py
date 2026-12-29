@@ -3,7 +3,7 @@
 import datetime as dt
 from collections import Counter
 
-from backend.core.base import BaseService
+from backend.core.base import BaseService, ensure_unchanged
 from backend.features.so_tasks.business.board_business import BoardBusiness
 from backend.features.so_tasks.business.settings_business import MemberBusiness
 from backend.features.so_tasks.dto.common_dto import MessageResponse
@@ -23,6 +23,7 @@ class SaveMembersService(BaseService[SaveMembersRequest, MessageResponse]):
     def execute(self, request: SaveMembersRequest) -> MessageResponse:
         board = BoardBusiness(load_workspace(), self.current_user, self.today)
         board.ensure_manager()
+        ensure_unchanged(request.data_stamp, board.data.members)
         open_items = Counter(person for t in board.data.tasks if t.is_open for person in t.people)
         open_items.update(r.assignee_id for r in RecurringTaskRepository().list_all() if r.is_active)
         owned = Counter(p.owner_id for p in board.data.projects if p.owner_id and p.status == ProjectStatus.ACTIVE)

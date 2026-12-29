@@ -24,4 +24,5 @@ def build_input_request(
     for block in BLOCKS:
         if values.get(block) is not None:
             data[block] = values[block]
-    return CostsheetInputRequest(costsheet_id=w.id, confirm_yarn_prices=confirm_yarn_prices, **data)
+    return CostsheetInputRequest(costsheet_id=w.id, confirm_yarn_prices=confirm_yarn_prices,
+                                 data_stamp=w.data_stamp, **data)  # fmt: skip

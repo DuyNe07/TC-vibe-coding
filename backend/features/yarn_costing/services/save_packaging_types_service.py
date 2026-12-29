@@ -1,6 +1,6 @@
 """UC-05 Khai báo loại đóng gói (BR-62: chỉ tính lại khi Phút/kg của loại đang dùng thay đổi; preview = nội dung hộp xác nhận)."""
 
-from backend.core.base import BaseService, utc_now
+from backend.core.base import BaseService, ensure_unchanged, utc_now
 from backend.features.yarn_costing.builders.dto_builders import batch_dto
 from backend.features.yarn_costing.business.access_business import AccessBusiness
 from backend.features.yarn_costing.business.master_business import PACKAGING_NO_RECALC_TEXT, MasterBusiness
@@ -33,6 +33,7 @@ class SavePackagingTypesService(BaseService[SavePackagingTypesRequest, RecalcRes
         factory = request.factory_code
         self.access.ensure_allowed(self.current_user, "UC-05", factory.value)
         old = {p.code: p for p in self.repository.for_factory(factory.value)}
+        ensure_unchanged(request.data_stamp, old.values())
         rows = [r for r in request.rows if r.code and r.code.strip()]
         items = []
         for r in rows:
