@@ -1,4 +1,4 @@
-"""Database migrations (Alembic, backend/core/migrate.py). Uses the database of .env, like the app.
+"""Database migrations (Alembic, backend/core/migrate.py). Same database as the app: data/app.db on this machine.
 
 Usage:
     python scripts/migrate.py                              # apply every pending revision (run.ps1 / Docker do it)

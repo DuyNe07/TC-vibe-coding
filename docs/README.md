@@ -22,7 +22,7 @@ backend/features/<key>/controllers/     (TOP layer of the business: 1 method = 1
 backend/features/<key>/services/        (orchestrates one use case)
         ├── builders/      convert: file -> models, models -> DTO / Excel / Word
         ├── business/      business rules BR-xx + calculations (pure)
-        └── repositories/  save / load data (database: SqlRepository -> PostgreSQL)
+        └── repositories/  save / load data (database: SqlRepository -> SQLite on this machine, PostgreSQL on the servers)
 
 logs/app.log  <── failed calls, crashes and the services' log lines (no log panel on screen)
 ```

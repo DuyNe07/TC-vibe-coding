@@ -8,27 +8,8 @@ Bạn không cần biết lập trình: AI đọc bộ quy tắc trong `docs/` v
 Yêu cầu: **Python 3.13** ([tải tại đây](https://www.python.org/downloads/), khi cài nhớ tick *Add python.exe to PATH*).
 Nếu máy đang có môi trường `.venv` của phiên bản Python khác, `run.ps1` sẽ tự tạo lại và cài lại thư viện.
 
-**Lần đầu: tạo file cấu hình `.env`** (máy người làm dùng **cơ sở dữ liệu thử**, chung với bản dùng thử; không bao giờ nối vào cơ sở
-dữ liệu của bản chính thức):
-
-```powershell
-Copy-Item .env.example .env
-notepad .env
-```
-
-Trong `.env`, điền 5 dòng kết nối cơ sở dữ liệu. Giá trị thật xin người phụ trách khung sườn (gửi riêng, không ghi
-vào repo vì repo công khai):
-
-```
-POSTGRES_IP=<địa chỉ máy chủ>
-POSTGRES_PORT=<cổng>
-POSTGRES_DB=<tên cơ sở dữ liệu thử>
-POSTGRES_USER=<tài khoản>
-POSTGRES_PASSWORD=<mật khẩu>
-```
-
-`.env` chỉ nằm trên máy bạn và không bao giờ được đưa lên GitHub. Nếu để trống `POSTGRES_IP`, app sẽ chạy với cơ sở dữ
-liệu tạm trên máy (`data/app.db`), dữ liệu không dùng chung với ai.
+**Dữ liệu khi chạy trên máy** chỉ lưu trên máy bạn (`data/app.db`), không ai khác thấy và không ảnh hưởng đến ai. Không cần
+điền thông tin cơ sở dữ liệu nào. Muốn thử với dữ liệu chung thì đưa chức năng lên bản dùng thử (mục bên dưới).
 
 Mở **PowerShell** trong thư mục dự án và chạy:
 
@@ -56,8 +37,7 @@ Mọi ứng dụng đi một đường duy nhất: **máy người làm → `dev
    và gộp. Bản chính thức tự cập nhật.
 
 Không cần gắn tag, không cần chạy lệnh nào trên máy chủ.
-Bản dùng thử và bản chính thức có hai cơ sở dữ liệu riêng: dữ liệu nhập và quyền cấp ở bản dùng thử phải nhập và cấp lại ở
-bản chính thức. Chi tiết: [docs/prompt/README.md](docs/prompt/README.md), mục "Các nhánh".
+Máy bạn, bản dùng thử và bản chính thức có dữ liệu riêng: dữ liệu nhập và quyền cấp ở nơi này phải nhập và cấp lại ở nơi kia. Chi tiết: [docs/prompt/README.md](docs/prompt/README.md), mục "Các nhánh".
 
 ## 2. Thêm một chức năng mới (ra lệnh cho AI, 3 lượt)
 

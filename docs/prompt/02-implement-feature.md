@@ -67,8 +67,8 @@ Otherwise, for every in-scope feature:
      4. Bộ lọc phía trên bảng và thứ tự cột của bảng (đề xuất từ mục 4 và 8 của tài liệu).
      5. Ô số liệu tổng hợp và biểu đồ: những số nào, loại biểu đồ nào - hoặc không cần.
      6. Hỏi lại trước khi lưu / xoá (hộp thoại xác nhận): có / không.
-     7. Tên tài khoản GitHub của người làm chức năng này (dùng làm tiền tố tên bảng dữ liệu, vì cơ sở dữ liệu dùng chung
-        cho mọi người) - đề xuất lấy từ `git config user.name` / `git remote -v` nếu đã rõ. Chỉ hỏi khi tạo chức năng mới.
+     7. Tên tài khoản GitHub của người làm chức năng này (dùng làm tiền tố tên bảng dữ liệu, vì trên bản dùng thử và
+        bản chính thức mọi ứng dụng lưu chung một nơi) - đề xuất lấy từ `git config user.name` / `git remote -v` nếu đã rõ. Chỉ hỏi khi tạo chức năng mới.
    - End with exactly: "Trả lời theo số (ví dụ: 1a, 2b, 5: bỏ biểu đồ), hoặc gõ "ok" để dùng toàn bộ đề xuất. Sau câu
      trả lời này AI sẽ tự làm đến khi xong, không hỏi thêm."
 3. **STOP** and wait for the reply.

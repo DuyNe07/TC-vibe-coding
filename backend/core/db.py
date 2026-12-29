@@ -22,6 +22,7 @@ from sqlalchemy.ext.asyncio import AsyncEngine, create_async_engine
 
 from backend.core.config import get_settings
 from backend.core.exceptions import ConfigurationError
+from backend.core.logger import get_logger
 
 T = TypeVar("T")
 
@@ -54,20 +55,26 @@ def run(coro: Coroutine[Any, Any, T]) -> T:
 
 
 def database_url() -> str:
-    """APP_DATABASE_URL, else PostgreSQL from POSTGRES_* (.env), else SQLite file data/app.db.
+    """On a server (``Settings.on_server``): APP_DATABASE_URL, else PostgreSQL from POSTGRES_*, else data/app.db.
+    On every other machine: the SQLite file data/app.db (APP_DATABASE_URL may name another SQLite file, for tests),
+    whatever else is configured. Unmerged code and migrations then never reach a database other people use.
 
     Called on every cached read: the URL is built once per distinct settings (lru_cache keyed on their values).
     """
     s = get_settings()
-    return _url(s.database_url, s.postgres_ip, s.postgres_port, s.postgres_db, s.postgres_user, s.postgres_password,
-                str(s.data_dir))  # fmt: skip
+    return _url(s.on_server, s.database_url, s.postgres_ip, s.postgres_port, s.postgres_db, s.postgres_user,
+                s.postgres_password, str(s.data_dir))  # fmt: skip
 
 
 @lru_cache(maxsize=8)
-def _url(explicit: str, host: str, port: int, name: str, user: str, password: str, data_dir: str) -> str:
-    if explicit:
+def _url(
+    on_server: bool, explicit: str, host: str, port: int, name: str, user: str, password: str, data_dir: str
+) -> str:
+    if explicit and (on_server or explicit.startswith("sqlite")):
         return explicit
-    if host:
+    if not on_server and (explicit or host):
+        get_logger(__name__).info("The database server in .env is ignored: this machine keeps its data in data/app.db")
+    if on_server and host:
         return URL.create(
             "postgresql+asyncpg", username=user, password=password, host=host, port=port, database=name
         ).render_as_string(hide_password=False)

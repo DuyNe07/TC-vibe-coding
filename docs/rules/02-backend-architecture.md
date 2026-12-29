@@ -195,16 +195,23 @@ Any other exception is shown as an unexpected error with its traceback, and logg
 ## Persistence
 Default storage = the app database: `class ItemRepository(SqlRepository[Item]): pass` stores every `Item` as one
 JSON document in table `<developer>__<feature_key>__item` (created automatically; `table_name = "..."` replaces `item`).
-- TWO separate PostgreSQL databases: the **trial database** is shared by every builder's machine and the trial server
-  (`dev`); the **official database** is used only by the official server (`prod`). A builder's machine never connects
-  to the official one. Rows entered and rights granted on the trial server do NOT reach the official server: they are
-  entered / granted again there.
+- THREE separate places, and nothing travels between them (rows entered and rights granted in one are entered / granted
+  again in the next):
+  - **a builder's machine: its own SQLite file `data/app.db`, always.** It starts empty and is seen by nobody else;
+  - the **trial database** (PostgreSQL): only the trial server (`dev`);
+  - the **official database** (PostgreSQL): only the official server (`prod`).
+- **No machine other than the two servers connects to their databases.** A local run with unmerged code would migrate
+  the shared data to a version `dev` does not know, and stop the trial server for everybody. `backend/core/db.py`
+  enforces it: only the image built by Jenkins has `APP_ON_SERVER=1` (`packaging/Dockerfile`); without it the
+  `POSTGRES_*` of an old `.env` are ignored (a line in the log says so). Never set that variable on another machine, never
+  write a script that connects to a server's database.
+- To try a feature with real shared data: merge it into `dev` (Prompt 4), then use the trial server.
 - Inside a database every developer and every feature live together: each feature declares the GitHub username of
   its developer in `backend/features/<key>/__init__.py`: `DEVELOPER = "Xuan2894"` -> tables `xuan2894__<key>__...`
   (lower case, `-` -> `_`, at most 63 characters). Set by `scripts/new_feature.py --developer`; checked by
   `tests/architecture/test_structure.py`. Never change it once data exists (the tables would start empty).
-- Database = PostgreSQL from `POSTGRES_IP/PORT/DB/USER/PASSWORD` in `.env`; without them a local SQLite file
-  `data/app.db`; `APP_DATABASE_URL` overrides both. Tests always get a throw-away SQLite database (`conftest.py`).
+- On the servers the database is given by `POSTGRES_IP/PORT/DB/USER/PASSWORD` or `APP_DATABASE_URL`, set by the framework
+  owner outside this repository. Code must work on both SQLite and PostgreSQL. Tests always get a throw-away SQLite database (`conftest.py`).
 - `backend/core/db.py` runs SQLAlchemy 2 **async** (asyncpg / aiosqlite) on one background event loop; repositories
   keep a plain sync API (`get`, `list_all`, `find`, `add`, `update`, `save`, `save_many`, `delete`, `clear`), so
   services stay synchronous. Features never import `sqlalchemy` or `backend.core.db` directly.
@@ -227,7 +234,7 @@ JSON document in table `<developer>__<feature_key>__item` (created automatically
 - `JsonFileRepository` (files in `data/<key>/`) remains for file-shaped data only; `InMemoryRepository` for tests.
 - **Migrations (Alembic, `backend/core/migrate.py`).** `python scripts/migrate.py` applies pending revisions (run.ps1
   and the Docker image run it before the app; `scripts/doctor.py` fails while some are pending). Each feature has its
-  own chain in `backend/features/<key>/migrations/` with its own version table, so branches sharing the database never
+  own chain in `backend/features/<key>/migrations/` with its own version table, so the features never
   see each other. Create a revision with `python scripts/migrate.py new <key> "what changes"` and fill `upgrade()` /
   `downgrade()` with `backend.core.migration_ops` (`feature_table`, `create_document_table`, `update_documents`,
   `rename_table`, `drop_table`); never import the feature's models in a revision.
@@ -241,8 +248,12 @@ JSON document in table `<developer>__<feature_key>__item` (created automatically
     still be able to read AND write: first add the new field with a default, remove the old field in a later release. A
     rename is the same: add the new field and copy the values now, remove the old one in a later release.
   - Never edit, renumber or delete a revision that is already in `dev`: write a new one.
-  - `run.ps1` applies the revisions of your branch to the shared trial database. Merge a branch with a new revision into
-    `dev` soon, otherwise the trial server may fail on a data version it does not know.
+  - `run.ps1` applies the revisions of your branch to `data/app.db` of your machine only. The trial database gets a
+    revision when it is merged into `dev`, the official one when `dev` is merged into `prod`.
+  - A revision that is not in `dev` yet takes the next free number of `dev`: when somebody else merged that number first,
+    renumber yours (file name, `revision`, `down_revision`) after the rebase.
+  - `Can't locate revision` on your machine = `data/app.db` was migrated by another branch: set the file aside
+    (`docs/prompt/03-fix-error.md`, Step 3D).
   - The automatic checks migrate an EMPTY database only: problems caused by rows that already exist must be found on
     the trial server, before the release to `prod`.
 

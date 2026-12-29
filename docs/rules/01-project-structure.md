@@ -86,7 +86,7 @@ TC-vibe-coding/
 ├── tests/
 │   ├── architecture/           # enforces these rules (never edit)
 │   └── core/                   # tests of the framework
-├── data/                       # runtime files, git-ignored (data/<feature_key>/..., data/app.db without PostgreSQL)
+├── data/                       # runtime files, git-ignored (data/<feature_key>/..., data/app.db = this machine's database)
 └── logs/                       # runtime logs, git-ignored (logs/app.log)
 ```
 
