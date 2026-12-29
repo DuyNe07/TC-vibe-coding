@@ -32,6 +32,10 @@ If there is none, ask exactly this and **STOP**:
 "Lỗi xảy ra ở chức năng nào, bạn bấm gì thì bị lỗi, và màn hình hiện câu gì? Nếu được, chụp màn hình gửi vào đây."
 Any answer is enough. `logs/app.log` you read yourself - never ask the user for it.
 
+"Đồng nghiệp vừa lưu mà tôi chưa thấy" on the trial or the official server, and the row shows up after about half a
+minute: not a bug, change no code (each server runs several replicas, and each one keeps what it read in RAM for a
+short while). Still missing after a full minute: a real bug, diagnose it as usual.
+
 ## 3. Step 1 - Collect evidence (read-only, in this order, keep every output)
 Use `.venv/Scripts/python.exe` (macOS/Linux: `.venv/bin/python`). Commands work in PowerShell and Git Bash.
 ```
