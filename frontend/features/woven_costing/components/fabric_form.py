@@ -104,12 +104,12 @@ def yarn_editor(key: str, yarns: Sequence[FabricYarnDTO]) -> list[dict[str, Any]
 def fabric_dialog(page: BasePage, feature: WovenCostingController, detail: FabricDetailDTO | None) -> None:
     """UC-02 Thêm / Sửa mã vải nhập tay."""
     user = get_current_user()
-    title = "Thêm mã vải" if detail is None else f"Sửa mã vải {detail.tcfno}"
+    title = "Thêm mã vải" if detail is None else f"Sửa mã vải {detail.tcfno} ({text(detail.source)})"
 
     @st.dialog(title, width="large")
     def _dialog() -> None:
         set_current_user(user)
-        key = page.key(f"fabric_dialog.{detail.tcfno if detail else 'new'}")
+        key = page.key(f"fabric_dialog.{f'{detail.tcfno}.{detail.source}' if detail else 'new'}")
         c1, c2 = st.columns([1, 2])
         tcfno = c1.text_input(
             "Mã vải",
@@ -141,6 +141,7 @@ def fabric_dialog(page: BasePage, feature: WovenCostingController, detail: Fabri
                         is_new=detail is None,
                         data_stamp=detail.data_stamp if detail else "",
                         tcfno=(tcfno or "").strip(),
+                        source=detail.source if detail else None,  # BR-230: only this set changes
                         fabric_name=(name or "").strip(),
                         remark=(remark or "").strip(),
                         warping_loss_rate=from_pct(warping),

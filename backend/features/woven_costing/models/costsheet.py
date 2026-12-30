@@ -76,6 +76,7 @@ class Costsheet(BaseEntity):
     parameter_set_date: date | None = None
     fabric_snapshot: FabricSnapshot
     fabric_overridden: bool = False
+    fabric_source_note: str = Field(default="", max_length=300)  # BR-231 (2026-12-30): why it is not WFX
     shrinkage_exception: ShrinkageException = ShrinkageException.NONE
     shrinkage_reason: str = Field(default="", max_length=300)
     price_type: PriceType | None = None
@@ -100,6 +101,11 @@ class Costsheet(BaseEntity):
     price: PriceInput = Field(default_factory=PriceInput)
     parameter_overrides: list[ParameterOverride] = Field(default_factory=list)
     result: CostsheetResult = Field(default_factory=CostsheetResult)
+
+    @property
+    def fabric_source(self) -> FabricSource:
+        """4.11 (2026-12-30): source of the fabric data in use = the one of the stored snapshot (BR-233)."""
+        return self.fabric_snapshot.source
 
     @property
     def is_editable_status(self) -> bool:

@@ -45,6 +45,7 @@ from frontend.features.woven_costing.components.costsheet_weaving import weaving
 from frontend.features.woven_costing.components.department_box import department_box
 from frontend.features.woven_costing.components.errors import attempt, show_error_list
 from frontend.features.woven_costing.components.excel_import import anomaly_table, compare_table
+from frontend.features.woven_costing.components.fabric_sources import CHANGE_SOURCE, change_source_dialog
 from frontend.features.woven_costing.components.flash import show_flash
 from frontend.features.woven_costing.components.i18n import format_datetime, format_number, st
 from frontend.features.woven_costing.components.labels import pct_text, status_badge, team_text, text
@@ -115,7 +116,10 @@ class CostsheetPage(WovenPage):
                                      norm_set_code=working.norm_set_code, editable=working.editable)  # fmt: skip
         values |= self._tabs(working, options, sfx, values["order"], processes.processes, reference)
         st.space("small")
-        if not toolbar(self, feature, working, values):
+        clicked = toolbar(self, feature, working, values)
+        if self.state.pop(CHANGE_SOURCE, False):  # UC-114 (2026-12-30): opened once every cell is read
+            change_source_dialog(self, feature, working, values)
+        elif not clicked:
             self._auto_calculate(feature, working, values)
 
     # ---- UC-16 auto-calculation (2026-11-23: no "Tính lại" button) ----------------------------------------------

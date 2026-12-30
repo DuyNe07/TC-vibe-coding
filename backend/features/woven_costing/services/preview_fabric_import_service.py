@@ -9,20 +9,18 @@ from backend.features.woven_costing.constants import MAX_FABRIC_FILES
 from backend.features.woven_costing.dto.fabric_dto import (
     FabricImportPreviewResponse,
     FabricImportRowDTO,
+    FabricSourceCountDTO,
     FileCountDTO,
     PreviewFabricImportRequest,
 )
 from backend.features.woven_costing.exceptions import WovenFileError
-from backend.features.woven_costing.repositories.fabric_repository import FabricRepository
+from backend.features.woven_costing.repositories.fabric_repository import load_fabric_sets
 
 WEAVING = "Weaving control"
 STANDARD = "TCFNO Standard"
 
 
 class PreviewFabricImportService(BaseService[PreviewFabricImportRequest, FabricImportPreviewResponse]):
-    def __init__(self, repository: FabricRepository | None = None) -> None:
-        self.repository = repository or FabricRepository()
-
     def execute(self, request: PreviewFabricImportRequest) -> FabricImportPreviewResponse:
         AccessBusiness().ensure_use_case(self.current_user, "UC-01")
         if not request.files or len(request.files) > MAX_FABRIC_FILES:
@@ -37,7 +35,7 @@ class PreviewFabricImportService(BaseService[PreviewFabricImportRequest, FabricI
                 raise WovenFileError(f"Không đọc được mã vải nào trong file {file.filename}.")
             contents.append(content)
         self.logger.info("UC-01 files read: %s", [(c.file_name, c.system.value, c.row_count) for c in contents])
-        outcome = FabricImportBusiness().merge(contents, self.repository.index_by_tcfno(), "")
+        outcome = FabricImportBusiness().merge(contents, load_fabric_sets(), "")
         self.logger.info(
             "UC-01 result: new=%s changed=%s unchanged=%s missing=%s errors=%s",
             outcome.new_count, outcome.changed_count, outcome.unchanged_count, outcome.missing_yarn_count,
@@ -54,6 +52,8 @@ class PreviewFabricImportService(BaseService[PreviewFabricImportRequest, FabricI
         return FabricImportPreviewResponse(
             file_names=[c.file_name for c in contents],
             file_counts=counts,
+            source_counts=[FabricSourceCountDTO(**c.model_dump()) for c in outcome.source_counts],
+            save_count=len({f.tcfno for f in [*outcome.to_save, *outcome.sources_to_save]}),
             new_count=outcome.new_count,
             changed_count=outcome.changed_count,
             unchanged_count=outcome.unchanged_count,

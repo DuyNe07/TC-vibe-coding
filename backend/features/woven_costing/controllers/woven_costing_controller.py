@@ -6,10 +6,12 @@ from backend.features.woven_costing.dto.common_dto import (
     MessageResponse,
 )
 from backend.features.woven_costing.dto.costsheet_dto import (
+    ChangeFabricSourceRequest,
     CostsheetActionRequest,
     CostsheetInputRequest,
     CostsheetResponse,
     CreateCostsheetRequest,
+    FabricSourceCompareResponse,
     GetCostsheetRequest,
     SaveOcRequest,
     UpdateFabricOverrideRequest,
@@ -203,8 +205,10 @@ from backend.features.woven_costing.services.calculate_dyeing_job_service import
 from backend.features.woven_costing.services.calculate_item_quote_service import CalculateItemQuoteService
 from backend.features.woven_costing.services.cancel_costsheet_service import CancelCostsheetService
 from backend.features.woven_costing.services.cancel_dyeing_job_service import CancelDyeingJobService
+from backend.features.woven_costing.services.change_fabric_source_service import ChangeFabricSourceService
 from backend.features.woven_costing.services.check_costsheet_files_service import CheckCostsheetFilesService
 from backend.features.woven_costing.services.close_sales_request_service import CloseSalesRequestService
+from backend.features.woven_costing.services.compare_fabric_source_service import CompareFabricSourceService
 from backend.features.woven_costing.services.compare_revenue_reports_service import CompareRevenueReportsService
 from backend.features.woven_costing.services.copy_costsheet_service import CopyCostsheetService
 from backend.features.woven_costing.services.copy_dyeing_job_service import CopyDyeingJobService
@@ -413,6 +417,14 @@ class WovenCostingController(BaseController):
     def update_fabric_override(self, request: UpdateFabricOverrideRequest) -> CostsheetResponse:
         """UC-14 Sửa thông số vải trên costsheet (mã nhập tay)."""
         return UpdateFabricOverrideService().handle(request)
+
+    def compare_fabric_source(self, request: ChangeFabricSourceRequest) -> FabricSourceCompareResponse:
+        """UC-114 So sánh hai nguồn mã vải, tính thử (chưa lưu)."""
+        return CompareFabricSourceService().handle(request)
+
+    def change_fabric_source(self, request: ChangeFabricSourceRequest) -> CostsheetResponse:
+        """UC-114 Đổi nguồn thông số vải trên phiếu."""
+        return ChangeFabricSourceService().handle(request)
 
     def create_costsheet(self, request: CreateCostsheetRequest) -> CostsheetResponse:
         """UC-15 Tạo costsheet mới."""

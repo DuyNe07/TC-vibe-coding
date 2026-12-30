@@ -13,6 +13,7 @@ from backend.core.exceptions import AppError
 from backend.features.woven_costing.business.costsheet_business import CostsheetBusiness
 from backend.features.woven_costing.business.count_business import CountBusiness
 from backend.features.woven_costing.business.fabric_business import FabricBusiness
+from backend.features.woven_costing.business.fabric_source_business import FabricSourceBusiness
 from backend.features.woven_costing.business.hint_business import HintBusiness
 from backend.features.woven_costing.business.norm_lookup_business import NormLookupBusiness
 from backend.features.woven_costing.business.process_ref_business import WR_STAGE, ProcessRefBusiness, stage_key
@@ -65,12 +66,14 @@ from backend.features.woven_costing.models.enums import (
     Currency,
     DyePlant,
     ExtraCostType,
+    FabricSource,
     Market,
     OrderType,
     PriceType,
     SaleForm,
     YarnDirection,
 )
+from backend.features.woven_costing.models.fabric import Fabric
 from backend.features.woven_costing.models.norm_set import NormTables
 from backend.features.woven_costing.models.parameter_set import APPLIED_FINISHED_BC, APPLIED_GREIGE_BC, ParameterValues
 from backend.features.woven_costing.models.process_reference import ProcessRefRow
@@ -96,6 +99,8 @@ JOB_TITLE = "GIA CONG NHUOM"
 FIRST_TEMPLATE_YEAR = 2025
 _UPDATED = re.compile(r"(\d{1,2})\s*/\s*(\d{1,2})\s*/\s*(\d{4})")
 G_CUSTOMER = "Khách hàng"
+G_SOURCE = "Nguồn mã vải"
+SOURCE_BY_YARN = "Đang dùng Peace vì sợi trong file khớp Peace, không khớp WFX."
 ITEMS = ("chemical", "labor", "depreciation", "power", "fuel", "material", "overhead")
 EXTRA_COLUMNS = {
     DyePlant.TCDN: ("U", "V", "W", "X", "Y", "Z", "AA"),
@@ -658,7 +663,8 @@ class CostsheetImportBusiness(BaseBusiness[Costsheet]):
         """BR-129 checks, then a draft costsheet like UC-15 + UC-16 with the cells of the file (BR-128), the
         comparison (BR-130) and the anomalies (BR-131). Nothing is stored here."""
         fabric_biz, costing = FabricBusiness(), CostsheetBusiness()
-        snapshot = fabric_biz.snapshot(data.fabric) if data.fabric is not None else None
+        fabric, source_note, mismatch = self.source_for(imported, data)  # BR-234 (2026-12-30)
+        snapshot = fabric_biz.snapshot(fabric) if fabric is not None else None
         day = imported.header.costing_date or today
         tables: NormTables | None = None
         errors: list[str] = []
@@ -668,6 +674,8 @@ class CostsheetImportBusiness(BaseBusiness[Costsheet]):
         except AppError as exc:
             errors.append(exc.message)
         imported, found = self.check(imported, customers, snapshot, tables, chosen)
+        if mismatch:
+            self.notes.append(Anomaly(group=G_SOURCE, content=source_note))
         errors = list(dict.fromkeys(found + errors))
         missing = self.customer_missing
         if errors or snapshot is None or tables is None:
@@ -680,6 +688,7 @@ class CostsheetImportBusiness(BaseBusiness[Costsheet]):
             sale_form=SaleForm(h.sale_form), greige_buy_price=h.greige_buy_price, delivery_date=h.delivery_date,
             sales_username=username, sales_name=name, team=team, costing_date=day, tcfno=snapshot.tcfno,
             order_meters=h.order_meters, price_type=price_type, fabric_snapshot=snapshot,
+            fabric_source_note=source_note,
             yarn_lines=HintBusiness().build_yarn_lines(snapshot), created_by=username,
         )  # fmt: skip
         sheet = costing.recalculate(self.apply(sheet, imported), data, today)
@@ -700,6 +709,32 @@ class CostsheetImportBusiness(BaseBusiness[Costsheet]):
         return ImportOutcome(
             imported=imported, sheet=sheet, compare=compare, anomalies=anomalies, customer_missing=missing
         )
+
+    def source_for(self, imported: ImportedSheet, data: CostingData) -> tuple[Fabric | None, str, bool]:
+        """BR-234 (2026-12-30): the source of BR-231; when the yarns of the file have to be the yarns of the code
+        (BR-129) and only match Peace, Peace is used (True = noted as an anomaly)."""
+        if data.fabrics is None:
+            return data.fabric, "", False
+        sale_form = next((s for s in SaleForm if key(s.value) == key(imported.header.sale_form)), None)
+        choice = FabricSourceBusiness().choose(data.fabrics, sale_form)
+        peace = data.fabrics.of(FabricSource.PEACE)
+        if (
+            choice.fabric.source == FabricSource.WFX
+            and peace is not None
+            and sale_form not in NO_WEAVING_FORMS
+            and not self._same_yarns(imported.yarns, choice.fabric)
+            and self._same_yarns(imported.yarns, peace)
+        ):
+            return peace, SOURCE_BY_YARN, True
+        return choice.fabric, choice.note, False
+
+    def _same_yarns(self, files: list[FileYarn], fabric: Fabric) -> bool:
+        """BR-129 comparison of the names only, without prices."""
+        kept, self.errors = getattr(self, "errors", []), []
+        self._check_yarns(files, FabricBusiness().snapshot(fabric), need_price=False)
+        same = not self.errors
+        self.errors = kept
+        return same
 
     # ---- BR-128: apply to a new costsheet --------------------------------------------------------------------------
     def apply(self, sheet: Costsheet, imported: ImportedSheet) -> Costsheet:
@@ -930,7 +965,6 @@ def _no_yarn(sale_form: str | None) -> bool:
 def _file_yarns(imported: ImportedSheet) -> list[FileYarn]:
     """The yarn lines of the file the app uses (none for the sale forms of BR-194 c)."""
     return [] if _no_yarn(imported.header.sale_form) else imported.yarns
-
 
 
 def file_stages(dyeing: TcdnDyeingInput) -> list[str]:

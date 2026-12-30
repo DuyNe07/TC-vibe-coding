@@ -9,11 +9,16 @@ from backend.features.woven_costing.constants import MAX_FABRIC_FILES
 from backend.features.woven_costing.dto.fabric_dto import FabricImportSaveResponse, PreviewFabricImportRequest
 from backend.features.woven_costing.exceptions import WovenFileError
 from backend.features.woven_costing.models.fabric import FabricImportLog
-from backend.features.woven_costing.repositories.fabric_repository import FabricImportLogRepository, FabricRepository
+from backend.features.woven_costing.repositories.fabric_repository import (
+    FabricImportLogRepository,
+    FabricRepository,
+    FabricSourceRepository,
+    load_fabric_sets,
+)
 
 
 class SaveFabricImportService(BaseService[PreviewFabricImportRequest, FabricImportSaveResponse]):
-    exclusive = (FabricRepository,)
+    exclusive = (FabricRepository, FabricSourceRepository)
 
     def __init__(
         self, repository: FabricRepository | None = None, logs: FabricImportLogRepository | None = None
@@ -36,8 +41,9 @@ class SaveFabricImportService(BaseService[PreviewFabricImportRequest, FabricImpo
                 raise WovenFileError(f"Không đọc được mã vải nào trong file {file.filename}.")
             contents.append(content)
         user = access.display_name(self.current_user)
-        outcome = FabricImportBusiness().merge(contents, self.repository.index_by_tcfno(), user)
+        outcome = FabricImportBusiness().merge(contents, load_fabric_sets(), user)
         self.repository.save_many(outcome.to_save)
+        FabricSourceRepository().save_many(outcome.sources_to_save)  # BR-230
         self.logs.add(
             FabricImportLog(
                 imported_by=user,

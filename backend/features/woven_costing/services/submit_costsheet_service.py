@@ -11,7 +11,6 @@ from backend.features.woven_costing.business.approval_business import ApprovalBu
 from backend.features.woven_costing.business.costsheet_business import CostsheetBusiness
 from backend.features.woven_costing.business.email_business import EmailBusiness
 from backend.features.woven_costing.business.fabric_business import FabricBusiness
-from backend.features.woven_costing.business.hint_business import HintBusiness
 from backend.features.woven_costing.business.quote_pick_business import QuotePickBusiness
 from backend.features.woven_costing.business.quote_request_business import QuoteRequestBusiness
 from backend.features.woven_costing.business.submission_business import SubmissionBusiness
@@ -60,10 +59,8 @@ class SubmitCostsheetService(BaseService[CostsheetActionRequest, CostsheetRespon
         data = load_costing_data(code)
         wanted = None
         if typed is not None:
-            if code != sheet.tcfno and data.fabric is not None:
-                snapshot = FabricBusiness().snapshot(data.fabric)
-                sheet = sheet.model_copy(update={"fabric_snapshot": snapshot, "fabric_overridden": False, "tcfno": code,
-                                                 "yarn_lines": HintBusiness().build_yarn_lines(snapshot)})  # fmt: skip
+            if data.fabrics is not None and code != sheet.tcfno:
+                sheet = business.use_fabric(sheet, data.fabrics, typed.sale_form)  # BR-231
                 typed = typed.model_copy(update={"yarn_lines": []})
             sheet = CostsheetInputBuilder(sheet, typed, self.today, typed.confirm_yarn_prices).build()
             oc_no = workflow.clean_oc(typed.oc_no) if typed.oc_no.strip() else ""
