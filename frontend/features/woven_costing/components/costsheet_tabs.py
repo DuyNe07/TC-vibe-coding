@@ -5,6 +5,7 @@ from typing import Any
 from backend.features.woven_costing.dto.common_dto import Currency, ParamGroup, YarnDirection
 from backend.features.woven_costing.dto.costsheet_dto import CostsheetResponse
 from frontend.core.base_page import BasePage
+from frontend.features.woven_costing.components.fabric_sources import source_badge
 from frontend.features.woven_costing.components.fabric_view import spec_table, yarn_table
 from frontend.features.woven_costing.components.i18n import (
     data_table,
@@ -67,7 +68,7 @@ def fabric_tab(w: CostsheetResponse) -> None:
     with st.container(horizontal=True, gap="small", vertical_alignment="center"):
         st.markdown(f"**{f.tcfno} - {f.fabric_name}**")
         source = text(f.source)
-        st.badge(f"Nguồn: {source}", color="orange" if source == "Nhập tay" else "blue")
+        source_badge(source)
     spec_table(
         f,
         greige_m_per_kg=f.greige_m_per_kg,

@@ -8,6 +8,7 @@ from pydantic import Field
 from backend.core.base import BaseValueObject
 from backend.features.woven_costing.models.enums import FabricSource, ImportResult
 from backend.features.woven_costing.models.fabric import Fabric, FabricSpecs
+from backend.features.woven_costing.models.fabric_source import FabricSourceData
 
 
 class WeavingRecord(BaseValueObject):
@@ -65,11 +66,23 @@ class FabricImportRow(BaseValueObject):
     reason: str = ""
 
 
+class FabricSourceCount(BaseValueObject):
+    """BR-230 (2026-12-30): counts of one source."""
+
+    source: FabricSource
+    new_count: int = 0
+    changed_count: int = 0
+    unchanged_count: int = 0
+    missing_yarn_count: int = 0
+
+
 class FabricImportOutcome(BaseValueObject):
     """UC-01 / UC-02: fabrics to save (new + changed), detail rows and counts."""
 
     to_save: list[Fabric] = Field(default_factory=list)
+    sources_to_save: list[FabricSourceData] = Field(default_factory=list)  # 4.1a rows of the same codes
     rows: list[FabricImportRow] = Field(default_factory=list)
+    source_counts: list[FabricSourceCount] = Field(default_factory=list)
     new_count: int = 0
     changed_count: int = 0
     unchanged_count: int = 0

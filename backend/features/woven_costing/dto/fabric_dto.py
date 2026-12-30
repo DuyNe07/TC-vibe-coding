@@ -27,9 +27,21 @@ class FabricImportRowDTO(BaseDTO):
     reason: str = ""
 
 
+class FabricSourceCountDTO(BaseDTO):
+    """BR-230 (2026-12-30): counts of one source."""
+
+    source: FabricSource
+    new_count: int = 0
+    changed_count: int = 0
+    unchanged_count: int = 0
+    missing_yarn_count: int = 0
+
+
 class FabricImportPreviewResponse(BaseResponseDTO):
     file_names: list[str] = Field(default_factory=list)
     file_counts: list[FileCountDTO] = Field(default_factory=list)
+    source_counts: list[FabricSourceCountDTO] = Field(default_factory=list)
+    save_count: int = 0  # codes to write: new + changed + codes whose source is stored apart for the first time
     new_count: int = 0
     changed_count: int = 0
     unchanged_count: int = 0
@@ -78,6 +90,7 @@ class FabricSpecsDTO(BaseDTO):
 class SaveFabricRequest(BaseRequestDTO):
     is_new: bool = True
     tcfno: str
+    source: FabricSource | None = None  # UC-03 (2026-12-30): set to edit when the code has WFX and Peace
     fabric_name: str = ""
     remark: str = ""
     warping_loss_rate: Decimal | None = None
@@ -106,6 +119,8 @@ class SearchFabricsRequest(BaseRequestDTO):
     keyword: str = ""
     source: FabricSource | None = None
     missing_yarn_only: bool = False
+    both_sources_only: bool = False  # Screen 4 (2026-12-30)
+    wfx_missing_only: bool = False
     selected_tcfno: str | None = None
 
 
@@ -113,6 +128,7 @@ class FabricRowDTO(BaseDTO):
     tcfno: str
     fabric_name: str
     source: FabricSource
+    sources: str = ""  # "WFX", "Peace", "WFX + Peace" or "Nhập tay"
     greige_width_cm: Decimal | None = None
     greige_warp_density: Decimal | None = None
     greige_weft_density: Decimal | None = None
@@ -147,10 +163,31 @@ class FabricDetailDTO(FabricSpecsDTO):
     data_stamp: str = ""  # goes back with the save request
 
 
+class SourceSpecRowDTO(BaseDTO):
+    label: str
+    wfx: Decimal | None = None
+    peace: Decimal | None = None
+    different: bool = False
+
+
+class SourceYarnRowDTO(BaseDTO):
+    direction: YarnDirection
+    seq: int
+    wfx: str = ""
+    wfx_ratio: Decimal | None = None
+    peace: str = ""
+    peace_ratio: Decimal | None = None
+    different: bool = False
+
+
 class SearchFabricsResponse(BaseResponseDTO):
     total: int = 0
     rows: list[FabricRowDTO] = Field(default_factory=list)
     detail: FabricDetailDTO | None = None
+    details: list[FabricDetailDTO] = Field(default_factory=list)  # one per source, WFX first (BR-230)
+    source_specs: list[SourceSpecRowDTO] = Field(default_factory=list)  # WFX and Peace side by side
+    source_yarns: list[SourceYarnRowDTO] = Field(default_factory=list)
+    not_loaded: list[FabricSource] = Field(default_factory=list)  # sources without a file saved since 2026-12-30
 
 
 class LabelInputDTO(BaseDTO):

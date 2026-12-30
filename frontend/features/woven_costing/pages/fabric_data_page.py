@@ -10,6 +10,7 @@ from backend.features.woven_costing.dto.fabric_dto import PreviewFabricImportReq
 from frontend.features.woven_costing.components.dialogs import confirm_dialog
 from frontend.features.woven_costing.components.errors import attempt
 from frontend.features.woven_costing.components.fabric_form import fabric_dialog
+from frontend.features.woven_costing.components.fabric_sources import compare_specs, compare_yarns, source_badge
 from frontend.features.woven_costing.components.fabric_view import spec_table, yarn_table
 from frontend.features.woven_costing.components.flash import show_flash
 from frontend.features.woven_costing.components.i18n import data_table, format_number, panel, st, stat_row
@@ -21,6 +22,8 @@ from frontend.features.woven_costing.components.roles import has_any
 from frontend.features.woven_costing.components.woven_page import WovenPage
 
 ALL = "Tất cả"
+BOTH = "Có cả hai nguồn"  # 2026-12-30 (BR-230)
+WFX_MISSING = "WFX thiếu số"
 SHOWN_RESULTS = {ImportResult.NEW.value, ImportResult.CHANGED.value, ImportResult.ERROR.value}
 PREVIEW = "fab.preview"
 
@@ -102,6 +105,13 @@ class FabricDataPage(WovenPage):
                     ("Lỗi", format_number(p.error_count)),
                 ]
             )
+            data_table(  # BR-230 (2026-12-30): each source has its own counts
+                [
+                    {"Nguồn": text(c.source), "Mới": c.new_count, "Thay đổi": c.changed_count,
+                     "Không đổi": c.unchanged_count, "Thiếu sợi": c.missing_yarn_count}
+                    for c in p.source_counts
+                ]
+            )  # fmt: skip
             only = st.toggle("Chỉ hiện mã mới / thay đổi / lỗi", value=True, key=self.key("only_changes"))
             rows = [r for r in p.rows if not only or text(r.result) in SHOWN_RESULTS]
             data_table(
@@ -112,7 +122,7 @@ class FabricDataPage(WovenPage):
                 ],
                 empty_message="Không có mã mới / thay đổi / lỗi.",
             )  # fmt: skip
-            count = p.new_count + p.changed_count
+            count = p.save_count
             if st.button(
                 f"Lưu {count} mã", type="primary", icon=":material/save:", disabled=count == 0, key=self.key("save")
             ):
@@ -136,28 +146,32 @@ class FabricDataPage(WovenPage):
                 "Từ khóa", placeholder="Mã vải hoặc tên vải", key=self.key("keyword"), persist_state="session"
             )
             with c2:
-                source = st.segmented_control(
+                source = st.selectbox(  # a list since 2026-12-30: six choices do not fit side by side
                     "Nguồn",
-                    [ALL, *enum_values(FabricSource)],
-                    default=ALL,
-                    required=True,
-                    key=self.key("source"),
+                    [ALL, *enum_values(FabricSource), BOTH, WFX_MISSING],
+                    index=0,
+                    key=self.key("source_choice"),
                     persist_state="session",
                 )
             missing = c3.toggle("Chỉ mã thiếu sợi", key=self.key("missing"), persist_state="session")
         base = {
             "keyword": (keyword or "").strip(),
-            "source": None if source in (None, ALL) else source,
+            "source": None if source in (None, ALL, BOTH, WFX_MISSING) else source,
+            "both_sources_only": source == BOTH,
+            "wfx_missing_only": source == WFX_MISSING,
             "missing_yarn_only": missing,
         }
         data = feature.search_fabrics(SearchFabricsRequest(**base))
         stat_row([("Số mã", format_number(data.total))])
+        if data.not_loaded:
+            names = " / ".join(text(s) for s in data.not_loaded)
+            st.warning(f"Chưa có dữ liệu {names} lưu riêng. Hãy tải lại file {names}.", icon="⚠️")
         picked = data_table(
             [
                 {
                     "Mã vải": r.tcfno,
+                    "Nguồn": r.sources,
                     "Tên vải": r.fabric_name,
-                    "Nguồn": text(r.source),
                     "Khổ mộc": num(r.greige_width_cm),
                     "Mật độ dọc mộc": num(r.greige_warp_density),
                     "Mật độ ngang mộc": num(r.greige_weft_density),
@@ -182,8 +196,16 @@ class FabricDataPage(WovenPage):
             empty_message="Không tìm thấy mã vải.",
         )
         tcfno = str(picked[0]["Mã vải"]) if picked else None
-        detail = feature.search_fabrics(SearchFabricsRequest(**base, selected_tcfno=tcfno)).detail if tcfno else None
-        with st.container(horizontal=True, gap="small"):
+        chosen = feature.search_fabrics(SearchFabricsRequest(**base, selected_tcfno=tcfno)) if tcfno else None
+        details = chosen.details if chosen else []
+        detail = chosen.detail if chosen else None
+        with st.container(horizontal=True, gap="small", vertical_alignment="bottom"):
+            if can_edit and detail is not None and len(details) > 1:  # UC-03 (2026-12-30): which set "Sửa" opens
+                wanted = st.segmented_control(
+                    "Bộ cần sửa", [text(d.source) for d in details], default=text(detail.source), required=True,
+                    key=self.key(f"edit_source.{tcfno}"),
+                )  # fmt: skip
+                detail = next((d for d in details if text(d.source) == wanted), detail)
             add = can_edit and st.button("Thêm mã vải", icon=":material/add:", key=self.key("add"))
             edit = can_edit and st.button("Sửa", icon=":material/edit:", key=self.key("edit"), disabled=detail is None)
             label = st.button("In nhãn", icon=":material/print:", key=self.key("label"))
@@ -193,14 +215,25 @@ class FabricDataPage(WovenPage):
             fabric_dialog(self, feature, detail)
         if label:
             label_dialog(feature, [tcfno] if tcfno else [], self.key(f"label.{tcfno or 'none'}"))
-        if detail is None:
+        if detail is None or chosen is None:
             st.caption("Chọn 1 mã vải trong bảng để xem thông số và các dòng sợi.")
             return
         with panel(f"{detail.tcfno} - {detail.fabric_name}", icon="📄"):
             with st.container(horizontal=True, gap="small"):
-                source_text = text(detail.source)
-                st.badge(f"Nguồn: {source_text}", color="orange" if source_text == "Nhập tay" else "blue")
+                for d in details:
+                    source_badge(d.source)
                 st.caption(f"Độ co mắc: {pct_text(detail.warping_loss_rate)}")
+            if len(details) > 1:  # BR-230 (2026-12-30): WFX and Peace side by side
+                st.caption("🟡 = hai nguồn khác nhau.")
+                compare_specs(chosen.source_specs)
+                compare_yarns(chosen.source_yarns)
+                for d in details:
+                    with st.expander(f"Chi tiết {text(d.source)}"):
+                        spec_table(d)
+                        if d.remark:
+                            st.caption(f"Remark: {d.remark}")
+                        yarn_table(d.yarns, full=True, empty_message="Mã vải chưa có dòng sợi.")
+                return
             spec_table(detail)
             if detail.remark:
                 st.caption(f"Remark: {detail.remark}")

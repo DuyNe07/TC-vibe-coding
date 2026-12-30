@@ -82,8 +82,9 @@ def fabric_shrinkage(fabric: Fabric) -> Decimal | None:
 
 
 class FabricRowsBuilder(BaseBuilder[list[FabricRowDTO]]):
-    def __init__(self, fabrics: list[Fabric]) -> None:
+    def __init__(self, fabrics: list[Fabric], sources: dict[str, str] | None = None) -> None:
         self.fabrics = fabrics
+        self.sources = sources or {}
 
     def build(self) -> list[FabricRowDTO]:
         return [
@@ -91,6 +92,7 @@ class FabricRowsBuilder(BaseBuilder[list[FabricRowDTO]]):
                 tcfno=f.tcfno,
                 fabric_name=f.fabric_name,
                 source=f.source,
+                sources=self.sources.get(f.tcfno, str(f.source)),
                 greige_width_cm=f.specs.greige_width_cm,
                 greige_warp_density=f.specs.greige_warp_density,
                 greige_weft_density=f.specs.greige_weft_density,
@@ -107,8 +109,9 @@ class FabricRowsBuilder(BaseBuilder[list[FabricRowDTO]]):
 
 
 class FabricDetailBuilder(BaseBuilder[FabricDetailDTO]):
-    def __init__(self, fabric: Fabric) -> None:
+    def __init__(self, fabric: Fabric, stamp: str = "") -> None:
         self.fabric = fabric
+        self.stamp = stamp or stamp_of([fabric])  # stored rows of the code (BR-230: 4.1 + 4.1a)
 
     def build(self) -> FabricDetailDTO:
         f = self.fabric
@@ -116,7 +119,7 @@ class FabricDetailBuilder(BaseBuilder[FabricDetailDTO]):
             tcfno=f.tcfno, tcfno_raw=f.tcfno_raw, sy_item=f.sy_item, fabric_name=f.fabric_name, structure=f.structure,
             fabric_kind=f.fabric_kind, tcfno_status=f.tcfno_status, created_date=f.created_date,
             in_charge=f.in_charge, source=f.source, remark=f.remark, updated_at=f.updated_at, updated_by=f.updated_by,
-            data_stamp=stamp_of([f]),
+            data_stamp=self.stamp,
             yarns=[FabricYarnDTO(**y.model_dump()) for y in f.yarns], **f.specs.model_dump(),
         )  # fmt: skip
 

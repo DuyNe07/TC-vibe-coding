@@ -1,6 +1,6 @@
 """Loads what a department's list is computed from (extension 2026-12-02, UC-56..UC-64): one place for the services."""
 
-from collections.abc import Callable, Sequence
+from collections.abc import Callable, Iterable, Sequence
 from datetime import UTC, datetime
 
 from backend.core.base import exclusive_on
@@ -14,6 +14,8 @@ from backend.features.woven_costing.models.enums import (
     RequestStatus,
     ReviewDocType,
 )
+from backend.features.woven_costing.models.fabric import FabricSpecs
+from backend.features.woven_costing.models.fabric_source import FabricSet
 from backend.features.woven_costing.models.norm_set import NormSet
 from backend.features.woven_costing.models.process_reference import ProcessRefRow
 from backend.features.woven_costing.repositories.costsheet_repository import (
@@ -26,7 +28,7 @@ from backend.features.woven_costing.repositories.department_repository import (
     SalesRequestRepository,
 )
 from backend.features.woven_costing.repositories.dyeing_job_repository import DyeingJobRepository
-from backend.features.woven_costing.repositories.fabric_repository import FabricRepository
+from backend.features.woven_costing.repositories.fabric_repository import load_fabric_set, load_fabric_sets
 from backend.features.woven_costing.repositories.norm_repository import NormSetRepository
 from backend.features.woven_costing.repositories.process_ref_repository import (
     ProcessRefRowRepository,
@@ -130,10 +132,20 @@ def load_review_sources(department: Department) -> tuple[ReviewSources, list[Nor
         uploads=DepartmentOcUploadRepository().of_department(department),
         plant_rows=plant_rows,
         fabrics=(  # BR-126 b: the weaving department compares the specs with the fabric data today
-            {f.tcfno: f.specs for f in FabricRepository().list_all()} if department == Department.WEAVING_HCM else {}
+            _specs_by_source(load_fabric_sets().values()) if department == Department.WEAVING_HCM else {}
         ),
     )
     return sources, norm_sets
+
+
+def _specs_by_source(sets: Iterable[FabricSet]) -> dict[str, FabricSpecs]:
+    """BR-126 b: specs by code, and by "code|source" since both sources are kept (2026-12-30)."""
+    found: dict[str, FabricSpecs] = {}
+    for fabrics in sets:
+        code = fabrics.base.tcfno
+        found[code] = fabrics.base.specs
+        found |= {f"{code}|{row.source}": row.specs for row in fabrics.sources}
+    return found
 
 
 def load_doc_review_sources(
@@ -166,7 +178,7 @@ def load_doc_review_sources(
     reviews = [r for r in DepartmentReviewRepository().of_doc(doc_id) if r.department == department]
     fabrics = {}
     if department == Department.WEAVING_HCM:
-        fabrics = {s.tcfno: f.specs for s in sheets if (f := FabricRepository().by_tcfno(s.tcfno)) is not None}
+        fabrics = _specs_by_source(f for s in sheets if (f := load_fabric_set(s.tcfno)) is not None)
     sources = ReviewSources(
         sheets=sheets, jobs=jobs, reviews=reviews, submitted=submitted,
         uploads=DepartmentOcUploadRepository().of_department(department), plant_rows=plant_rows, fabrics=fabrics,

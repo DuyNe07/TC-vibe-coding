@@ -12,6 +12,7 @@ from backend.features.woven_costing.business.cone_business import ConeBusiness
 from backend.features.woven_costing.business.costing_business import CostingBusiness
 from backend.features.woven_costing.business.customer_factor_business import CustomerFactorBusiness
 from backend.features.woven_costing.business.fabric_business import FabricBusiness, FabricExistsRule
+from backend.features.woven_costing.business.fabric_source_business import FabricSourceBusiness
 from backend.features.woven_costing.business.hint_business import WEFT_TWIST, HintBusiness
 from backend.features.woven_costing.business.master_business import MasterBusiness
 from backend.features.woven_costing.business.numbers import round_half_up
@@ -33,7 +34,9 @@ from backend.features.woven_costing.models.enums import (
     CostsheetStatus,
     Currency,
     FabricSource,
+    SaleForm,
 )
+from backend.features.woven_costing.models.fabric_source import DEFAULT_SOURCE, FabricSet
 from backend.features.woven_costing.models.norm_set import NormSet
 from backend.features.woven_costing.models.parameter_set import APPLIED_CODES, ParameterSet
 
@@ -82,15 +85,51 @@ class CostsheetBusiness(BaseBusiness[Costsheet]):
 
     def refresh_fabric(self, sheet: Costsheet, data: CostingData) -> Costsheet:
         """UC-16 step 2 / BR-47: take the current fabric data, unless sales overrode a "Nhập tay" fabric; a fabric
-        that now comes from Peace / WFX drops the overridden values."""
+        that now comes from Peace / WFX drops the overridden values. BR-233 (2026-12-30): the data of the source the
+        costsheet uses; chosen again (BR-231) only when that source no longer has the code."""
         fabric = data.fabric
         if fabric is None or fabric.tcfno != sheet.tcfno:
             return sheet
         if sheet.fabric_overridden and fabric.source == FabricSource.MANUAL:
             return sheet
+        note = sheet.fabric_source_note
+        if data.fabrics is not None:
+            own = data.fabrics.of(sheet.fabric_source)
+            if own is None:
+                choice = FabricSourceBusiness().choose(data.fabrics, sheet.sale_form)
+                own, note = choice.fabric, choice.note
+            fabric = own
         snapshot = FabricBusiness().snapshot(fabric)
         lines = HintBusiness().build_yarn_lines(snapshot, sheet.yarn_lines)
-        return sheet.model_copy(update={"fabric_snapshot": snapshot, "fabric_overridden": False, "yarn_lines": lines})
+        return sheet.model_copy(update={"fabric_snapshot": snapshot, "fabric_overridden": False, "yarn_lines": lines,
+                                        "fabric_source_note": note})  # fmt: skip
+
+    def use_fabric(
+        self, sheet: Costsheet, fabrics: FabricSet, sale_form: SaleForm | None, wanted: FabricSource = DEFAULT_SOURCE
+    ) -> Costsheet:
+        """UC-15 / another fabric code typed on the costsheet: source of BR-231, yarn lines from the start."""
+        choice = FabricSourceBusiness().choose(fabrics, sale_form, wanted)
+        snapshot = FabricBusiness().snapshot(choice.fabric)
+        return sheet.model_copy(
+            update={
+                "tcfno": choice.fabric.tcfno,
+                "fabric_snapshot": snapshot,
+                "fabric_overridden": False,
+                "fabric_source_note": choice.note,
+                "yarn_lines": HintBusiness().build_yarn_lines(snapshot),
+            }
+        )
+
+    def change_source(self, sheet: Costsheet, data: CostingData, target: FabricSource, today: date) -> Costsheet:
+        """BR-232 (UC-114): the whole data of the other source; yarns with the same name keep what sales typed; Se and
+        cone suggestions are made again by the recalculation, lines typed by sales stay."""
+        sources = FabricSourceBusiness()
+        fabric = sources.ensure_can_change(data.fabrics, target, sheet.tcfno)
+        snapshot = FabricBusiness().snapshot(fabric)
+        lines = HintBusiness().build_yarn_lines(snapshot, sources.carried_lines(snapshot.yarns, sheet.yarn_lines))
+        changed = sheet.model_copy(update={"fabric_snapshot": snapshot, "fabric_overridden": False,
+                                           "yarn_lines": lines, "fabric_source_note": sources.picked_note(target)})  # fmt: skip
+        return self.recalculate(changed, data, today)
 
     def recalculate(
         self,

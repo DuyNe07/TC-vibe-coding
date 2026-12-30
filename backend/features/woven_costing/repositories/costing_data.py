@@ -9,7 +9,7 @@ from backend.features.woven_costing.repositories.costsheet_repository import (
     CostsheetHistoryRepository,
     CostsheetRepository,
 )
-from backend.features.woven_costing.repositories.fabric_repository import FabricRepository
+from backend.features.woven_costing.repositories.fabric_repository import load_fabric_set
 from backend.features.woven_costing.repositories.master_repository import (
     CustomerFactorRepository,
     ExchangeRateRepository,
@@ -20,8 +20,10 @@ from backend.features.woven_costing.repositories.norm_repository import NormSetR
 
 
 def load_costing_data(tcfno: str) -> CostingData:
+    fabrics = load_fabric_set(tcfno)
     return CostingData(
-        fabric=FabricRepository().by_tcfno(tcfno) if tcfno else None,
+        fabric=fabrics.base if fabrics else None,
+        fabrics=fabrics,
         rates=ExchangeRateRepository().list_all(),
         norm_sets=NormSetRepository().list_with_seed(),
         parameter_sets=ParameterSetRepository().list_with_seed(),
@@ -34,12 +36,13 @@ def load_costing_data(tcfno: str) -> CostingData:
 def load_costsheet_view(sheet: Costsheet) -> CostsheetView:
     """Versions, history, the default parameter values of the costing date and the current fabric source."""
     params = ParameterSetRepository().effective_on(sheet.costing_date)
-    fabric = FabricRepository().by_tcfno(sheet.tcfno)
+    fabrics = load_fabric_set(sheet.tcfno)
     return CostsheetView(
         versions=CostsheetRepository().versions(sheet.costsheet_no) or [sheet],
         history=CostsheetHistoryRepository().of_costsheet(sheet.costsheet_no),
         defaults=params.values if params else ParameterValues(),
-        fabric_source=fabric.source if fabric else None,
+        fabric_source=fabrics.base.source if fabrics else None,
+        fabrics=fabrics,
         oc_closed_on=_oc_closed_on(sheet),
     )
 

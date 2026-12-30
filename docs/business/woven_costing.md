@@ -7,7 +7,7 @@
 | Owner (Người phụ trách) | Phòng SO (sửa 2026-11-25: trước đây ghi Sales Woven (team FS)) |
 | Status (Trạng thái) | Implemented |
 | Run mode (Chạy ở đâu) | Server |
-| Last updated | 2026-12-28 |
+| Last updated | 2026-12-30 |
 
 > Phạm vi tài liệu này: **đợt 1** của ứng dụng "Tính giá vải dệt" (dữ liệu gốc + costsheet sales HCM / TCDN + duyệt +
 > danh sách tổng hợp + in nhãn). Đợt 2 (báo giá ngành Nhuộm TCDN), đợt 3 (NGC), đợt 4 (ngành xác nhận chi phí theo OC)
@@ -132,6 +132,19 @@ Một dòng cho mỗi TCFNO.
 | source | list: Peace / WFX / Nhập tay | Yes | | Nguồn dữ liệu hiện tại | Peace |
 | remark | text | No | ≤ 500 | Ghi chú (Remark) | THONG SÔ THIET KE |
 | updated_at, updated_by | datetime, text | Yes | | Lần cập nhật cuối | |
+
+### 4.1a Thông số mã vải theo nguồn (Fabric source data) (thêm 2026-12-30, BR-230)
+Một dòng = 1 mã vải × 1 nguồn (WFX hoặc Peace). Mã có ở cả hai nguồn có 2 dòng, không dòng nào ghi đè dòng kia.
+| Field | Type | Required | Validation | Description | Example |
+|---|---|---|---|---|---|
+| tcfno | text | Yes | mỗi mã × nguồn 1 dòng | Mã vải | EF31650624 |
+| source | list: WFX / Peace | Yes | | Nguồn của bộ thông số này | WFX |
+| các trường thông số của 4.1 | | như 4.1 | như 4.1 | Tên vải, khổ, g/m, g/m2, mật độ… của nguồn đó | |
+| yarns | các dòng 4.2 | No | | Dòng sợi của nguồn đó | |
+| updated_at, updated_by | datetime, text | Yes | | Lần cập nhật cuối của nguồn đó | 30/12/2026 09:00 |
+
+Độ co mắc dùng chung cho cả hai nguồn của một mã. Mã "Nhập tay" không có dòng 4.1a (vẫn ở 4.1). Dữ liệu đang có trước
+2026-12-30: mỗi mã thành 1 dòng của nguồn đang ghi ở 4.1; nguồn còn lại chưa có cho tới khi SO tải lại file (BR-230).
 
 ### 4.2 Thành phần sợi (Fabric yarn)
 Nhiều dòng cho mỗi mã vải; thứ tự giữ như trong file.
@@ -499,6 +512,8 @@ Mỗi phiên bản là một bản ghi; các phiên bản chung `costsheet_no`.
 | parameter_set_date | date | Yes | BR-62 | Bộ tham số dùng | 2026-01-01 |
 | fabric_snapshot | dữ liệu | Yes | | Bản chụp thông số 4.1 + 4.2 lúc tính | |
 | fabric_overridden | yes-no | Yes | chỉ Yes được khi mã vải nguồn "Nhập tay" (BR-47) | Sales đã sửa thông số vải trên phiếu | No |
+| fabric_source | list: WFX / Peace / Nhập tay | Yes | BR-231..BR-233 | (thêm 2026-12-30) Nguồn thông số vải phiếu đang dùng; phiếu đã lưu trước đó = nguồn trong bản chụp của phiếu | Peace |
+| fabric_source_note | text | No | app tự ghi | (thêm 2026-12-30) Lý do không dùng WFX | WFX thiếu g/m thành phẩm, mật độ ngang thành phẩm |
 | shrinkage_exception | list: Không / Mộc khách đã ổn định / Có pre-setting | Yes | mặc định Không | Lý do ngoại lệ độ co | Không |
 | shrinkage_reason | text | Có khi BR-14 cảnh báo | ≤ 300 | Lý do độ co thấp / bằng 0 | Mộc khách gửi đã ổn định |
 | price_type | list: FOB / CIF / EXW / CPT / CIP / FCA | Yes | | Loại giá | CIF |
@@ -777,7 +792,7 @@ là 1 bản mới, không ghi đè, không xoá.)
 | plan_no | số | Khi Kế hoạch | (thêm 2026-12-21) Kế hoạch lần 1, 2… của ngành × tháng; mỗi lần lưu kế hoạch là 1 bản mới | 2 |
 | saved_by, saved_at | người, ngày giờ | Có | (thêm 2026-12-21) Người / lúc lưu bản này; báo cáo cũ lấy người / lúc tải file | tcdn01 |
 | BR-125 | **Duyệt giá ngành Dệt HCM** (thêm 2026-12-02, mở rộng BR-110..BR-118): vai trò `NGANH_DET_HCM` (SO làm thay được) kiểm costsheet có phần dệt (hình thức bán Mộc / Vải Thành Phẩm / Gia công dệt), mọi nhà máy nhuộm, trạng thái Chờ duyệt / Đã duyệt / Đã chốt đơn; phiếu gia công nhuộm không thuộc Dệt. Một phiếu Vải Thành Phẩm được ngành Dệt và ngành Nhuộm kiểm riêng, trên phiếu hiện trạng thái từng ngành. Mọi việc khác như ngành Nhuộm: Duyệt / Từ chối (phiếu Chờ duyệt -> Trả lại, BR-113), tìm OC, yêu cầu Sales (số `YC-DET-YYYY-NNNNN`), file OC, duyệt hàng loạt, xuất Excel; ngành Dệt xem (chỉ xem) costsheet có phần dệt (sửa 2026-12-14, BR-189: costsheet team Dệt không vào danh sách ngành Dệt kiểm; ngành Dệt vẫn xem được phiếu đó) | Bạn không có quyền kiểm phiếu của ngành Dệt HCM. |
-| BR-126 | **Thông tin và chỗ lệch của ngành Dệt** (thêm 2026-12-02): hiện mã vải (khổ mộc, mật độ dọc / ngang mộc, g/m mộc, độ co mắc, "Sales đã sửa thông số vải" nếu có), sợi dọc / ngang (tên, tỷ lệ, Se, Hồ), dòng Se (hướng, hệ sợi, chi số, độ săn, kg), hồ, mắc phân băng, bảng cone, gia công Se / Hồ / Dệt / khác, số lượng đặt, hệ số số lượng, chi phí dệt đ/m (Se + Dệt). Chỗ lệch: (a) cột Quy trình của file OC ngành Dệt (ví dụ "Se - Mắc - Cone - Dệt - Kiểm") so có / không các bước Se (phiếu có dòng Se), Hồ (có sợi tick Hồ hoặc chọn nguyên liệu hồ), Cone (có dòng cone), Gia công (có giá gia công) -> "Thiếu: <bước>" / "Dư: <bước>"; (b) luôn so thông số vải trên phiếu với dữ liệu mã vải hiện tại (khổ mộc, mật độ dọc / ngang mộc, g/m mộc) -> "Thông số vải khác dữ liệu mã vải: <tên> phiếu <x>, mã vải <y>" | - |
+| BR-126 | **Thông tin và chỗ lệch của ngành Dệt** (thêm 2026-12-02): hiện mã vải (khổ mộc, mật độ dọc / ngang mộc, g/m mộc, độ co mắc, "Sales đã sửa thông số vải" nếu có), sợi dọc / ngang (tên, tỷ lệ, Se, Hồ), dòng Se (hướng, hệ sợi, chi số, độ săn, kg), hồ, mắc phân băng, bảng cone, gia công Se / Hồ / Dệt / khác, số lượng đặt, hệ số số lượng, chi phí dệt đ/m (Se + Dệt). Chỗ lệch: (a) cột Quy trình của file OC ngành Dệt (ví dụ "Se - Mắc - Cone - Dệt - Kiểm") so có / không các bước Se (phiếu có dòng Se), Hồ (có sợi tick Hồ hoặc chọn nguyên liệu hồ), Cone (có dòng cone), Gia công (có giá gia công) -> "Thiếu: <bước>" / "Dư: <bước>"; (b) luôn so thông số vải trên phiếu với dữ liệu mã vải hiện tại (khổ mộc, mật độ dọc / ngang mộc, g/m mộc) -> "Thông số vải khác dữ liệu mã vải: <tên> phiếu <x>, mã vải <y>" (sửa 2026-12-30: so với dữ liệu mã vải của đúng nguồn phiếu đang dùng, BR-233) | - |
 | locked_by, locked_at | người, ngày giờ | Khi chốt | | tcdn01 |
 | lines | các dòng 4.30a | Có | | |
 
@@ -1114,7 +1129,7 @@ như hiện nay, ở cả hai ngôn ngữ. Nhãn F-07 giữ nguyên.
 - **Main flow:**
   1. Đọc từng file, kiểm tra BR-70.
   2. Làm sạch mã (BR-02), chuẩn hóa hướng sợi, loại sợi, sợi gốc, độ săn (BR-04).
-  3. Gộp theo BR-01 (ưu tiên Peace).
+  3. Tách theo nguồn (BR-230) (sửa 2026-12-30: trước đây gộp theo BR-01, ưu tiên Peace).
   4. So với dữ liệu đang lưu: mã mới / mã thay đổi / không đổi.
   5. Liệt kê mã thiếu sợi (có thông số nhưng không có dòng sợi) và mã có tổng tỷ lệ sợi khác 100% (BR-05).
 - **Output:** số mã đọc được theo từng file; số mã mới / thay đổi / không đổi / thiếu sợi / lỗi; bảng chi tiết (mã, tên
@@ -1145,7 +1160,8 @@ như hiện nay, ở cả hai ngôn ngữ. Nhãn F-07 giữ nguyên.
   - độ co mắc.
 - **Main flow:**
   1. Kiểm tra BR-02, BR-05.
-  2. Lưu với source = "Nhập tay" (khi thêm) hoặc giữ source (khi sửa).
+  2. Lưu với source = "Nhập tay" (khi thêm) hoặc giữ source (khi sửa). (thêm 2026-12-30) Mã có hai nguồn: chọn sửa bộ WFX
+     hay Peace; bộ kia không đổi.
   3. Ghi người sửa.
 - **Output:** "Đã lưu mã vải <tcfno>."
 - **Errors:** "Mã vải <tcfno> đã có. Hãy dùng chức năng Sửa." / thông báo của BR-02, BR-05.
@@ -1154,7 +1170,8 @@ như hiện nay, ở cả hai ngôn ngữ. Nhãn F-07 giữ nguyên.
 ### UC-04: Tra cứu mã vải
 - **Actor:** SO, PD, Sales, Trưởng team, Trưởng đơn vị
 - **Input:** từ khóa (mã hoặc tên vải), nguồn, có / không có sợi.
-- **Output:** danh sách mã vải; chọn 1 mã để xem thông số và các dòng sợi.
+- **Output:** danh sách mã vải; chọn 1 mã để xem thông số và các dòng sợi. (sửa 2026-12-30, BR-230: mã có hai nguồn thì
+  hiện WFX và Peace cạnh nhau, ô khác nhau tô màu)
 
 ### UC-05: Cập nhật tỷ giá tháng
 - **Actor:** SO
@@ -1252,7 +1269,8 @@ như hiện nay, ở cả hai ngôn ngữ. Nhãn F-07 giữ nguyên.
   số mét, loại giá (OC có thể nhập sau); giá mộc mua ngoài kèm VND / USD (thêm 2026-12-09, BR-175).
 - **Main flow:**
   1. Kiểm tra BR-03, BR-61, BR-62; có OC thì kiểm tra BR-40, BR-169 (thêm 2026-12-09).
-  2. Lấy thông số vải, dòng sợi (BR-05), gợi ý Se / Hồ (BR-06..BR-09).
+  2. Lấy thông số vải, dòng sợi (BR-05), gợi ý Se / Hồ (BR-06..BR-09). (thêm 2026-12-30) Nguồn theo ô "Nguồn mã vải"
+     (BR-231).
   3. Lấy định mức, tham số mặc định.
   4. Tạo bản Nháp v1 với số costsheet mới (BR-41).
   5. Tính (UC-16).
@@ -1270,7 +1288,8 @@ như hiện nay, ở cả hai ngôn ngữ. Nhãn F-07 giữ nguyên.
 - **Preconditions:** costsheet ở trạng thái Nháp hoặc Trả lại.
 - **Main flow:**
   1. Lấy lại tỷ giá, bộ định mức, bộ tham số theo ngày tính giá (BR-61, BR-62).
-  2. Lấy lại thông số vải hiện tại (trừ khi fabric_overridden = Yes thì giữ thông số sales đã sửa).
+  2. Lấy lại thông số vải hiện tại (trừ khi fabric_overridden = Yes thì giữ thông số sales đã sửa). (sửa 2026-12-30: của
+     đúng nguồn phiếu đang dùng, BR-233)
   3. Áp dụng các giá trị sales đã sửa (4.18).
   4. Tính BR-10..BR-29 (thêm 2026-11-26: trước bước Ngành Dệt, cập nhật bảng cone theo BR-100).
   5. Lập danh sách cảnh báo BR-80.
@@ -2069,10 +2088,22 @@ như hiện nay, ở cả hai ngôn ngữ. Nhãn F-07 giữ nguyên.
 - **Errors:** BR-227, BR-124, BR-152.
 - **Rules applied:** BR-149, BR-152, BR-155, BR-226, BR-227, BR-229
 
+### UC-114: Đổi nguồn thông số vải trên phiếu (thêm 2026-12-30)
+- **Actor:** Sales, Trưởng team (chủ phiếu), SO
+- **Preconditions:** phiếu Nháp / Trả lại; mã vải có ở cả WFX và Peace.
+- **Trigger:** Màn hình 2, nút "Đổi sang Peace" / "Đổi sang WFX" cạnh ô Nguồn mã vải.
+- **Main flow:**
+  1. App tính thử phiếu với nguồn kia (chưa lưu) và hiện cửa sổ so sánh (BR-232).
+  2. "Xác nhận đổi nguồn" -> phiếu lấy thông số và dòng sợi của nguồn mới, tính lại (UC-16), lưu và ghi lịch sử.
+     "Không" -> không đổi gì.
+- **Output:** "Đã đổi nguồn mã vải <mã> sang <nguồn>. Giá vốn <x> -> <y> đ/m."
+- **Errors:** BR-232.
+- **Rules applied:** BR-05..BR-09, BR-31, BR-232
+
 ## 7. Business rules (Quy tắc nghiệp vụ)
 | ID | Rule | Error message shown to user (VI) |
 |---|---|---|
-| BR-01 | **Gộp Peace / WFX:** cùng 1 tcfno sau làm sạch có ở cả Peace và WFX thì lấy toàn bộ thông số và sợi từ Peace; chỉ có ở WFX thì lấy WFX. Mã đang có nguồn "Nhập tay" được ghi đè bởi dữ liệu file. Mã đang lưu nhưng không có trong file thì giữ nguyên | - |
+| BR-01 | **Gộp Peace / WFX:** cùng 1 tcfno sau làm sạch có ở cả Peace và WFX thì lấy toàn bộ thông số và sợi từ Peace; chỉ có ở WFX thì lấy WFX. Mã đang có nguồn "Nhập tay" được ghi đè bởi dữ liệu file. Mã đang lưu nhưng không có trong file thì giữ nguyên (sửa 2026-12-30, BR-230, BR-231: hai nguồn được lưu riêng, để sẵn WFX; trước đây mã có ở cả hai nguồn chỉ giữ Peace) | - |
 | BR-02 | **Làm sạch TCFNO:** bỏ khoảng trắng; nếu ký tự đầu là "G" thì bỏ ký tự đó; bỏ mọi dấu chấm; tcfno = 10 ký tự đầu (in hoa); phần còn lại = sy_item. Kết quả phải đủ 10 ký tự, chỉ chữ in hoa và số. (sửa 2026-11-25: chỉ bỏ chữ "G" đầu khi mã sau khi bỏ khoảng trắng, dấu chấm dài hơn 10 ký tự; trước đây luôn bỏ, nên mã như GC12345678 bị báo sai. Thông báo giữ nguyên như cũ) | Mã vải "<mã>" không hợp lệ: cần đủ 10 ký tự chữ và số. |
 | BR-03 | Mã vải trên costsheet phải có trong 4.1 | Mã vải <tcfno> chưa có trong dữ liệu gốc. Liên hệ SO hoặc PD nhập nhanh mã này. |
 | BR-04 | **Chuẩn hóa sợi:** raw_yarn_code rỗng / 0 -> yarn_code; raw_yarn_name rỗng -> yarn_name; raw_rate rỗng / 0 -> 100. Độ săn: lấy cụm số đứng trước "T/M" (không phân biệt hoa thường) trong yarn_name, ví dụ "800T/M"; WFX dùng cột TPM nếu khác 0. Thứ tự seq đánh lại 1, 2, … theo thứ tự dòng trong mỗi tcfno + hướng | - |
@@ -2180,7 +2211,7 @@ như hiện nay, ở cả hai ngôn ngữ. Nhãn F-07 giữ nguyên.
 | BR-124 | **Chốt tháng** (thêm 2026-12-02, người dùng chọn 6a): báo cáo Đã chốt giữ nguyên số (không tính lại khi phiếu đổi), không tải lại file được; chỉ xem và xuất Excel | Báo cáo tháng <MM>/<YYYY> đã chốt, không tính lại được. |
 | BR-127 | **Nhận mẫu file costsheet Excel** (thêm 2026-12-02, người dùng chọn 1a, 4a): file phải có sheet `CostSheet` với tiêu đề "BẢNG TÍNH GIÁ ĐƠN HÀNG VẢI DỆT" (sửa 2026-12-03, người dùng chọn 4a, 5a: trước đây chỉ nhận đúng tên sheet `CostSheet`, mẫu khác chỉ báo chung: app tìm trang có tiêu đề "BẢNG TÍNH GIÁ ĐƠN HÀNG VẢI DỆT" ở dòng đầu, tên trang tùy ý; có 1 trang -> đọc trang đó; có từ 2 trang -> Sales chọn trang trong ô "Trang tính giá" rồi kiểm tra lại; không có trang nào thì đọc sheet `CostSheet` nếu có. File gia công nhuộm (tiêu đề có "GIA CÔNG NHUỘM") và mẫu cũ (ô B3 "CẬP NHẬT: <ngày>" trước năm 2025) báo rõ là chưa nhận; tải file gia công nhuộm để sau). Nhà máy nhuộm nhận theo mẫu: phần nhuộm có nhãn "Nguyên liệu Nhuộm:" và "Ngoài QT tiêu chuẩn" -> TCDN; có nhãn "Công đoạn đặc biệt" và "Chọn loại khổ" -> HCM. Mỗi lần 1 file (sửa 2026-12-10: nay 1–30 file mỗi lần, mỗi file kiểm riêng theo quy tắc này, BR-183) | File không đúng mẫu tính giá vải dệt (không có sheet CostSheet). / Không nhận ra file là mẫu HCM hay TCDN. / File có <n> trang tính giá: <tên các trang>. Chọn trang cần tải rồi bấm Kiểm tra file. / File là mẫu tính giá gia công nhuộm, chưa nhận ở đây. Chức năng này chỉ nhận mẫu tính giá vải dệt HCM / TCDN năm 2025–2026; phiếu gia công nhuộm nhập ở trang Gia công nhuộm. / File dùng mẫu tính giá cũ (cập nhật <ngày>), chưa nhận. App chỉ nhận mẫu tính giá năm 2025–2026: hãy chép số sang mẫu mới rồi tải lại. |
 | BR-128 | **Các ô đọc từ file** (thêm 2026-12-02, người dùng chọn 2a, 5a; vòng 2 "ok"): chỉ đọc ô Sales điền, app tính lại mọi giá theo định mức / tham số / tỷ giá của app (BR-61, BR-62). (a) Đầu phiếu: Khách hàng, Thị trường, Loại đơn hàng, Số PO# (ghi vào Ghi chú "PO: <số>"), Style, Hình thức bán, Ngày giao hàng, Giá vải mộc (đ/m), Ngày tính giá (trống = hôm nay), Mặt hàng (mã vải), Số lượng (m); Loại giá do Sales chọn trên màn hình tải; người lập = người tải (ô "Nhân viên Sales" không dùng). (b) Dòng sợi: app lấy dòng sợi theo mã vải như UC-15; với từng dòng app, dòng file cùng hướng (WARP / WEFT) và cùng tên sợi (bỏ khoảng trắng, không phân biệt hoa thường) cho: giá (đ/kg, đơn vị VND, ngày nhập giá = ngày tính giá), tỷ lệ sợi cặn (cột Sợi cặn), thuế (%) (cột N "Thuế (%)", thêm 2026-12-08 theo mẫu 2026 12 08 của cả TCDN và HCM; ô trống hoặc file mẫu cũ không có cột này -> 0%; số ngoài 0 ≤ x < 100% -> lỗi BR-129 "Ô N<dòng>: thuế (%) của sợi <tên> phải từ 0 đến dưới 100."). (c) (sửa 2026-12-02 vòng 3, người dùng "ok": trước đây lấy đúng như file) Tick Se, tick Hồ, bảng Se và bảng cone: app tự xác định như phiếu tạo tay (BR-06..BR-09, BR-86, BR-100), phiếu dùng số của app; số trong file chỉ để so (BR-131). Nguyên liệu hồ, mắc phân băng, gia công Se / Hồ / Dệt / khác: lấy theo file. (d) Tham số trong file khác bộ tham số của app (tiêu hao nhuộm, độ co, % mộc B/C, % TP B/C, giá thanh lý sợi cặn / TP B/C, hệ số lượng, S&A, VAT) -> giữ số của file, ghi như Sales sửa tham số (4.18), và ghi vào điểm bất thường (BR-131). (e) Nhuộm TCDN: nguyên liệu, cấp màu (+ tỷ trọng khi Blended), phẩm nhuộm đặc biệt + giá, hóa chất WR, công đoạn ngoài quy trình + giá hóa chất, tính năng đặc biệt + giá, chi phí phát sinh, gia công ngoài (tên, đ/m, tiêu hao). Nhuộm HCM: nguyên liệu, cấp màu (+ tỷ trọng), khổ, tiêu hao quy trình, công đoạn đặc biệt, tính năng đặc biệt, chi phí đặc biệt, chi phí phát sinh, gia công. (f) Giá bán: ô USD có số -> USD, không thì ô VND; chi phí phát sinh vào giá vốn (tên, đ/m, ghi chú); Commission, vận chuyển & bảo hiểm, lãi vay (ô USD đổi ra đ/m theo tỷ giá của app). Ô trống = để trống như phiếu tạo tay | - |
-| BR-129 | **Lỗi không tạo phiếu** (thêm 2026-12-02, người dùng chọn 6b; vòng 2 "ok"): có bất kỳ lỗi nào thì không tạo phiếu, hiện hết lỗi, mỗi lỗi ghi ô / dòng trong file. Lỗi (sửa 2026-12-08, BR-161: trước đây thiếu Khách hàng, khách hàng không có trong danh mục hoặc khớp nhiều tên cũng là lỗi; nay Sales chọn khách hàng trên khung tải): thiếu Thị trường / Loại đơn hàng / Hình thức bán / Mặt hàng / Số lượng; khách hàng không có trong danh mục (4.9) (sửa 2026-12-03, người dùng chọn 3a: tên trong file không trùng tên danh mục nhưng nằm trong đúng 1 tên của danh mục, không phân biệt hoa thường, dấu, thì app lấy tên danh mục và ghi điểm bất thường nhóm "Khách hàng"; nằm trong nhiều tên thì báo lỗi; trước đây phải trùng tên); giá trị không có trong danh sách (thị trường, loại đơn, hình thức bán, nguyên liệu, cấp màu, công đoạn, tính năng, hóa chất WR…); mã vải không có (BR-03); dòng sợi trong file khác dòng sợi của mã vải (thiếu, dư hoặc khác tên); dòng sợi có tỷ lệ > 0 mà không có giá (sửa 2026-12-18, BR-194: chỉ với Mộc / Vải Thành Phẩm; Gia công dệt không bắt giá; Vải Nhuộm / Gia công nhuộm không kiểm bảng sợi; trước đây mọi hình thức bán); ô số không phải số (sửa 2026-12-02 vòng 3: bỏ lỗi chi số / độ săn của bảng Se, cone vì app tự xác định, chỗ khác thành điểm bất thường BR-131); chưa có tỷ giá / bộ định mức (BR-61, BR-62) | Ô <ô> (<nhãn>): vui lòng nhập <tên>. / Ô <ô>: khách hàng "<tên>" chưa có trong danh mục khách hàng. / Ô E4: khách hàng "<tên>" khớp nhiều tên trong danh mục (<các tên>). Hãy ghi đúng tên khách hàng. / Ô <ô>: "<giá trị>" không có trong danh sách <tên danh sách>. / Dòng sợi <WARP/WEFT>: file có "<tên>" nhưng mã vải <mã> không có sợi này. / Dòng sợi <WARP/WEFT>: mã vải <mã> có sợi "<tên>" nhưng file không có. / Ô <ô>: sợi "<tên>" chưa có giá. / Ô <ô>: "<giá trị>" không phải số. |
+| BR-129 | **Lỗi không tạo phiếu** (thêm 2026-12-02, người dùng chọn 6b; vòng 2 "ok"): có bất kỳ lỗi nào thì không tạo phiếu, hiện hết lỗi, mỗi lỗi ghi ô / dòng trong file. Lỗi (sửa 2026-12-08, BR-161: trước đây thiếu Khách hàng, khách hàng không có trong danh mục hoặc khớp nhiều tên cũng là lỗi; nay Sales chọn khách hàng trên khung tải): thiếu Thị trường / Loại đơn hàng / Hình thức bán / Mặt hàng / Số lượng; khách hàng không có trong danh mục (4.9) (sửa 2026-12-03, người dùng chọn 3a: tên trong file không trùng tên danh mục nhưng nằm trong đúng 1 tên của danh mục, không phân biệt hoa thường, dấu, thì app lấy tên danh mục và ghi điểm bất thường nhóm "Khách hàng"; nằm trong nhiều tên thì báo lỗi; trước đây phải trùng tên); giá trị không có trong danh sách (thị trường, loại đơn, hình thức bán, nguyên liệu, cấp màu, công đoạn, tính năng, hóa chất WR…); mã vải không có (BR-03); dòng sợi trong file khác dòng sợi của mã vải (thiếu, dư hoặc khác tên); dòng sợi có tỷ lệ > 0 mà không có giá (sửa 2026-12-18, BR-194: chỉ với Mộc / Vải Thành Phẩm; Gia công dệt không bắt giá; Vải Nhuộm / Gia công nhuộm không kiểm bảng sợi; trước đây mọi hình thức bán); ô số không phải số (sửa 2026-12-02 vòng 3: bỏ lỗi chi số / độ săn của bảng Se, cone vì app tự xác định, chỗ khác thành điểm bất thường BR-131); chưa có tỷ giá / bộ định mức (BR-61, BR-62) (sửa 2026-12-30, BR-234: sợi trong file được so với cả WFX và Peace trước khi báo lỗi) | Ô <ô> (<nhãn>): vui lòng nhập <tên>. / Ô <ô>: khách hàng "<tên>" chưa có trong danh mục khách hàng. / Ô E4: khách hàng "<tên>" khớp nhiều tên trong danh mục (<các tên>). Hãy ghi đúng tên khách hàng. / Ô <ô>: "<giá trị>" không có trong danh sách <tên danh sách>. / Dòng sợi <WARP/WEFT>: file có "<tên>" nhưng mã vải <mã> không có sợi này. / Dòng sợi <WARP/WEFT>: mã vải <mã> có sợi "<tên>" nhưng file không có. / Ô <ô>: sợi "<tên>" chưa có giá. / Ô <ô>: "<giá trị>" không phải số. |
 | BR-130 | **So sánh Excel – App** (thêm 2026-12-02, người dùng chọn 3a; vòng 2 "ok"): các phần: Sợi + tiêu hao (Excel ô "CP Sợi + Tiêu Hao" dòng VND = tiền sợi ÷ (mét mộc × (1 − % mộc B, C)), sửa 2026-12-02 sau khi thử file thật: trước đây chia số mét đặt), Se ("Chi phí Se Ngành Dệt" VND), Dệt ("CM Dệt" VND), Nhuộm (đơn giá nhuộm đ/m), Giá vốn (VND), Giá bán (VND), GP % — so với kết quả app vừa tính. Chênh lệch = App − Excel; % = chênh lệch ÷ Excel. Dòng lệch quá 1% tô màu để Sales chú ý; không chặn việc tạo phiếu. Bảng lưu cùng 4.31, không tính lại khi phiếu sửa sau đó | - |
 | BR-131 | **Điểm bất thường của file** (thêm 2026-12-02, vòng 3 người dùng "ok": 1a 2a 3a 4a): app so file với cách app tự xác định, mỗi chỗ khác là 1 dòng 4.31b; không chặn tạo phiếu (lỗi thật vẫn theo BR-129). Kiểm: (a) tick Se / tick Hồ từng sợi: file khác app; (b) bảng Se: dòng có trong file mà app không có / app có mà file không có (theo hướng, chi số, độ săn), cùng dòng mà số kg lệch quá 1%; (c) bảng cone: chi số khác hoặc số kg lệch quá 1%; (d) tỷ lệ sợi trong file khác tỷ lệ của mã vải quá 0,1 điểm %; (e) tỷ giá trong file khác tỷ giá app dùng (BR-61); (f) tham số trong file khác bộ tham số chung (BR-128 d); (g) công đoạn nhuộm TCDN: công đoạn ngoài quy trình trong file thiếu / dư so với quy trình ngành của mã hàng (BR-107, như nút "Lấy công đoạn"); không có quy trình ngành thì không so; (h) phần giá lệch quá 1% trong bảng so sánh (BR-130). Danh sách hiện lúc kiểm tra file và lưu cùng phiếu | - |
 | BR-132 | **Bảng đơn giá hóa chất** (thêm 2026-12-03, người dùng chọn: SO tải, 6a): F-16 đọc từ dòng tiêu đề có "Material Name"; dòng tên trống bỏ qua; dòng đơn giá trống hoặc 0 bỏ qua kèm cảnh báo (file hiện có 26 dòng như vậy); đơn giá không phải số -> lỗi. Loại tiền trống -> **USD khi đơn giá gốc < 500, ngược lại VND** (như công thức ô D của sheet "Don gia HC"); file mẫu app xuất có cột Loại tiền đã điền để SO sửa về sau. Đơn giá đ/kg = đơn giá gốc (VND) hoặc đơn giá gốc × tỷ giá của bảng (USD). Tên trùng: dùng dòng đầu tiên (như VLOOKUP của file) và cảnh báo. Hóa chất pha (4.32b) tính theo số phần. Báo giá dùng bảng có ngày hiệu lực ≤ ngày tính, mới nhất. Hóa chất trong toa không có trong bảng: tính 0, cảnh báo, không gửi duyệt được | Dòng <n>: đơn giá của <tên> phải là số. / Dòng <n>: <tên> chưa có đơn giá, không lưu dòng này. / Dòng <n>: loại tiền phải là VND hoặc USD. / Hóa chất <tên> có <k> dòng, app dùng dòng <n>. / Đã có bảng đơn giá hóa chất hiệu lực từ <ngày>. / Chưa có bảng đơn giá hóa chất hiệu lực vào ngày <ngày>. / Hóa chất <tên> chưa có trong bảng đơn giá hóa chất: đang tính 0. |
@@ -2281,6 +2312,11 @@ như hiện nay, ở cả hai ngôn ngữ. Nhãn F-07 giữ nguyên.
 | BR-227 | **Bớt người nhận cho từng lần gửi** (thêm 2026-12-28, người dùng chọn 1a, 2a, 3a): trước khi lưu, tính lại hoặc chốt tháng, app hiện danh sách mặc định của ngành, tick sẵn tất cả. Người bấm chỉ được **bỏ bớt**, không thêm được người ngoài danh sách, trừ chính mình: người bấm luôn có 1 dòng "(tôi)" trong danh sách, tick sẵn khi có tên trong danh sách mặc định đã cài, không thì để trống. "Chỉ gửi cho tôi" = chỉ còn dòng đó. Bỏ tick chỉ có tác dụng cho lần đó, danh sách mặc định giữ nguyên. Người chưa có email hoặc đã tắt loại email này (BR-149) được ghi dưới bảng kèm lý do, không tick được; riêng dòng "(tôi)" chỉ cần có email. Bỏ hết người nhận mà còn CC -> phải chọn ít nhất 1 người nhận hoặc bấm nút không gửi email. Danh sách mặc định đổi trong lúc cửa sổ đang mở -> không gửi cho người không còn trong danh sách, báo mở lại | Vui lòng chọn ít nhất 1 người nhận, hoặc bấm nút không gửi email. / Danh sách người nhận vừa thay đổi. Vui lòng mở lại và kiểm tra. / Bạn chưa có email trong ứng dụng. Điền ở "Email của tôi" (Việc chờ tôi). |
 | BR-228 | **Quyền cài danh sách nhận báo cáo** (thêm 2026-12-28): chỉ SO xem và sửa khung "Người nhận báo cáo doanh thu". Người của ngành chỉ thấy danh sách của ngành mình trong cửa sổ UC-113 | Chỉ Phòng SO được sửa danh sách người nhận báo cáo doanh thu. |
 | BR-229 | **Bản nháp và bản chính thức** (thêm 2026-12-28, người dùng chọn 1a): email gửi khi "Lưu báo cáo" / "Tính lại báo cáo" có tiêu đề "[Tính giá vải dệt] BẢN NHÁP – Báo cáo doanh thu ngành <ngành> tháng <MM>/<YYYY>" (thêm "– cập nhật lần <n>" như BR-155) và câu "Đây là bản nháp, số liệu còn có thể thay đổi."; email gửi khi "Chốt tháng" có tiêu đề "[Tính giá vải dệt] BẢN CHÍNH THỨC – Báo cáo doanh thu ngành <ngành> tháng <MM>/<YYYY>" và câu "<người chốt> đã chốt báo cáo doanh thu ngành <ngành> tháng <MM>/<YYYY> (tỷ giá <số> đ/USD)." Nội dung còn lại và file F-14 như BR-155. Chốt tháng luôn xong trước, email không gửi được thì báo như BR-152 | - |
+| BR-230 | **Lưu riêng WFX và Peace** (thêm 2026-12-30, sửa BR-01): file của nguồn nào chỉ cập nhật bộ thông số và sợi của nguồn đó (4.1a), không trộn thông số nguồn này với sợi nguồn kia, không ghi đè nguồn kia. Mã không có trong file thì giữ nguyên. Mã "Nhập tay" có trong file thì được thay bằng dữ liệu file như trước. Độ co mắc của mã giữ nguyên. Sau khi có bản mới, SO tải lại đủ 4 file một lần để có cả hai nguồn; trước đó app chỉ có một nguồn cho mỗi mã | - |
+| BR-231 | **Nguồn để sẵn khi lập phiếu** (thêm 2026-12-30, người dùng chọn 1a): ô "Nguồn mã vải" để sẵn **WFX**, Sales chọn Peace được. Chọn WFX mà (a) WFX không có mã, hoặc (b) WFX thiếu số cần cho hình thức bán của phiếu và Peace có đủ -> app dùng **trọn bộ Peace** (cả thông số và sợi) và hiện rõ lý do. Chọn Peace mà Peace không có mã -> dùng WFX và hiện rõ. Cả hai nguồn đều thiếu số -> giữ nguồn đã chọn, báo thiếu như BR-10 và có dải vàng nêu các ô thiếu (cả với mã chỉ có một nguồn). **Thiếu số** = ô trống, bằng 0 hoặc bằng 1 (số ghi tạm), hoặc không có dòng sợi. Số cần: khổ mộc, mật độ dọc / ngang mộc, g/m mộc; thêm g/m thành phẩm, mật độ ngang thành phẩm khi hình thức bán có nhuộm; Vải Nhuộm / Gia công nhuộm không xét dòng sợi. Mã "Nhập tay": không có ô chọn, ghi "Nhập tay" | Đang dùng Peace vì WFX không có mã <mã>. / Đang dùng Peace vì WFX thiếu <các ô>. / Đang dùng WFX vì Peace không có mã <mã>. |
+| BR-232 | **Đổi nguồn trên phiếu** (thêm 2026-12-30, người dùng chọn 5a): chỉ chủ phiếu hoặc SO, phiếu Nháp / Trả lại. Cửa sổ so sánh có: thông số hai nguồn (dòng khác nhau tô màu), dòng sợi hai nguồn, độ co, giá vốn và GP% trước / sau. Sợi trùng tên và hướng giữ giá, thuế, sợi cặn, tick Se / Hồ đã nhập (sửa 2026-12-30, người dùng chọn: tên chỉ khác độ săn như "- 600T/M", dấu cách hoặc dấu gạch vẫn là cùng sợi, "WHITE C" / "BLACK C" với "WHITE CACBON" / "BLACK CARBON" cùng chi số cũng là cùng sợi, tên giống hẳn được ghép trước; khác chi số, số sợi chập, tỷ lệ pha, màu hoặc chữ khác là sợi khác; một sợi nằm ở nhiều dòng thì các dòng lấy cùng giá); sợi mới của nguồn kia chưa có giá thì liệt kê để Sales nhập, giá vốn sau khi đổi ghi "chưa đủ giá sợi". Dòng Se và bảng cone app gợi ý lại; dòng Sales tự nhập giữ nguyên. Số Sales nhập khác (giá bán, nhuộm, chi phí…) giữ nguyên. Lịch sử phiếu ghi "Đổi nguồn mã vải: <cũ> -> <mới>. Giá vốn <x> -> <y> đ/m" | Phiếu không ở trạng thái Nháp / Trả lại nên không đổi nguồn được. / Mã vải <mã> chỉ có ở <nguồn>, không có nguồn khác để đổi. |
+| BR-233 | **Phiếu giữ nguồn của mình** (thêm 2026-12-30, người dùng chọn 2a, 3a): sau khi lập, app không tự đổi nguồn của phiếu; tính lại, lưu, gửi duyệt, rút lại đều lấy số mới nhất của **chính nguồn đó**. Phiếu Nháp / Trả lại có trước 2026-12-30 giữ nguồn đang dùng. Phiếu Chờ duyệt, Đã duyệt, Đã chốt đơn, Đã thay thế, Hủy giữ nguyên thông số và giá đã lưu (như trước). Sao chép và phiên bản mới giữ nguồn của phiếu gốc. Đổi sang mã vải khác trên phiếu -> chọn lại nguồn theo BR-231. Nguồn đang dùng thiếu số mà nguồn kia đủ -> dòng nhắc, Sales tự đổi | <Nguồn> thiếu <các ô>, <nguồn kia> có đủ. Bấm "Đổi sang <nguồn kia>" nếu muốn dùng. / <Nguồn> thiếu <các ô>. Hãy nhờ Phòng SO kiểm tra mã vải trước khi dùng giá này. |
+| BR-234 | **Nguồn khi tải phiếu từ Excel** (thêm 2026-12-30, người dùng chọn 4a; sửa BR-129): tải một hay nhiều file đều để sẵn WFX theo BR-231. Riêng khi phải so dòng sợi (BR-129): sợi trong file không khớp WFX nhưng khớp Peace -> dùng Peace, ghi vào điểm bất thường; không khớp cả hai -> báo lỗi như BR-129 và ghi theo nguồn để sẵn. Đổi nguồn sau đó trên phiếu theo BR-232 | Đang dùng Peace vì sợi trong file khớp Peace, không khớp WFX. |
 
 ## 8. Screens (Màn hình)
 
@@ -2713,7 +2749,13 @@ bảng kèm lý do; 3 nút dưới cùng). Màn hình 16 có khung "Người nh�
 - **Sửa 2026-12-09:** dấu * đỏ ở ô / cột bắt buộc và dòng "Ô có dấu * là bắt buộc." (BR-174); ô "Giá mộc mua ngoài"
   luôn ở hàng ô chính kèm VND / USD (BR-175); phiếu Đã duyệt có OC bị chốt ở costsheet khác -> dòng nhắc vàng ở đầu
   phiếu (BR-170 c).
-
+- **Sửa 2026-12-30 (nguồn mã vải, BR-231..BR-233, UC-114):**
+  - Khung "Tạo costsheet mới": cạnh ô Mã vải có ô **"Nguồn mã vải"** (WFX / Peace), để sẵn WFX.
+  - Trên phiếu, cạnh Mã vải: nhãn nguồn đang dùng (**WFX** xanh, **Peace** cam, **Nhập tay** xám) và nút "Đổi sang Peace" /
+    "Đổi sang WFX" (chỉ khi phiếu sửa được và mã có cả hai nguồn).
+  - Dùng khác WFX thì có dải vàng ngay dưới Mã vải ghi lý do (BR-231, BR-234). Người duyệt và ngành cũng thấy nhãn và dải này.
+  - Cửa sổ "Đổi nguồn mã vải": bảng thông số (Thông số, WFX, Peace; dòng khác nhau có dấu 🟡 ở cột Lệch), bảng sợi hai nguồn, dòng "Độ co /
+    Giá vốn / GP%: trước -> sau", danh sách sợi chưa có giá, nút "Xác nhận đổi nguồn", "Không".
 
 ### Screen 3: Việc chờ tôi
 - **Purpose:** UC-30.
@@ -2755,6 +2797,13 @@ bảng kèm lý do; 3 nút dưới cùng). Màn hình 16 có khung "Người nh�
 - **Actions:**
   - "Thêm mã vải" / "Sửa" (UC-03, SO và PD);
   - "In nhãn" (UC-26: nhập 1-4 mã và REMARK).
+
+- **Sửa 2026-12-30 (BR-230):**
+  - Bảng tra cứu: cột Nguồn ghi "WFX", "Peace" hoặc "WFX + Peace"; các cột thông số lấy theo nguồn để sẵn (BR-231). Ô lọc nguồn
+    thêm "Có cả hai nguồn", "WFX thiếu số".
+  - Chọn 1 mã có hai nguồn: thông số và sợi WFX, Peace cạnh nhau, dòng khác nhau có dấu 🟡 ở cột Lệch.
+  - Bảng kết quả khi tải file: mỗi dòng ghi nguồn; số mã mới / thay đổi / không đổi đếm riêng cho WFX và Peace.
+  - Khi app chưa có đủ hai nguồn: dòng nhắc "Chưa có dữ liệu <WFX / Peace> lưu riêng. Hãy tải lại file <WFX / Peace>."
 
 ### Screen 5: Định mức và tham số
 - **Purpose:** UC-06..UC-11.
@@ -3687,6 +3736,17 @@ bảng kèm lý do; 3 nút dưới cùng). Màn hình 16 có khung "Người nh�
 - [x] AC-311 (BR-228): người của ngành không thấy khung cài danh sách và không lưu được; SO cài được cả 3 ngành.
 - [x] AC-312 (BR-157): "Gửi lại" email chỉ gửi cho 1 người -> chỉ người đó nhận lại; email có CC và địa chỉ gõ thêm -> gửi lại đủ.
 - [x] AC-313 (hồi quy BR-148, BR-203): "Lưu kế hoạch" không có cửa sổ, không gửi email; email costsheet, phiếu gia công, báo giá gửi cho đúng người như trước; tỷ giá và tổng trong email báo cáo vẫn theo tỷ giá năm (BR-200).
+- [x] AC-314 (BR-230): tải 4 file có mã X ở cả hai nguồn, số khác nhau -> cả hai bộ được lưu, tra cứu thấy WFX và Peace cạnh nhau; sau đó chỉ tải lại file WFX -> bộ Peace không đổi; độ co mắc của mã giữ nguyên.
+- [x] AC-315 (BR-231): lập phiếu với mã X đủ số ở WFX -> dùng WFX, không có dải vàng; chọn Peace lúc lập -> dùng Peace.
+- [x] AC-316 (BR-231): mã chỉ có ở Peace -> "Đang dùng Peace vì WFX không có mã …"; mã WFX có g/m thành phẩm và mật độ ngang thành phẩm bằng 0, Peace đủ, Vải Thành Phẩm -> dùng trọn bộ Peace, "Đang dùng Peace vì WFX thiếu g/m thành phẩm, mật độ ngang thành phẩm.", độ co khác 0%; cùng mã đó bán Mộc -> dùng WFX.
+- [x] AC-317 (BR-231): WFX ghi mật độ bằng 1 -> coi là thiếu; cả hai nguồn đều thiếu -> giữ WFX, báo thiếu thông số như BR-10.
+- [x] AC-318 (UC-114, BR-232): phiếu Nháp dùng WFX, bấm "Đổi sang Peace" -> cửa sổ có thông số, sợi, độ co, giá vốn, GP% trước / sau; "Không" -> phiếu không đổi; "Xác nhận" -> thông số, sợi, giá theo Peace, sợi trùng tên (kể cả chỉ khác độ săn, dấu cách, dấu gạch) giữ giá đã nhập, sợi mới được liệt kê chưa có giá, lịch sử có dòng đổi nguồn.
+- [x] AC-319 (BR-232): phiếu Chờ duyệt, Đã duyệt, hoặc người không phải chủ phiếu -> không có nút, không đổi được; mã chỉ có một nguồn -> không có nút.
+- [x] AC-320 (BR-233): phiếu Nháp có trước bản này đang dùng Peace -> tính lại, lưu vẫn Peace, giá không đổi vì đổi nguồn; phiếu Chờ duyệt, Đã duyệt giữ nguyên thông số và giá sau khi SO tải lại 4 file.
+- [x] AC-321 (BR-233): sao chép, tạo phiên bản mới từ phiếu dùng Peace -> phiếu mới dùng Peace; đổi sang mã vải khác -> chọn lại nguồn từ đầu.
+- [x] AC-322 (BR-234, BR-129): file Excel có sợi khớp WFX -> WFX; sợi chỉ khớp Peace -> tạo được phiếu, dùng Peace, có điểm bất thường; không khớp cả hai -> báo lỗi như trước; tải nhiều file cũng vậy.
+- [x] AC-323 (BR-126): phiếu dùng Peace, WFX khác số -> ngành Dệt không thấy chỗ lệch thông số vải; Peace đổi số sau đó -> có chỗ lệch.
+- [x] AC-324 (hồi quy BR-47, UC-03, UC-14): mã "Nhập tay" vẫn sửa được thông số trên phiếu, không có ô chọn nguồn; SO tải file có mã đó -> thay bằng dữ liệu file như trước; nhãn vải và 4 costsheet thật ra số như cũ khi chỉ có Peace.
 
 ## 10. Open questions (Câu hỏi mở)
 - Giả định: Tham số chung: sales sửa được trên từng phiếu mọi tham số trừ độ co tối thiểu, ngưỡng GP / OP và số ngày
@@ -4143,6 +4203,17 @@ bảng kèm lý do; 3 nút dưới cùng). Màn hình 16 có khung "Người nh�
   - Giả định: chỉ email báo cáo doanh thu đổi; các nhóm email khác giữ người nhận theo vai trò.
   - Giả định: người đã tự tắt loại email này vẫn không nhận, dù SO đưa vào danh sách.
 
+- Mở rộng 2026-12-30 (chọn nguồn mã vải WFX / Peace): 4.1a, UC-114, BR-230..BR-234 mới; 4.11, BR-01, BR-126, BR-129, UC-01,
+  UC-03, UC-04, UC-15, UC-16, Màn hình 2, 4 sửa; AC-314..AC-324. Người dùng chọn 1a, 2a, 3a, 4a, 5a. Kế hoạch:
+  `docs/plans/woven_costing-extension-20261230-nguonvai.md`.
+  - Giả định: số bằng 1 ở khổ, mật độ, g/m là số ghi tạm nên coi như thiếu (mã SQ00080024 trên WFX).
+  - Giả định: file Excel có sợi chỉ khớp Peace thì dùng Peace thay vì từ chối file.
+  - Giả định: phiếu gia công nhuộm không đổi, vì Sales tự gõ thông số vải.
+  - Giả định: Sales tự chọn Peace thì dải vàng ghi "Sales chọn dùng Peace.".
+  - Giả định: file Excel đang để sẵn Peace (vì WFX thiếu số) mà sợi chỉ khớp WFX thì vẫn báo lỗi sợi, không quay về bộ WFX thiếu số.
+  - Giả định: chỉ tải file Weaving control của một nguồn thì dòng sợi đã lưu của nguồn đó giữ nguyên.
+  - Giả định: nhãn vải in như trước (ưu tiên Peace).
+
 ## 11. Implementation map (filled by the AI)
 | Spec item | Code |
 |---|---|
@@ -4209,6 +4280,7 @@ bảng kèm lý do; 3 nút dưới cùng). Màn hình 16 có khung "Người nh�
 | Mở rộng 2026-12-24 (b) (Kiêm gia công nhuộm): BR-222, BR-223; BR-51, BR-52, BR-210, Screen 8 sửa; AC-293..AC-297 | `models/enums.py` (`RoleCode.KIEM_GCN`), `models/access.py` (nhãn), `business/access_business.py` (`makes_jobs_too`, `job_team`, `job_refusal`, `ensure_job_team`, `can_view`, `TeamRule.describe_violation`), `business/translation_texts.py`; kiểm tra: `tests/test_kiem_gcn_20261224.py`; không đổi bố cục màn hình, không đổi dữ liệu đã lưu |
 | Mở rộng 2026-12-25 (hệ số theo khách hàng): 4.7a, UC-111, BR-224, BR-225; BR-24, Screen 2 / 5 sửa; AC-298..AC-304 | `models/master.py` (`CustomerFactorTable`, `CustomerFactorLine`, `NamedCustomerFactors`, `AppliedCustomerFactors`), `models/costing_data.py`, `models/costing_context.py`, `models/costsheet_result.py` (`customer_factors`, trống với phiếu cũ), migration `0011`; BR-224: `business/customer_factor_business.py` (`table_for`, `lines_for`), `business/weaving_business.py::_factor`, `business/norm_lookup_business.py::apply_customer_factors`; BR-225: `ensure_customer`, `ensure_lines`, `ensure_date_free`; `services/save_customer_factors_service.py`, `services/list_customer_factors_service.py`, `dto/customer_factor_dto.py`; màn hình: `components/customer_factors.py`; kiểm tra: `tests/test_customer_factors_20261225.py` |
 | Mở rộng 2026-12-28 (người nhận báo cáo doanh thu theo ngành): 4.42, UC-112, UC-113, BR-226..BR-229; BR-149, BR-155, BR-157, UC-65, UC-67, UC-92, UC-101, Screen 11 / 16 sửa; AC-305..AC-313 | `models/email.py` (`RevenueRecipients`, `ReportRecipient`), migration `0012`; `business/revenue_recipient_business.py` (BR-226..BR-229), `business/email_business.py` (`resend`: gửi lại đúng người của lần đó); `repositories/email_repository.py` (`RevenueRecipientRepository`), `repositories/email_data.py` (`deliver_quietly`); `dto/email_dto.py`, `dto/revenue_dto.py` (`recipients`); services `list_/save_/reset_/get_report_recipients`, `save_/recalculate_/lock_revenue_report`; màn hình `components/report_recipients.py`, `revenue_report_page.py`, `recipient_email_page.py`; kiểm tra: `tests/test_report_recipients_20261228.py` |
+| Mở rộng 2026-12-30 (nguồn mã vải WFX / Peace): 4.1a, UC-114, BR-230..BR-234; 4.11, BR-01, BR-126, BR-129, UC-01, UC-03, UC-04, UC-15, UC-16, Screen 2 / 4 sửa; AC-314..AC-324 | `models/fabric_source.py` (`FabricSourceData`, `FabricSet`, `missing_of`, `reminder`), migration `0013`; BR-230: `business/fabric_import_business.py::merge`, `repositories/fabric_repository.py` (`FabricSourceRepository`, `load_fabric_set`), `services/save_fabric_service.py`; BR-231, BR-232: `business/fabric_source_business.py`, `business/costsheet_business.py` (`use_fabric`, `change_source`), `services/compare_fabric_source_service.py`, `services/change_fabric_source_service.py`; BR-233: `business/costsheet_business.py::refresh_fabric`; BR-234: `business/costsheet_import_business.py::source_for`; BR-126: `repositories/department_data.py`, `business/department_review_business.py`; màn hình: `components/fabric_sources.py`, `components/costsheet_order.py`, `pages/costsheet_page.py`, `pages/fabric_data_page.py`; kiểm tra: `tests/test_fabric_source_20261230.py` |
 | Screen 1 | `frontend/features/woven_costing/pages/costsheet_list_page.py` |
 | Screen 2 | `pages/costsheet_page.py` + `components/costsheet_*.py` |
 | Screen 3 | `pages/my_tasks_page.py` |

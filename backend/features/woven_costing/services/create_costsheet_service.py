@@ -7,6 +7,7 @@ from backend.features.woven_costing.builders.costsheet_response_builder import C
 from backend.features.woven_costing.business.access_business import AccessBusiness
 from backend.features.woven_costing.business.costsheet_business import CostsheetBusiness
 from backend.features.woven_costing.business.fabric_business import FabricBusiness
+from backend.features.woven_costing.business.fabric_source_business import FabricSourceBusiness
 from backend.features.woven_costing.business.hint_business import HintBusiness
 from backend.features.woven_costing.business.workflow_business import WorkflowBusiness
 from backend.features.woven_costing.dto.costsheet_dto import CostsheetResponse, CreateCostsheetRequest
@@ -39,13 +40,15 @@ class CreateCostsheetService(BaseService[CreateCostsheetRequest, CostsheetRespon
         fabric_biz = FabricBusiness()
         code = fabric_biz.ensure_code(request.tcfno)
         data = load_costing_data(code)
-        fabric = fabric_biz.ensure_exists(data.fabric, code)
+        fabric_biz.ensure_exists(data.fabric, code)
+        assert data.fabrics is not None  # same row as data.fabric
+        choice = FabricSourceBusiness().choose(data.fabrics, request.sale_form, request.fabric_source)  # BR-231
         workflow = WorkflowBusiness()
         oc_no = workflow.clean_oc(request.oc_no) if request.oc_no.strip() else ""
         if oc_no:
             workflow.ensure_oc(oc_no)
             workflow.ensure_oc_one_costsheet(oc_no, "", self.repository.latest_versions())  # BR-169 (2026-12-09)
-        snapshot = fabric_biz.snapshot(fabric)
+        snapshot = fabric_biz.snapshot(choice.fabric)
         number = workflow.costsheet_number(
             customer.customer_code, self.today.year, [c.costsheet_no for c in self.repository.list_all()]
         )
@@ -72,6 +75,7 @@ class CreateCostsheetService(BaseService[CreateCostsheetRequest, CostsheetRespon
             order_meters=request.order_meters,
             price_type=request.price_type,
             fabric_snapshot=snapshot,
+            fabric_source_note=choice.note,
             yarn_lines=HintBusiness().build_yarn_lines(snapshot),
             created_by=access.username(user),
         )

@@ -544,6 +544,8 @@ class DepartmentReviewBusiness(BaseBusiness[ReviewItem]):
         found: list[str] = []
         sheet = next((s for s in sources.sheets if s.id == item.doc_id), None)
         current = sources.fabrics.get(item.item_code)
+        if sheet is not None:  # 2026-12-30: the data of the source the costsheet uses (BR-233)
+            current = sources.fabrics.get(f"{item.item_code}|{sheet.fabric_source}", current)
         if sheet is not None and current is not None:
             for field, label in SPEC_FIELDS:
                 mine, now = getattr(sheet.fabric_snapshot.specs, field), getattr(current, field)
