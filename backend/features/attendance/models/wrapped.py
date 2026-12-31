@@ -17,6 +17,7 @@ class Wrapped(BaseEntity):
     data_date: date | None = None  # the figures of HR it was made from
     # the last upload it knows: the files of an earlier month may arrive later and leave ``data_date`` as it was
     uploaded_at: datetime | None = None
+    version: int = 1  # shape of ``data`` (WRAPPED_VERSION)
     opened: bool = False  # the employee pressed the button; the others were woven along with somebody else's
     data: dict[str, Any] = Field(default_factory=dict)  # what wrapped/slides.js draws (shape: wrapped/mock.js)
 
@@ -41,13 +42,8 @@ class PersonYear(BaseValueObject):
     worked_days: int = 0
     hours: float = 0
     overtime: float = 0
-    late_days: int = 0
+    early_minutes: int = 0  # all minutes at the machine before the shift, added up
     traits: dict[str, int] = Field(default_factory=dict)  # character -> days that showed it
-    ranked: bool = False
-
-    @property
-    def hours_a_day(self) -> float:
-        return self.hours / self.worked_days if self.worked_days else 0
 
     @property
     def full_share(self) -> float:

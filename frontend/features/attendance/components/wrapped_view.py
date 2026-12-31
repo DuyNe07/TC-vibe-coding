@@ -23,7 +23,13 @@ export default function ({ data, parentElement, setTriggerValue }) {
 @cache
 def _script() -> str:
     """preview.html loads the same files one by one, with the invented data of mock.js."""
-    return "\n".join((_FOLDER / f"{n}.js").read_text("utf-8") for n in ("fonts", "style", "slides", "player")) + _MOUNT
+    return (
+        "\n".join(
+            (_FOLDER / f"{n}.js").read_text("utf-8")
+            for n in ("fonts", "style", "slides", "faces", "records", "letter", "story", "player")
+        )
+        + _MOUNT
+    )
 
 
 def wrapped_view(data: dict[str, Any] | None, key: str) -> bool:

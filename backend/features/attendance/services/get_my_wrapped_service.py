@@ -2,7 +2,7 @@
 
 from backend.core.base import BaseService, EmptyRequest
 from backend.core.profile import EmployeeProfileManager
-from backend.features.attendance.constants import WRAPPED_YEAR
+from backend.features.attendance.constants import WRAPPED_VERSION, WRAPPED_YEAR
 from backend.features.attendance.dto.wrapped_dto import MyWrappedResponse
 from backend.features.attendance.models.wrapped import Wrapped
 from backend.features.attendance.repositories.import_batch_repository import ImportBatchRepository
@@ -23,7 +23,7 @@ class GetMyWrappedService(BaseService[EmptyRequest, MyWrappedResponse]):
         if profile is None:
             return MyWrappedResponse()
         mine = self.wrapped.get(self.wrapped.id_of(WRAPPED_YEAR, profile.employee_code))
-        if mine is None or not mine.opened:
+        if mine is None or not mine.opened or mine.version != WRAPPED_VERSION:  # an older shape cannot be drawn
             return MyWrappedResponse(employee_code=profile.employee_code)
         return MyWrappedResponse(
             employee_code=profile.employee_code, data=mine.data, data_date=mine.data_date,
