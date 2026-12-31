@@ -114,9 +114,9 @@ def _sign_up_form(access: AccessManager) -> None:
         st.caption("Dành cho nhân viên chưa có tài khoản. Đăng ký xong là dùng được ngay.")
         full_name = st.text_input("Họ và tên", placeholder="Nguyễn Văn An", key="tc-signup.name")
         code = st.text_input("Mã nhân viên", placeholder="Ví dụ: 01234", key="tc-signup.code")
-        email = st.text_input("Email công ty", placeholder=f"ten@{signup_domains()[0]}", key="tc-signup.email")
+        email = _company_email()
         username = problem = ""
-        if email.strip():
+        if email:
             try:
                 username = username_from(email)
             except AppError as exc:
@@ -135,6 +135,19 @@ def _sign_up_form(access: AccessManager) -> None:
                 st.session_state.pop(f"tc-signup.{name}", None)
             st.session_state[_NEW_ACCOUNT_KEY] = True
             st.rerun()
+
+
+def _company_email() -> str:
+    """Only the part before the @ is typed, the company's part is fixed. "" = nothing typed yet."""
+    domains = signup_domains()
+    typed, fixed = st.columns([1.1, 1], gap="small", vertical_alignment="bottom")
+    name = typed.text_input("Email công ty", placeholder="ten", key="tc-signup.email").strip()
+    if len(domains) == 1:
+        domain = domains[0]
+        fixed.markdown(f"**@{domain}**")
+    else:
+        domain = fixed.selectbox("Đuôi email", domains, format_func="@{}".format, key="tc-signup.domain")
+    return name if not name or "@" in name else f"{name}@{domain}"  # a whole address is checked as it was typed
 
 
 def _login_form(access: AccessManager) -> None:

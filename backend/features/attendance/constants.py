@@ -103,6 +103,7 @@ OFFICE_START: Final = "08:00"
 
 # Wrapped 2026 (UC-10, UC-11)
 WRAPPED_YEAR: Final = 2026
+WRAPPED_VERSION: Final = 2  # raise it when the stored data gets another shape: every Wrapped is then woven again
 WRAPPED_WAIT_SECONDS: Final = 600.0  # the others wait while the first person's request works for everybody
 WRAPPED_MIN_DAYS: Final = 20  # fewer days than this: the person is left out of the rankings of the others
 WRAPPED_MIN_TEAM: Final = 3  # a smaller unit is counted with the unit above it
@@ -112,4 +113,9 @@ WRAPPED_LATE_LIMIT: Final = 480
 WRAPPED_CLOSE_SECONDS: Final = 600
 WRAPPED_FULL_HOURS: Final = 8.0
 WRAPPED_BUDDY_MINUTES: Final = 5
+WRAPPED_MILESTONES: Final = (100, 500, 1000, 1500, 2000)  # hours of work since the start of the year
+WRAPPED_JOINED_DAYS: Final = 14  # first seen this long after the data starts: joined during the year
+WRAPPED_PULSE_LIMIT: Final = 240  # a team spread wider than this works in shifts: no common morning to show
+WRAPPED_QUIET_SHARE: Final = 0.6  # a "quiet day" has at most this share of the usual crowd
+WRAPPED_TRAIT_DAYS: Final = 3  # a habit seen on fewer days is not a character yet
 LEAVE_CODE: Final = "F"

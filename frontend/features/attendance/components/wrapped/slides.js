@@ -116,33 +116,34 @@ function leave(d) {
 
 function typical(d) {
   const from = minutes(d.typical.in), to = minutes(d.typical.out), stay = (to - from + 1440) % 1440;
-  const at = (m, r) => { const a = ((m - 720) / 1440) * 2 * Math.PI - Math.PI / 2; return [270 + r * Math.cos(a), 450 + r * Math.sin(a)]; };
-  const R = 186, [x1, y1] = at(from, R), [x2, y2] = at(from + stay, R);
-  const arc = `M${x1} ${y1}A${R} ${R} 0 ${stay > 720 ? 1 : 0} 1 ${x2} ${y2}`;
-  const ticks = range(96).map((i) => { const [a, b] = at(i * 15, i % 4 ? 226 : 220), [c, e] = at(i * 15, i % 4 ? 232 : 238); return `M${a} ${b}L${c} ${e}`; }).join("");
-  const button = (x, y) => `<g transform="translate(${x} ${y})"><circle r="33" fill="${INK.nghe}" stroke="${INK.cham}" stroke-width="4"/>${[[-8, -8], [8, -8], [-8, 8], [8, 8]].map(([a, b]) => `<circle cx="${a}" cy="${b}" r="4.5" fill="${INK.cham}"/>`).join("")}</g>`;
+  // an ordinary clock: 12 at the top, the arc runs the way the hour hand goes from coming to leaving
+  const at = (m, r) => { const a = ((m % 720) / 720) * 2 * Math.PI - Math.PI / 2; return [270 + r * Math.cos(a), 442 + r * Math.sin(a)]; };
+  const R = 208, shown = Math.min(stay, 700), [x1, y1] = at(from, R), [x2, y2] = at(from + shown, R);
+  const arc = `M${x1} ${y1}A${R} ${R} 0 ${shown > 360 ? 1 : 0} 1 ${x2} ${y2}`;
+  const ticks = range(60).filter((i) => i % 5).map((i) => { const [a, b] = at(i * 12, 168), [c, e] = at(i * 12, 174); return `M${a} ${b}L${c} ${e}`; }).join("");
+  const hours = range(12).map((i) => { const [x, y] = at((i + 1) * 60, 152); return `<text x="${x}" y="${y + 11}" text-anchor="middle" font-size="31" class="mark" fill="${INK.cham}">${i + 1}</text>`; }).join("");
+  const button = (x, y) => `<g transform="translate(${x} ${y})"><circle r="30" fill="${INK.nghe}" stroke="${INK.cham}" stroke-width="4"/>${[[-7, -7], [7, -7], [-7, 7], [7, 7]].map(([a, b]) => `<circle cx="${a}" cy="${b}" r="4" fill="${INK.cham}"/>`).join("")}</g>`;
   return page("typical", "gach", "cham", art(
-    `<path d="${ticks}" stroke="${INK.cham}" stroke-width="4"/>
-     <circle cx="270" cy="450" r="${R}" fill="none" stroke="${INK.cham}" stroke-width="46"/>
-     <path class="arc" d="${arc}" fill="none" stroke="${INK.moc}" stroke-width="46" pathLength="1" stroke-dasharray="1"/>
-     <path class="arc" d="${arc}" fill="none" stroke="${INK.sen}" stroke-width="12" pathLength="1" stroke-dasharray="1"/>
+    `<circle cx="270" cy="442" r="${R + 22}" fill="${INK.cham}"/><circle cx="270" cy="442" r="${R - 22}" fill="${INK.moc}"/><path d="${ticks}" stroke="${INK.cham}" stroke-width="3"/>${hours}
+     <path class="arc" d="${arc}" fill="none" stroke="${INK.sen}" stroke-width="44" pathLength="1" stroke-dasharray="1"/>
+     <path class="arc" d="${arc}" fill="none" stroke="${INK.moc}" stroke-width="5" pathLength="1" stroke-dasharray="1"/>
      ${button(x1, y1)}${button(x2, y2)}`) +
     `<h2 class="t h2" style="top:84px">Một ngày đi làm quen thuộc của bạn</h2>
-     <div class="t mid" style="top:404px"><span class="h1" style="font-size:42px">${Math.floor(stay / 60)} giờ ${stay % 60} phút</span><br/>ở công ty mỗi ngày</div>
-     <div class="t cols" style="top:740px"><div>Thường đến lúc<span class="num" style="font-size:98px;color:${INK.moc}">${esc(d.typical.in)}</span></div><div>Thường về lúc<span class="num" style="font-size:98px;color:${INK.moc}">${esc(d.typical.out)}</span></div></div>`);
+     <div class="t mid" style="top:404px;font-size:20px;line-height:1.25"><span class="h1" style="font-size:36px">${Math.floor(stay / 60)} giờ ${stay % 60}</span><br/>ở công ty</div>
+     <div class="t cols" style="top:730px"><div>Thường đến lúc<span class="num" style="font-size:98px;color:${INK.moc}">${esc(d.typical.in)}</span></div><div>Thường về lúc<span class="num" style="font-size:98px;color:${INK.moc}">${esc(d.typical.out)}</span></div></div>`);
 }
 
 function percentile(d) {
   const strip = (y, share, colour) => range(520).map((i) => i - 210).map((i) => {
     const mine = i >= 0 && i < share;
-    return `<path class="${mine ? "thread" : ""}" style="animation-delay:${0.4 + i * 0.02}s" d="M${34.4 + i * 4.76} ${y}V${y + (mine ? 108 : 70)}" stroke="${mine ? colour : "#D8D5F0"}" stroke-width="3.2"/>`;
+    return `<path class="${mine ? "thread" : ""}" style="animation-delay:${0.4 + i * 0.02}s" d="M${34.4 + i * 4.76} ${y}V${y + (mine ? 108 : 70)}" stroke="${mine ? colour : INK.moc}" stroke-width="3.2"/>`;
   }).join("");
   const means = (share, late) => {
     const beaten = Math.floor(100 - share);
     if (beaten < 1) return late ? "Hầu như ai cũng về trễ hơn bạn." : "Hầu như ai cũng đến sớm hơn bạn.";
     return `Bạn ${late ? "về trễ" : "đến sớm"} hơn ${num(beaten)}% mọi người.`;
   };
-  return page("percentile", "moc", "cham", art(strip(446, d.rank.early, INK.gach) + strip(816, d.rank.late, INK.ngoc)) +
+  return page("percentile", "nhat", "cham", art(strip(446, d.rank.early, INK.gach) + strip(816, d.rank.late, INK.ngoc)) +
     `<h2 class="t h2" style="top:84px">Thứ hạng của bạn trong cả công&nbsp;ty</h2>
      <div class="t" style="top:196px"><b>Đến sớm</b><div class="num" style="font-size:176px;color:${INK.gach}" data-fit="476">Top ${num(d.rank.early)}${PERCENT}</div>${means(d.rank.early, false)}</div>
      <div class="t" style="top:572px"><b>Về trễ</b><div class="num" style="font-size:176px;color:#008566" data-fit="476">Top ${num(d.rank.late)}${PERCENT}</div>${means(d.rank.late, true)}</div>`);
@@ -189,7 +190,7 @@ function buddy(d) {
     `<defs><clipPath id="wp-ply"><rect class="ply" x="0" y="420" width="540" height="1000"/></clipPath></defs>
      <g clip-path="url(#wp-ply)">${rope(lineA + strand(1), INK.gach)}${rope(lineB + strand(-1), INK.troi)}${rope(tops, INK.gach)}</g>${spool(138, INK.gach)}${spool(402, INK.troi)}`) + title +
     `<div class="t cols names" style="top:236px"><div data-fit="224">${given(d.name)}</div><div data-fit="224">${given(b.name)}</div></div>
-     <div class="t card" style="top:720px"><b>Bạn và ${esc(b.name)}</b> ${b.gapIn || b.gapOut ? `thường vào lệch nhau ${num(b.gapIn)} phút, ra lệch nhau ${num(b.gapOut)} phút` : "thường vào và ra cùng một phút"}. ${line}</div>`);
+     <div class="t card" style="top:720px"><b>${esc(b.name)}</b>${b.team ? `, ${esc(b.team)},` : ""} và bạn ${b.gapIn || b.gapOut ? `thường vào lệch nhau ${num(b.gapIn)} phút, ra lệch nhau ${num(b.gapOut)} phút` : "thường vào và ra cùng một phút"}. ${line}</div>`);
 }
 
 /** The closest call: two halves of a zip that meet just in time. */
@@ -249,15 +250,6 @@ function weekdays(d) {
      <p class="t" style="top:872px">Tất càng dài, bạn đến càng sớm.</p>`);
 }
 
-/** Who is the most diligent of the team? Asked right before the page that names them. `live` = still to be answered; the saved picture shows the answer. */
-function quiz(d, live) {
-  const answer = d.team.best.full.name, names = [answer, ...d.quiz].sort((a, b) => a.localeCompare(b, "vi")), right = names.indexOf(answer);
-  return page("quiz", "gach", "cham", art(`<defs>${houndstooth("wp-hound4", INK.cham, INK.troi, 6)}</defs>${stitched("?", 334, 430, 400, "url(#wp-hound4)", INK.moc, 'class="drop"')}`) +
-    `<h2 class="t h1" style="top:84px;right:auto;width:310px;font-size:66px">Đố bạn: ai chuyên cần nhất team?</h2>
-     <div class="t picks" style="top:540px" data-right="${right}">${names.map((name, i) => { const label = `<span data-fit="420">${esc(name)}</span>`; return live ? `<button data-pick="${i}">${label}</button>` : `<div class="${i === right ? "yes" : ""}">${label}</div>`; }).join("")}</div>
-     <p class="t verdict" style="top:850px" role="status">${live ? "Bấm chọn một người." : `Đáp án: ${esc(answer)}.`}</p>`);
-}
-
 const DAY_KINDS = { f: ["Đủ công", "ngoc"], s: ["Thiếu giờ", "nghe"], m: ["Thiếu vân tay", "gach"], l: ["Nghỉ phép", "troi"], h: ["Nghỉ lễ", "sen"], o: ["Ngày nghỉ", "nhat"] };
 
 /** All days of the year as one cloth: a row = a week, a column = a weekday. Nobody else has the same. */
@@ -281,31 +273,11 @@ function yearCloth(d) {
      <p class="t" style="top:902px;font-size:20px;white-space:nowrap">Mỗi hàng là một tuần, từ thứ Hai đến Chủ nhật.</p>`);
 }
 
-// Who you are at the machine. The backend picks the key; `days` = how many days showed it.
-const eyes = (x, y, r) => `<circle cx="${-x}" cy="${y}" r="${r}" fill="${INK.cham}"/><circle cx="${x}" cy="${y}" r="${r}" fill="${INK.cham}"/>`;
-const cheeks = (x, y) => `<circle cx="${-x}" cy="${y}" r="15" fill="${INK.sen}"/><circle cx="${x}" cy="${y}" r="15" fill="${INK.sen}"/>`;
-const smile = (y) => `<path d="M-22 ${y}Q0 ${y + 24} 22 ${y}" fill="none" stroke="${INK.cham}" stroke-width="7" stroke-linecap="round"/>`;
-const PERSONAS = {
-  ga: { name: "Gà Gáy Sớm", bg: "nghe", why: (n) => `${n} ngày bạn có mặt trước giờ làm từ 15 phút trở lên.`,
-    face: `<g fill="${INK.gach}"><circle cx="-42" cy="-98" r="32"/><circle cy="-116" r="38"/><circle cx="42" cy="-98" r="32"/></g><circle cy="6" r="108" fill="${INK.moc}"/><g fill="${INK.gach}"><ellipse cx="-15" cy="74" rx="17" ry="30"/><ellipse cx="15" cy="74" rx="17" ry="30"/></g><path d="M-34 24L0 -4L34 24L0 60Z" fill="${INK.nghe}" stroke="${INK.cham}" stroke-width="5" stroke-linejoin="round"/><path d="M-34 24H34" stroke="${INK.cham}" stroke-width="5"/>${eyes(50, -14, 14)}${cheeks(76, 26)}` },
-  cu: { name: "Cú Đêm", bg: "cham", why: (n) => `${n} ngày bạn về sau giờ tan làm từ 30 phút trở lên.`,
-    face: `<path d="M-118 -124L-52 -88Q0 -104 52 -88L118 -124V28Q118 128 0 128T-118 28Z" fill="${INK.gach}"/><path d="${range(3).map((r) => range(4 - r).map((i) => `M${(i - (3 - r) / 2) * 38 - 14} ${62 + r * 20}q14 18 28 0`).join("")).join("")}" fill="none" stroke="${INK.nghe}" stroke-width="7" stroke-linecap="round"/><g fill="${INK.moc}" stroke="${INK.nghe}" stroke-width="12"><circle cx="-50" cy="-16" r="46"/><circle cx="50" cy="-16" r="46"/></g>${eyes(44, -14, 24)}<path d="M-16 14H16L0 44Z" fill="${INK.nghe}"/>` },
-  dongho: { name: "Đồng Hồ Sống", bg: "troi", why: (n) => `${n} ngày bạn đến gần như cùng một giờ, lệch chưa tới 5 phút.`,
-    face: `<g fill="${INK.cham}"><path d="M-70 92L-96 136H-68L-44 104ZM70 92L96 136H68L44 104Z"/><circle cx="-74" cy="-98" r="38"/><circle cx="74" cy="-98" r="38"/></g><circle r="114" fill="${INK.gach}"/><circle r="90" fill="${INK.moc}"/><path d="${range(12).map((i) => { const a = (i * Math.PI) / 6; return `M${76 * Math.cos(a)} ${76 * Math.sin(a)}L${84 * Math.cos(a)} ${84 * Math.sin(a)}`; }).join("")}" stroke="${INK.cham}" stroke-width="6"/><path d="M0 -4V-60M0 -4L34 -26" stroke="${INK.cham}" stroke-width="9" stroke-linecap="round"/>${eyes(34, 8, 11)}${cheeks(56, 30)}${smile(28)}` },
-  tho: { name: "Thỏ Nước Rút", bg: "ngoc", why: (n) => `${n} ngày bạn vào làm trong 5 phút cuối trước giờ.`,
-    face: `<g transform="rotate(-12 -44 -60)"><ellipse cx="-46" cy="-110" rx="28" ry="72" fill="${INK.moc}"/><ellipse cx="-46" cy="-106" rx="13" ry="50" fill="${INK.sen}"/></g><g transform="rotate(16 44 -60)"><ellipse cx="46" cy="-110" rx="28" ry="72" fill="${INK.moc}"/><ellipse cx="46" cy="-106" rx="13" ry="50" fill="${INK.sen}"/></g><circle cy="28" r="100" fill="${INK.moc}"/><path d="M-97 4Q0 -34 97 4V-24Q0 -66 -97 -24Z" fill="${INK.gach}"/><path d="M92 -12L148 -36L134 -4L152 20Z" fill="${INK.gach}"/>${eyes(42, 24, 14)}${cheeks(68, 56)}<path d="M-13 46H13L0 62Z" fill="${INK.gach}"/><path d="M-14 72H14V98H-14ZM0 72V98" fill="${INK.moc}" stroke="${INK.cham}" stroke-width="5"/>` },
-  ong: { name: "Ong Chăm Chỉ", bg: "sen", why: (n) => `${n} ngày bạn làm nhiều giờ hơn một ca.`,
-    face: `<g fill="${INK.troi}" stroke="${INK.cham}" stroke-width="5"><ellipse cx="-104" cy="-44" rx="58" ry="38" transform="rotate(28 -104 -44)"/><ellipse cx="104" cy="-44" rx="58" ry="38" transform="rotate(-28 104 -44)"/></g><path d="M-36 -96Q-44 -138 -72 -140M36 -96Q44 -138 72 -140" fill="none" stroke="${INK.cham}" stroke-width="8" stroke-linecap="round"/><circle cx="-74" cy="-140" r="13" fill="${INK.cham}"/><circle cx="74" cy="-140" r="13" fill="${INK.cham}"/><clipPath id="wp-bee"><ellipse cy="14" rx="100" ry="116"/></clipPath><g clip-path="url(#wp-bee)"><rect x="-120" y="-110" width="240" height="250" fill="${INK.nghe}"/><path d="M-120 62H120M-120 106H120" stroke="${INK.cham}" stroke-width="22"/></g>${eyes(40, -28, 15)}${cheeks(66, 4)}${smile(4)}` },
-  meo: { name: "Mèo Cân Bằng", bg: "gach", why: (n) => `${n} ngày bạn đủ công và về đúng giờ.`,
-    face: `<path d="M-112 -126L-46 -84Q0 -96 46 -84L112 -126V20Q112 118 0 118T-112 20Z" fill="${INK.nghe}"/><path d="M-94 -92L-62 -72L-92 -46ZM94 -92L62 -72L92 -46Z" fill="${INK.sen}"/><path d="M-14 -88V-54M14 -88V-54M0 -90V-46" stroke="${INK.cham}" stroke-width="8" stroke-linecap="round"/><path d="M-72 2Q-48 22 -24 2M24 2Q48 22 72 2" fill="none" stroke="${INK.cham}" stroke-width="9" stroke-linecap="round"/>${cheeks(74, 38)}<path d="M-12 32H12L0 46Z" fill="${INK.gach}"/><path d="M-24 56Q-12 70 0 54Q12 70 24 56" fill="none" stroke="${INK.cham}" stroke-width="7" stroke-linecap="round"/><path d="M-82 54L-140 46M-82 68L-136 78M82 54L140 46M82 68L136 78" stroke="${INK.cham}" stroke-width="5" stroke-linecap="round"/>` },
-};
-const personaFace = (key) => `<svg viewBox="-170 -200 340 360" aria-hidden="true">${PERSONAS[key].face}</svg>`;
-
 /** A card that turns over. The back only exists while playing. */
 function persona(d, live) {
   const p = PERSONAS[d.persona.key];
   return page("persona", "sen", "cham", art(`<defs>${houndstooth("wp-hound5", INK.cham, INK.nghe, 7)}</defs>`) +
-    `<h2 class="t h2" style="top:84px">Nếu là một nhân vật, bạn là</h2>
+    `<h2 class="t h2" style="top:84px">Ở công&nbsp;ty, bạn chính là</h2>
      <div class="flip">${live ? '<div class="face rear"><svg><rect width="100%" height="100%" fill="url(#wp-hound5)"/></svg></div>' : ""}
        <div class="face front"><div class="pic" style="background:${INK[p.bg]}">${personaFace(d.persona.key)}</div><strong data-fit="340">${p.name}</strong><p>${p.why(num(d.persona.days))}</p></div></div>`);
 }
@@ -333,7 +305,7 @@ function teamRank(d) {
 
 function awards(d) {
   const b = d.team.best;
-  const tags = [["Chuyên cần nhất", b.full, "nghe", "đủ công"], ["Đến sớm nhất", b.early, "gach", "thường đến"], ["Về trễ nhất", b.late, "cham", "thường về"], ["Siêng năng nhất", b.hard, "sen", "đã làm"], ["Lười nhất (vẫn thương)", b.lazy, "troi", "mỗi ngày"]];
+  const tags = [["Chuyên cần nhất", b.full, "nghe", "đủ công"], ["Đến sớm nhất", b.early, "gach", "thường đến"], ["Về trễ nhất", b.late, "cham", "thường về"], ["Siêng năng nhất", b.hard, "sen", "đã làm"]];
   return page("awards", "ngoc", "cham", art(`<defs>${knit("wp-knit", INK.ngoc, "#00A680", 2.2)}</defs><rect x="-1000" y="-400" width="2540" height="1800" fill="url(#wp-knit)"/>`) +
     `<h2 class="t h2" style="top:84px">Những gương&nbsp;mặt của team</h2>
      <div class="t tags" style="top:204px">${tags.map(([label, who, colour, unit], i) => `<div class="tag" style="--edge:${INK[colour]};--tilt:${[-1.6, 1.2, -0.8, 1.7, -1.3][i]}deg;animation-delay:${0.15 + i * 0.16}s"><div><span>${label}</span><strong data-fit="${who.value.length > 8 ? 236 : 262}">${who.me ? "Chính là bạn!" : tagName(who.name)}</strong></div><em>${esc(who.value)}<small>${unit}</small></em></div>`).join("")}</div>`);
@@ -384,15 +356,16 @@ function holidays(d) {
      <ul class="t list" style="top:734px">${d.holidays.list.map((x) => `<li><span>${esc(x.name)}</span><b>${num(x.days)} ngày</b></li>`).join("")}</ul>`);
 }
 
-function wish() {
+function wish(d) {
   const burst = (x, y, r, colour, delay) => `<g transform="translate(${x} ${y})"><g class="burst" style="animation-delay:${delay}s">${range(16).map((i) => `<path transform="rotate(${i * 22.5})" d="M0 ${-r * 0.24}V${-r * (i % 2 ? 0.72 : 1)}" stroke="${INK[colour]}" stroke-width="${r * 0.055}" stroke-dasharray="${r * 0.13} ${r * 0.07}"/>`).join("")}</g></g>`;
   return page("wish", "cham", "moc", art(
     `<defs>${houndstooth("wp-hound2", INK.gach, INK.nghe, 6)}</defs>` +
-    burst(120, 250, 120, "sen", 0.7) + burst(420, 200, 150, "nghe", 0.9) + burst(270, 356, 84, "troi", 1.1) +
+    burst(120, 250, 120, "sen", 0.7) + burst(420, 200, 150, "nghe", 0.9) + burst(270, 316, 78, "troi", 1.1) +
     burst(-190, 330, 170, "gach", 1.0) + burst(730, 380, 180, "ngoc", 1.2) + burst(-480, 180, 130, "nghe", 1.3) + burst(1040, 190, 140, "sen", 1.4) +
-    `<g class="drop"><text x="26" y="742" font-size="272" class="big" textLength="488" lengthAdjust="spacingAndGlyphs" fill="url(#wp-hound2)" stroke="${INK.moc}" stroke-width="8" paint-order="stroke" stroke-linejoin="round">2027</text></g>`) +
-    `<p class="t" style="top:456px">Cảm ơn bạn vì một&nbsp;năm 2026 vất&nbsp;vả.</p>
-     <p class="t h1" style="top:780px;font-size:54px">Chúc bạn một năm<br/>thành công rực rỡ!</p>`);
+    `<g class="drop"><text x="26" y="672" font-size="272" class="big" textLength="488" lengthAdjust="spacingAndGlyphs" fill="url(#wp-hound2)" stroke="${INK.moc}" stroke-width="8" paint-order="stroke" stroke-linejoin="round">2027</text></g>`) +
+    `<p class="t" style="top:392px">Chúc mừng năm mới, ${given(d.name)}!</p>
+     <p class="t h1" style="top:696px;font-size:40px;line-height:1.12">Chúc bạn bình an, may mắn, tràn đầy niềm vui và thành công rực rỡ.</p>
+     <p class="t" style="top:860px;font-size:22px">Thành&nbsp;Công cảm ơn bạn vì một năm 2026 vất vả.</p>`);
 }
 
 function summary(d) {
@@ -412,29 +385,3 @@ function summary(d) {
     patch(c("nghe", "cham", "4/3/5/4"), "Chấm cùng lúc", d.buddy ? given(d.buddy.name) : "Chưa ai", 124) +
     `</div><p class="t between row" style="top:834px"><b>Wrapped đi làm 2026</b><span>Thành Công</span></p>`);
 }
-
-// chapter = the groups of the progress bar; when = the page is left out for people without that data
-const WRAPPED_PAGES = [
-  { key: "mo-dau", title: "Mở đầu", chapter: 0, draw: cover },
-  { key: "som-nhat", title: "Sớm nhất", chapter: 1, draw: earliest },
-  { key: "muon-nhat", title: "Muộn nhất", chapter: 1, draw: latest },
-  { key: "sat-gio", title: "Sát giờ nhất", chapter: 1, draw: closeCall, when: (d) => d.closeCall },
-  { key: "gio-quen-thuoc", title: "Giờ quen thuộc", chapter: 1, draw: typical },
-  { key: "phut-may-man", title: "Phút may mắn", chapter: 1, draw: lucky, when: (d) => d.lucky },
-  { key: "ngay-trong-tuan", title: "Ngày trong tuần", chapter: 1, draw: weekdays, when: (d) => new Set(d.weekdays).size > 1 },
-  { key: "chuyen-can", title: "Chuyên cần", chapter: 1, draw: streak, when: (d) => d.streak },
-  { key: "nghi-phep", title: "Nghỉ phép", chapter: 1, draw: leave },
-  { key: "thu-hang", title: "Thứ hạng", chapter: 1, draw: percentile },
-  { key: "tang-ca", title: "Tăng ca", chapter: 1, draw: overtime },
-  { key: "ban-cham-cong", title: "Bạn chấm công", chapter: 1, draw: buddy },
-  { key: "tam-vai", title: "Tấm vải của bạn", chapter: 1, draw: yearCloth },
-  { key: "nhan-vat", title: "Nhân vật", chapter: 1, draw: persona, when: (d) => d.persona },
-  { key: "hang-cua-team", title: "Hạng của team", chapter: 2, draw: teamRank, when: (d) => d.team && d.team.teams > 1 },
-  { key: "do-vui", title: "Đố vui", chapter: 2, draw: quiz, when: (d) => d.team && d.quiz },
-  { key: "guong-mat", title: "Gương mặt", chapter: 2, draw: awards, when: (d) => d.team },
-  { key: "ban-trong-team", title: "Bạn trong team", chapter: 2, draw: meInTeam, when: (d) => d.team },
-  { key: "gio-lam-cong-ty", title: "Giờ làm công ty", chapter: 3, draw: companyHours },
-  { key: "nghi-le", title: "Nghỉ lễ", chapter: 3, draw: holidays, when: (d) => d.holidays },
-  { key: "loi-chuc", title: "Lời chúc", chapter: 4, draw: wish },
-  { key: "tong-ket", title: "Tổng kết", chapter: 4, draw: summary },
-];

@@ -95,8 +95,34 @@ def test_me_among_the_others(login) -> None:
     # 00001 has 19 ordinary days: too few to be ranked with the others
     assert mine["team"]["size"] == 3 and mine["team"]["me"] == {"early": 1, "full": 1, "hours": 1}
     assert mine["team"]["best"]["hard"]["me"] and mine["overtime"]["hours"] == 2 * (len(WORKDAYS) - 1)
-    assert mine["rank"]["early"] == 1
+    assert mine["rank"]["early"] == 67, "00004 comes just as early: a tie is not somebody beaten"
+    assert mine["team"]["pulse"]["first"]["time"] == "07:30" and len(mine["team"]["pulse"]["times"]) == 3
     assert mine["quiz"] is None, "everybody has the same name in the test files"
+    assert "lazy" not in mine["team"]["best"], "nobody is pointed at"
+    assert mine["share"]["overtime"] == 33, "the only one with overtime, of the three who are ranked"
+    assert mine["company"]["punches"] == 2 * (4 * (len(WORKDAYS) - 1) - len(LEAVE))
+
+
+def test_numbers_to_compare(login) -> None:
+    load()
+    login("mot", "00001")
+    mine = create()
+    assert mine["longest"] == {"date": WORKDAYS[3].isoformat(), "in": "06:10", "out": "21:30", "minutes": 920}
+    # 9 hours a day, two days of leave: the 12th day at work reaches 100, all the others were there before
+    assert mine["milestones"] == [{"hours": 100, "date": "2026-11-04", "place": 4}]
+    assert mine["badges"] == ["streak10", "before7", "after20", "wire"]
+    login("ba", "00003")
+    assert create()["milestones"][0]["place"] == 1
+
+
+def test_a_wrapped_of_an_older_shape_is_made_again(login) -> None:
+    load()
+    login("mot", "00001")
+    create()
+    table = WrappedRepository()
+    table.save_many([w.model_copy(update={"version": 1, "data": {"old": True}}) for w in table.list_all()])
+    assert GetMyWrappedService().handle(EmptyRequest()).data is None, "the pages cannot draw it"
+    assert "share" in create()
 
 
 def test_everybody_is_woven_once_and_again_after_new_figures(login) -> None:

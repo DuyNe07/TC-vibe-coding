@@ -13,13 +13,15 @@ from backend.features.attendance.builders.wrapped_builder import WrappedDataBuil
 from backend.features.attendance.business.profile_rules import OwnCodeRule
 from backend.features.attendance.business.wrapped_company_business import WrappedCompanyBusiness
 from backend.features.attendance.business.wrapped_person_business import WrappedPersonBusiness, clock
-from backend.features.attendance.constants import WRAPPED_WAIT_SECONDS, WRAPPED_YEAR
+from backend.features.attendance.constants import WRAPPED_VERSION, WRAPPED_WAIT_SECONDS, WRAPPED_YEAR
 from backend.features.attendance.dto.wrapped_dto import MyWrappedResponse
 from backend.features.attendance.models.name_match import NameMatch
 from backend.features.attendance.models.wrapped import PersonYear, Wrapped
 from backend.features.attendance.repositories.import_batch_repository import ImportBatchRepository
 from backend.features.attendance.repositories.timesheet_repository import TimesheetRepository
 from backend.features.attendance.repositories.wrapped_repository import WrappedRepository
+
+SHARES = ("earliest", "latest", "streak", "overtime", "minutes", "longest", "badges")  # top x % of the company
 
 
 class CreateMyWrappedService(BaseService[EmptyRequest, MyWrappedResponse]):
@@ -61,7 +63,8 @@ class CreateMyWrappedService(BaseService[EmptyRequest, MyWrappedResponse]):
 
     def _is_current(self) -> bool:
         newest = self.batches.last_upload()
-        woven = max((w.uploaded_at for w in self.wrapped.list_all() if w.uploaded_at), default=None)
+        rows = [w for w in self.wrapped.list_all() if w.version == WRAPPED_VERSION and w.uploaded_at]
+        woven = max((w.uploaded_at for w in rows), default=None)
         return newest is None or (woven is not None and woven >= newest)  # nothing uploaded: nothing to weave
 
     def _weave_everybody(self) -> None:
@@ -69,7 +72,7 @@ class CreateMyWrappedService(BaseService[EmptyRequest, MyWrappedResponse]):
         years = [self.person_rules.year_of(s, WRAPPED_YEAR) for s in self.timesheets.by_employee().values()]
         people = [p for p in years if p.paired]
         company = WrappedCompanyBusiness(people)
-        shared = {"company": {"hours": company.company_hours()}, "holidays": company.holidays()}
+        shared = {"company": company.company() if people else {}, "holidays": company.holidays()}
         opened = {w.id for w in self.wrapped.list_all() if w.opened}
         rows = []
         for p in people:
@@ -80,6 +83,7 @@ class CreateMyWrappedService(BaseService[EmptyRequest, MyWrappedResponse]):
                 year=WRAPPED_YEAR,
                 data_date=data_date,
                 uploaded_at=uploaded_at,
+                version=WRAPPED_VERSION,
                 opened=key in opened,
                 data=data,
             )
@@ -95,6 +99,10 @@ class CreateMyWrappedService(BaseService[EmptyRequest, MyWrappedResponse]):
             "typical": {"in": clock(p.typical_in or 0), "out": clock(p.typical_out or 0)},
             "lucky": rules.lucky(p), "weekdays": rules.weekdays(p), "streak": rules.streak(p.days),
             "leave": rules.leave(p.days), "overtime": {"hours": p.overtime}, "buddy": company.buddy(p),
-            "rank": {"early": company.top_percent(p, "early"), "late": company.top_percent(p, "late")},
+            "rank": {name: company.top_percent(p, name) for name in ("early", "late", "full")},
+            "share": {name: company.top_percent(p, name) for name in SHARES}, "longest": company.longest(p),
+            "milestones": company.milestones(p), "badges": company.badges(p),
+            "start": company.start(p), "months": rules.months(p),
+            "earlyMinutes": p.early_minutes, "quiet": company.quiet_day(p),
             "persona": company.character(p), "team": team, "quiz": quiz,
         }  # fmt: skip

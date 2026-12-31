@@ -10,7 +10,7 @@ TC-vibe-coding/
 ├── requirements.txt            # the ONLY dependency list (exact pins)
 ├── pyproject.toml              # ruff + pytest config
 ├── conftest.py                 # tests never write to the real data/ folder
-├── .env.example                # copied to .env by run.ps1 (APP_NAME, APP_PORT, ...)
+├── .env.example                # copied to .env by run.ps1 (APP_ENV, APP_PORT, ...)
 ├── .streamlit/config.toml      # Streamlit settings (headless, theme, upload size)
 ├── .claude/settings.json       # hooks: workflow gate (SessionStart + PreToolUse) + check.py after changes
 ├── .gate-unlock                # only while implementing (created/removed by Prompt 2); never committed

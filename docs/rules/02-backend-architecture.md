@@ -301,8 +301,8 @@ JSON document in table `<developer>__<feature_key>__item` (created automatically
 - `self.current_user` (services and pages) is the logged-in `CurrentUser` (`None` in tests): use it to record
   "who did it", never to re-implement access checks. Finer rules (e.g. "Sales only edits its own requests") are
   business rules BR-xx in `business/`, written in the business document.
-- **Sign-up:** the login screen has a tab "Đăng ký" (full name, employee code, company e-mail, password; the user name is
-  the part before `@`). `sign_up()` (`backend/core/profile/sign_up.py`) makes an ordinary account that opens what
+- **Sign-up:** the login screen has a tab "Đăng ký" (full name, employee code, company e-mail of which only the part
+  before the fixed `@...` is typed, password; that part is the user name). `sign_up()` (`backend/core/profile/sign_up.py`) makes an ordinary account that opens what
   `/admin` opened for everyone. Allowed domains: `APP_SIGNUP_EMAIL_DOMAINS` (empty = no sign-up). The address is not
   proven by a mail. A code the employee directory lists under another name is refused.
   A new account lands in the app whose manifest says `start_here=True`. A user name an administrator deleted or renamed

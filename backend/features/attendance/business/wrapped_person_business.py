@@ -77,7 +77,7 @@ class WrappedPersonBusiness(BaseBusiness[PersonYear]):
             due_days=sum(DAY_LETTERS.get(d.status, "m") in "fsm" and d.status is not DayStatus.EXTRA for d in days),
             worked_days=sum(d.status in WORKED or d.work_hours > 0 for d in days),
             hours=round(sum(d.work_hours for d in days) + overtime, 1), overtime=round(overtime, 1),
-            late_days=sum(d.late_minutes > 0 for d in days), traits=self._traits(usual, days),
+            early_minutes=sum(max(0, d.arrival) for d in ordinary), traits=self._traits(usual, ordinary, days),
         )  # fmt: skip
 
     @staticmethod
@@ -87,13 +87,24 @@ class WrappedPersonBusiness(BaseBusiness[PersonYear]):
         return d.plan[0] - d.seen_in <= WRAPPED_EARLY_LIMIT and d.seen_out - d.plan[1] <= WRAPPED_LATE_LIMIT
 
     @staticmethod
-    def _traits(usual: list[DayResult], days: list[DayResult]) -> dict[str, int]:
+    def _traits(usual: list[DayResult], ordinary: list[DayResult], days: list[DayResult]) -> dict[str, int]:
+        """Days that showed a habit (names of PERSONAS in wrapped/faces.js). The habits that need the others
+        (first in, last out, together with the team) are added by WrappedCompanyBusiness."""
         middle = median(d.seen_in for d in usual) if usual else 0
+        end = median(d.seen_out for d in usual) if usual else 0
         return {
+            "rua": sum(1 <= d.late_minutes <= 15 for d in usual),
+            "bao": sum(0 <= d.plan[0] - d.seen_in <= 2 for d in usual),
+            "caheo": sum(abs(d.seen_in - middle) <= 10 and abs(d.seen_out - end) <= 10 for d in usual),
+            "tacke": sum(d.plan != usual[0].plan for d in ordinary) if usual else 0,
+            "kien": sum(d.status in (DayStatus.FULL, DayStatus.ADDED) for d in days),
+            "gau": sum(any(e.code == LEAVE_CODE for e in d.entries) for d in days),
+            "soi": sum(d.day.weekday() >= SATURDAY and bool(d.work_hours or d.overtime_hours) for d in days),
+            "lacda": sum(d.overtime_hours >= 2 for d in days),
             "ga": sum(d.plan[0] - d.seen_in >= 15 for d in usual),
             "cu": sum(d.seen_out - d.plan[1] >= 30 for d in usual),
             "dongho": sum(abs(d.seen_in - middle) < 5 for d in usual),
-            "tho": sum(0 <= d.plan[0] - d.seen_in <= 5 for d in usual),
+            "tho": sum(3 <= d.plan[0] - d.seen_in <= 7 for d in usual),
             "ong": sum(d.overtime_hours > 0 for d in days),
             "meo": sum(d.status is DayStatus.FULL and 0 <= d.seen_out - d.plan[1] <= 10 for d in usual),
         }
@@ -152,6 +163,14 @@ class WrappedPersonBusiness(BaseBusiness[PersonYear]):
             return None
         minute, times = Counter(d.seen_in for d in person.usual).most_common(1)[0]
         return {"time": clock(minute), "times": times} if times > 1 else None
+
+    @staticmethod
+    def months(person: PersonYear) -> list[float] | None:
+        """Hours of work of the twelve months; None until three months are known."""
+        hours = [0.0] * 12
+        for d in person.days:
+            hours[d.day.month - 1] += d.work_hours + d.overtime_hours
+        return [round(h) for h in hours] if sum(h > 0 for h in hours) >= 3 else None
 
     @staticmethod
     def weekdays(person: PersonYear) -> list[str] | None:
