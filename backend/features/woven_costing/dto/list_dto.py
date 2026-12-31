@@ -31,6 +31,7 @@ class ListCostsheetsRequest(BaseRequestDTO):
     latest_only: bool = True
     below_threshold_only: bool = False
     duplicate_oc_only: bool = False  # BR-176 (2026-12-09)
+    to_adjust_only: bool = False  # BR-244 (2026-12-30)
 
 
 class CostsheetListRowDTO(BaseDTO):
@@ -58,6 +59,7 @@ class CostsheetListRowDTO(BaseDTO):
     gp_pct: Decimal = Decimal(0)
     op_pct: Decimal = Decimal(0)
     warning_text: str = ""
+    to_adjust: int = 0  # BR-244 (2026-12-30): items of the sales file still open
     approved_by_name: str = ""
     approved_at: datetime | None = None
 

@@ -40,6 +40,7 @@ from frontend.features.woven_costing.components.i18n import (
 from frontend.features.woven_costing.components.labels import RED_FLAG, team_text, to_pct
 from frontend.features.woven_costing.components.navigation import open_costsheet, open_job, prefill_costsheet
 from frontend.features.woven_costing.components.numbers import local_dt
+from frontend.features.woven_costing.components.standard_source import NAMES_REV, answer_buttons
 from frontend.features.woven_costing.components.woven_page import WovenPage
 from frontend.features.woven_costing.pages.chemical_quote_page import ChemicalQuotePage
 from frontend.features.woven_costing.pages.exchange_rate_page import ExchangeRatePage
@@ -56,6 +57,7 @@ ICONS = {
     "expired_prices": "⏰",
     "exchange_rate": "💱",
     "missing_yarn": "🧶",
+    "yarn_names": "🔗",
     "job_approve": "🎨",
     "job_returned": "↩️",
     "dept_requests": "🔎",
@@ -103,6 +105,8 @@ class MyTasksPage(WovenPage):
                 elif group.kind == "fabric":
                     data_table([{"Mã vải": r.tcfno, "Lý do": r.reason or ""} for r in group.rows])
                     self.link_to(FabricDataPage, label="Đi tới Dữ liệu mã vải")
+                elif group.kind == "yarn_name":  # UC-116 (2026-12-30)
+                    self._yarn_names(feature, group)
                 elif group.kind == "quote":  # 2026-12-03 phase 2
                     self._quotes(feature, group)
                 elif group.kind == "quote_request":
@@ -115,6 +119,20 @@ class MyTasksPage(WovenPage):
                     self._my_requests(feature, group)
                 else:
                     self._costsheets(group)
+
+    def _yarn_names(self, feature: WovenCostingController, group: TaskGroupDTO) -> None:
+        """UC-116: SO says whether two names are one yarn."""
+        picked = data_table(
+            [{"id": r.request_id, "Tên trong file": r.item_names[0], "Tên ở mã vải": r.item_names[1], "Mã vải": r.tcfno,
+              "File": r.reason or "", "Người gửi": r.sales_name, "Ngày": local_dt(r.submitted_at)} for r in group.rows],
+            selection="single", key=self.key(f"yarn_names.{self.state.get(NAMES_REV, 0)}"),
+            column_order=["Tên trong file", "Tên ở mã vải", "Mã vải", "File", "Người gửi", "Ngày"],
+            column_config={"Ngày": st.column_config.DatetimeColumn("Ngày", format="DD/MM/YYYY HH:mm")},
+        )  # fmt: skip
+        row = picked[0] if picked else None
+        names = f"{row['Tên trong file']} = {row['Tên ở mã vải']}" if row else ""
+        with st.container(horizontal=True, gap="small"):
+            answer_buttons(self, feature, str(row["id"]) if row else "", names, self.key("yarn_names.answer"))
 
     def _quotes(self, feature: WovenCostingController, group: TaskGroupDTO) -> None:
         """Phase 2: quotes waiting for the head of the TCDN plant (approve many at once) / returned to the quoter."""

@@ -8,6 +8,7 @@ from decimal import Decimal
 from backend.core.base import BaseBusiness, BaseBusinessRule
 from backend.core.current_user import CurrentUser
 from backend.features.woven_costing.business.access_business import AccessBusiness
+from backend.features.woven_costing.business.adjustment_business import AdjustmentBusiness
 from backend.features.woven_costing.business.cone_business import ConeBusiness
 from backend.features.woven_costing.business.costing_business import CostingBusiness
 from backend.features.woven_costing.business.customer_factor_business import CustomerFactorBusiness
@@ -39,6 +40,7 @@ from backend.features.woven_costing.models.enums import (
 from backend.features.woven_costing.models.fabric_source import DEFAULT_SOURCE, FabricSet
 from backend.features.woven_costing.models.norm_set import NormSet
 from backend.features.woven_costing.models.parameter_set import APPLIED_CODES, ParameterSet
+from backend.features.woven_costing.models.standard_source import StandardSource
 
 A = CostsheetAction
 S = CostsheetStatus
@@ -96,7 +98,9 @@ class CostsheetBusiness(BaseBusiness[Costsheet]):
         if data.fabrics is not None:
             own = data.fabrics.of(sheet.fabric_source)
             if own is None:
-                choice = FabricSourceBusiness().choose(data.fabrics, sheet.sale_form)
+                choice = FabricSourceBusiness().choose(
+                    data.fabrics, sheet.sale_form, standard=data.standard(sheet.sale_form)
+                )
                 own, note = choice.fabric, choice.note
             fabric = own
         snapshot = FabricBusiness().snapshot(fabric)
@@ -105,10 +109,11 @@ class CostsheetBusiness(BaseBusiness[Costsheet]):
                                         "fabric_source_note": note})  # fmt: skip
 
     def use_fabric(
-        self, sheet: Costsheet, fabrics: FabricSet, sale_form: SaleForm | None, wanted: FabricSource = DEFAULT_SOURCE
-    ) -> Costsheet:
+        self, sheet: Costsheet, fabrics: FabricSet, sale_form: SaleForm | None, wanted: FabricSource = DEFAULT_SOURCE,
+        standard: StandardSource | None = None,
+    ) -> Costsheet:  # fmt: skip
         """UC-15 / another fabric code typed on the costsheet: source of BR-231, yarn lines from the start."""
-        choice = FabricSourceBusiness().choose(fabrics, sale_form, wanted)
+        choice = FabricSourceBusiness().choose(fabrics, sale_form, wanted, standard)
         snapshot = FabricBusiness().snapshot(choice.fabric)
         return sheet.model_copy(
             update={
@@ -125,8 +130,10 @@ class CostsheetBusiness(BaseBusiness[Costsheet]):
         cone suggestions are made again by the recalculation, lines typed by sales stay."""
         sources = FabricSourceBusiness()
         fabric = sources.ensure_can_change(data.fabrics, target, sheet.tcfno)
+        sources.ensure_standard(data.standard(sheet.sale_form), target, sheet.tcfno)  # BR-241
         snapshot = FabricBusiness().snapshot(fabric)
-        lines = HintBusiness().build_yarn_lines(snapshot, sources.carried_lines(snapshot.yarns, sheet.yarn_lines))
+        kept = sources.carried_lines(snapshot.yarns, sheet.yarn_lines, data.yarn_names)
+        lines = HintBusiness().build_yarn_lines(snapshot, kept)
         changed = sheet.model_copy(update={"fabric_snapshot": snapshot, "fabric_overridden": False,
                                            "yarn_lines": lines, "fabric_source_note": sources.picked_note(target)})  # fmt: skip
         return self.recalculate(changed, data, today)
@@ -180,7 +187,8 @@ class CostsheetBusiness(BaseBusiness[Costsheet]):
         holidays = {h.date for h in data.holidays}
         expired = SubmissionBusiness().expired_prices(sheet, today, holidays, int(values.yarn_price_valid_days))
         warnings = result.warnings + [CostWarning(code="BR-44", message=m) for m in expired]
-        return sheet.model_copy(update={"result": result.model_copy(update={"warnings": warnings})})
+        sheet = sheet.model_copy(update={"result": result.model_copy(update={"warnings": warnings})})
+        return AdjustmentBusiness().refresh(sheet, fabric_known=data.fabric is not None)  # BR-243 (2026-12-30)
 
     def suggested_inputs(self, sheet: Costsheet, result: CostsheetResult) -> Costsheet:
         """BR-86 Se lines then the BR-100 cone table (2026-11-26, replaces BR-87) (not for Vải Nhuộm, only once the
@@ -228,7 +236,7 @@ class CostsheetBusiness(BaseBusiness[Costsheet]):
             raise WovenCostingError(f"Khách hàng {sheet.customer_name} chưa có. Hãy thêm khách hàng trước.")
         fabric = FabricBusiness()
         code = fabric.ensure_code(sheet.tcfno)
-        FabricExistsRule().check(Check(ok=fabric_exists, text=code))
+        FabricExistsRule().check(Check(ok=fabric_exists or sheet.fabric_from_file, text=code))  # BR-242
         self.check_yarn_tax(sheet)
 
     def check_yarn_tax(self, sheet: Costsheet) -> None:

@@ -23,6 +23,7 @@ from backend.features.woven_costing.dto.list_dto import (
     ListCostsheetsRequest,
     StandardProcessRequest,
 )
+from frontend.features.woven_costing.components.adjust_box import adjust_box, run_resolve
 from frontend.features.woven_costing.components.approval_table import confirmation_line
 from frontend.features.woven_costing.components.costsheet_chain import (
     demand_chain_tab,
@@ -106,6 +107,7 @@ class CostsheetPage(WovenPage):
             ).lines:
                 st.caption(f"🔎 Kiểm của ngành: {line}")
             department_box(self, feature, ReviewDocType.COSTSHEET, working.id)  # UC-100 (2026-12-08)
+        adjust_box(self, working)  # UC-119 (2026-12-30)
         self._summary(working)
         guide(working.editable)  # UI change 2026-11-27
         values: dict[str, Any] = {"order": order_block(self, feature, working, options, sfx)}
@@ -119,7 +121,7 @@ class CostsheetPage(WovenPage):
         clicked = toolbar(self, feature, working, values)
         if self.state.pop(CHANGE_SOURCE, False):  # UC-114 (2026-12-30): opened once every cell is read
             change_source_dialog(self, feature, working, values)
-        elif not clicked:
+        elif not run_resolve(self, feature, working, values) and not clicked:
             self._auto_calculate(feature, working, values)
 
     # ---- UC-16 auto-calculation (2026-11-23: no "Tính lại" button) ----------------------------------------------
@@ -233,6 +235,8 @@ class CostsheetPage(WovenPage):
 
     def _summary(self, w: CostsheetResponse) -> None:
         r = w.result
+        if w.adjustments:  # BR-243
+            st.caption(f"⚠️ Tạm tính: phiếu còn {len(w.adjustments)} mục cần điều chỉnh.")
         cols = st.columns(5)
         if not r.calculated:
             for col, label in zip(cols, ("Đơn giá (đ/m)", "Giá vốn", "Giá bán", "GP%", "OP%"), strict=True):

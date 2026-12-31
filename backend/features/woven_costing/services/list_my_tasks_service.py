@@ -25,6 +25,8 @@ from backend.features.woven_costing.models.enums import (
     ReviewDocType,
     ReviewStatus,
     RoleCode,
+    StandardStatus,
+    YarnPairStatus,
 )
 from backend.features.woven_costing.repositories.costsheet_repository import (
     CostsheetHistoryRepository,
@@ -33,11 +35,12 @@ from backend.features.woven_costing.repositories.costsheet_repository import (
 from backend.features.woven_costing.repositories.department_data import refresh_requests
 from backend.features.woven_costing.repositories.department_repository import DepartmentReviewRepository
 from backend.features.woven_costing.repositories.dyeing_job_repository import DyeingJobRepository
-from backend.features.woven_costing.repositories.fabric_repository import FabricRepository
+from backend.features.woven_costing.repositories.fabric_repository import FabricRepository, load_fabric_set
 from backend.features.woven_costing.repositories.master_repository import ExchangeRateRepository, HolidayRepository
 from backend.features.woven_costing.repositories.norm_repository import ParameterSetRepository
 from backend.features.woven_costing.repositories.quote_data import item_versions, quote_versions
 from backend.features.woven_costing.repositories.quote_repository import QuoteRequestRepository
+from backend.features.woven_costing.repositories.standard_repository import YarnNameRepository, load_standard
 
 S = CostsheetStatus
 
@@ -102,6 +105,11 @@ class ListMyTasksService(BaseService[EmptyRequest, MyTasksResponse]):
             rate_rows = [] if rate else [TaskRowDTO(reason=f"Chưa có tỷ giá tháng {self.today:%m/%Y}.")]
             groups.append(TaskGroupDTO(code="exchange_rate", title="Tỷ giá tháng này", kind="exchange_rate",
                                        rows=rate_rows))  # fmt: skip
+            waiting = [p for p in YarnNameRepository().list_all() if p.status == YarnPairStatus.WAITING]
+            groups.append(TaskGroupDTO(code="yarn_names", title="Tên sợi chờ xác nhận", kind="yarn_name", rows=[
+                TaskRowDTO(request_id=p.id, item_names=[p.name_a, p.name_b], tcfno=p.tcfno, reason=p.file_name,
+                           sales_name=p.requested_by_name, submitted_at=p.created_at)
+                for p in sorted(waiting, key=lambda p: p.created_at)]))  # fmt: skip
             missing = [f for f in FabricRepository().list_all() if not f.yarns]
             fabric_rows = [TaskRowDTO(tcfno=f.tcfno, reason=f"{f.fabric_name}: thiếu dòng sợi") for f in missing]
             groups.append(TaskGroupDTO(code="missing_yarn", title="Mã vải thiếu sợi", kind="fabric", rows=fabric_rows))
@@ -206,7 +214,10 @@ class ListMyTasksService(BaseService[EmptyRequest, MyTasksResponse]):
             for h in CostsheetHistoryRepository().of_costsheet(sheet.costsheet_no)
             if h.version == sheet.version and h.action == HistoryAction.SUBMIT
         ]
+        standard = load_standard(load_fabric_set(sheet.tcfno), sheet.sale_form)
+        undecided = standard is not None and standard.status in (StandardStatus.OPEN, StandardStatus.NAMES)
+        notes = [approval.attention(sheet), "Chưa chốt nguồn mã vải" if undecided else ""]  # BR-241 c (2026-12-30)
         return TaskRowBuilder(
-            sheet, detail=True, attention=approval.attention(sheet), previous=previous,
+            sheet, detail=True, attention=", ".join(n for n in notes if n), previous=previous,
             submitted_at=max(sent) if sent else None,
         ).build()  # fmt: skip

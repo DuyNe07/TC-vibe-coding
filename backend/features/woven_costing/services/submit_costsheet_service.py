@@ -60,7 +60,7 @@ class SubmitCostsheetService(BaseService[CostsheetActionRequest, CostsheetRespon
         wanted = None
         if typed is not None:
             if data.fabrics is not None and code != sheet.tcfno:
-                sheet = business.use_fabric(sheet, data.fabrics, typed.sale_form)  # BR-231
+                sheet = business.use_fabric(sheet, data.fabrics, typed.sale_form, standard=data.standard(typed.sale_form))  # BR-231
                 typed = typed.model_copy(update={"yarn_lines": []})
             sheet = CostsheetInputBuilder(sheet, typed, self.today, typed.confirm_yarn_prices).build()
             oc_no = workflow.clean_oc(typed.oc_no) if typed.oc_no.strip() else ""

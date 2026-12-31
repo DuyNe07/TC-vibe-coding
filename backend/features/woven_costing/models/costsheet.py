@@ -6,6 +6,7 @@ from decimal import Decimal
 from pydantic import Field
 
 from backend.core.base import BaseEntity, BaseValueObject
+from backend.features.woven_costing.models.adjustment import AdjustItem
 from backend.features.woven_costing.models.approval import GpConfirmation
 from backend.features.woven_costing.models.costsheet_input import (
     ConeLine,
@@ -18,6 +19,7 @@ from backend.features.woven_costing.models.costsheet_input import (
 )
 from backend.features.woven_costing.models.costsheet_result import CostsheetResult
 from backend.features.woven_costing.models.enums import (
+    AdjustKind,
     CostsheetStatus,
     Currency,
     DyePlant,
@@ -101,11 +103,22 @@ class Costsheet(BaseEntity):
     price: PriceInput = Field(default_factory=PriceInput)
     parameter_overrides: list[ParameterOverride] = Field(default_factory=list)
     result: CostsheetResult = Field(default_factory=CostsheetResult)
+    adjustments: list[AdjustItem] = Field(default_factory=list)  # 4.45 (2026-12-30): costsheets made from a file
 
     @property
     def fabric_source(self) -> FabricSource:
         """4.11 (2026-12-30): source of the fabric data in use = the one of the stored snapshot (BR-233)."""
         return self.fabric_snapshot.source
+
+    @property
+    def to_adjust(self) -> list[AdjustItem]:
+        """BR-243: the items still open."""
+        return [item for item in self.adjustments if not item.done]
+
+    @property
+    def fabric_from_file(self) -> bool:
+        """BR-242: the code is not in the app yet, the fabric data comes from the sales file."""
+        return any(i.kind == AdjustKind.NEW_FABRIC and i.in_file == self.tcfno for i in self.to_adjust)
 
     @property
     def is_editable_status(self) -> bool:

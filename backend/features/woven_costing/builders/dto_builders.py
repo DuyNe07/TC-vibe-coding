@@ -26,6 +26,7 @@ from backend.features.woven_costing.models.master import (
 )
 from backend.features.woven_costing.models.norm_file import NormWorkbook
 from backend.features.woven_costing.models.norm_set import NormSet
+from backend.features.woven_costing.models.standard_source import StandardSource
 
 ZERO = Decimal(0)
 
@@ -68,6 +69,7 @@ class CostsheetRowsBuilder(BaseBuilder[list[CostsheetListRowDTO]]):
                     warning_text=self.warnings.get(s.id, ""),
                     approved_by_name=s.approved_by_name,
                     approved_at=s.approved_at,
+                    to_adjust=len(s.to_adjust),
                 )  # fmt: skip
             )
         return rows
@@ -82,9 +84,20 @@ def fabric_shrinkage(fabric: Fabric) -> Decimal | None:
 
 
 class FabricRowsBuilder(BaseBuilder[list[FabricRowDTO]]):
-    def __init__(self, fabrics: list[Fabric], sources: dict[str, str] | None = None) -> None:
+    def __init__(
+        self, fabrics: list[Fabric], sources: dict[str, str] | None = None,
+        standards: dict[str, StandardSource] | None = None,
+    ) -> None:  # fmt: skip
         self.fabrics = fabrics
         self.sources = sources or {}
+        self.standards = standards or {}  # UC-118 (2026-12-30)
+
+    def _standard(self, code: str) -> dict[str, object]:
+        s = self.standards.get(code)
+        if s is None:
+            return {}
+        return {"standard": s.source, "standard_status": s.status, "gap_pct": s.gap_pct, "choice_id": s.choice_id,
+                "decided_by_name": s.decided_by_name, "decided_at": s.decided_at}  # fmt: skip
 
     def build(self) -> list[FabricRowDTO]:
         return [
@@ -103,6 +116,7 @@ class FabricRowsBuilder(BaseBuilder[list[FabricRowDTO]]):
                 warping_loss_rate=f.specs.warping_loss_rate,
                 created_date=f.created_date,
                 updated_at=f.updated_at,
+                **self._standard(f.tcfno),  # type: ignore[arg-type]
             )  # fmt: skip
             for f in self.fabrics
         ]

@@ -15,9 +15,15 @@ from backend.features.woven_costing.dto.common_dto import (
     OrderType,
     PriceType,
     RoleCode,
+    SaleForm,
 )
-from backend.features.woven_costing.dto.costsheet_import_dto import CostsheetFileRequest, CostsheetImportResponse
+from backend.features.woven_costing.dto.costsheet_import_dto import (
+    CostsheetFileRequest,
+    CostsheetImportResponse,
+    HeaderChoiceDTO,
+)
 from backend.features.woven_costing.dto.list_dto import ListCostsheetsRequest
+from frontend.features.woven_costing.components.adjust_box import adjust_table, header_choice, name_pairs_box
 from frontend.features.woven_costing.components.costsheet_batch_import import (
     BATCH,
     BATCH_RESULT,
@@ -66,7 +72,7 @@ COLUMNS = {
     "Ngày duyệt": st.column_config.DatetimeColumn("Ngày duyệt", format="DD/MM/YYYY HH:mm"),
 }
 ORDER = [
-    "Số costsheet", "Phiên bản", "Trạng thái", "Ngày tính giá", "Sales", "Team", "Khách hàng", "Thị trường",
+    "Số costsheet", "Phiên bản", "Trạng thái", "Cần điều chỉnh", "Ngày tính giá", "Sales", "Team", "Khách hàng", "Thị trường",
     "Loại đơn", "OC", "Mã vải", "Hình thức bán", "Giá mộc mua ngoài (VND/m)", "Nhà máy nhuộm", "Loại giá", "Số mét", "Giá bán (VND/m)",
     "Giá bán (USD/m)", "Giá vốn (VND/m)", "F&I (VND/m)", "GP%", "OP%", "Cảnh báo", "Người duyệt", "Ngày duyệt",
 ]  # fmt: skip
@@ -182,8 +188,15 @@ class CostsheetListPage(WovenPage):
                     st.caption("File chưa ghi khách hàng: chọn khách hàng trước khi tạo phiếu.")
                 customer = customer_box(self, feature, options, current="", key=self.key("xl_customer"),
                                         can_add=True) or ""  # fmt: skip
+            choice = HeaderChoiceDTO()
+            stale = False
+            if result is not None and not result.errors and result.template is not None:  # BR-242, BR-245 (2026-12-30)
+                choice = header_choice(result, self.key("xl_choice"), preview[2])
+                stale = choice != preview[2]
             ready = result is not None and not result.errors and result.template is not None
-            ready = ready and bool(customer or result.customer_name)
+            ready = ready and not result.needs and not stale and bool(customer or result.customer_name)
+            if stale:
+                st.caption('Bạn vừa đổi thông tin đơn: bấm "Kiểm tra file" để app tính lại.')
             with st.container(horizontal=True, gap="small"):
                 check = st.button("Kiểm tra file", icon=":material/fact_check:", disabled=file is None,
                                   key=self.key("xl_check"))  # fmt: skip
@@ -193,7 +206,8 @@ class CostsheetListPage(WovenPage):
                 return
             from_file = self.state.get(PRICE_READ_FOR) != (key, sheet)  # BR-185: first check of this file / sheet
             request = CostsheetFileRequest(file=file, price_type=PriceType(price_type), sheet_name=sheet or "",
-                                           customer_name=customer, auto_price_type=from_file)  # fmt: skip
+                                           customer_name=customer, auto_price_type=from_file, as_draft=True,
+                                           choice=choice)  # fmt: skip
             if check:
                 checked = attempt(lambda: feature.preview_costsheet_import(request))
                 if checked is not None:
@@ -204,7 +218,7 @@ class CostsheetListPage(WovenPage):
                         price_type = checked.price_type.value
                         self.state.set(PRICE_FROM_FILE, price_type)
                         self.state.set(PRICE_READ_FOR, (key, sheet))
-                    self.state.set(IMPORT_PREVIEW, ((key, price_type, shown), checked))
+                    self.state.set(IMPORT_PREVIEW, ((key, price_type, shown), checked, choice))
                     st.rerun()
             if create and ready:
                 made = attempt(lambda: feature.create_costsheet_from_excel(request))
@@ -213,14 +227,23 @@ class CostsheetListPage(WovenPage):
                     set_flash(self.state, made.message)
                     open_costsheet(self, made.costsheet_id)
             if result is not None:
-                self._import_result(result, customer)
+                self._import_result(feature, result, customer)
 
-    def _import_result(self, r: CostsheetImportResponse, chosen: str = "") -> None:
+    def _import_result(self, feature: WovenCostingController, r: CostsheetImportResponse, chosen: str = "") -> None:
         if r.errors:
             st.error(r.message, icon="⛔")
             data_table([{"STT": i, "Lỗi trong file": e} for i, e in enumerate(r.errors, 1)], key=self.key("xl_errors"))
             return
-        st.info(r.message, icon="ℹ️")
+        if r.needs or r.adjustments:  # BR-242 (2026-12-30)
+            st.warning(r.message, icon="🟡")
+        else:
+            st.info(r.message, icon="ℹ️")
+        if r.adjustments:
+            st.markdown(f"**Sẽ cần điều chỉnh trên phiếu ({len(r.adjustments)} mục)**")
+            adjust_table(r.adjustments, self.key("xl_adjust"), job=r.sale_form == SaleForm.WEAVING_JOB.value)
+        name_pairs_box(self, feature, r, self.key("xl_names"), is_so=has_any(RoleCode.SO.value))
+        if r.needs:
+            return
         stat_row(
             [
                 ("Nhà máy nhuộm", r.template.value if r.template else ""),
@@ -315,7 +338,7 @@ class CostsheetListPage(WovenPage):
                     key=self.key(name),
                     persist_state="session",
                 )
-            c1, c2, c3, c4 = st.columns([2, 1, 1, 1], vertical_alignment="bottom")
+            c1, c2, c3, c4, c5 = st.columns([2, 1, 1, 1, 1], vertical_alignment="bottom")
             dates = c1.date_input(
                 "Ngày tính giá (từ - đến)",
                 value=(today - timedelta(days=RECENT_DAYS), today),
@@ -332,6 +355,10 @@ class CostsheetListPage(WovenPage):
                 persist_state="session",
                 help="Chỉ hiện các costsheet có Số OC đang nằm ở costsheet khác.",
             )  # BR-176
+            to_adjust = c5.toggle(
+                "Còn mục cần điều chỉnh", value=False, key=self.key("to_adjust"), persist_state="session",
+                help="Phiếu tạo từ file Excel còn chỗ phải sửa trước khi gửi duyệt.",
+            )  # BR-244 (2026-12-30)  # fmt: skip
         date_list = list(dates) if isinstance(dates, (tuple, list)) else [dates]
         date_from = date_list[0] if date_list else None
         date_to = date_list[1] if len(date_list) > 1 else date_from
@@ -346,6 +373,7 @@ class CostsheetListPage(WovenPage):
             latest_only=latest,
             below_threshold_only=below,
             duplicate_oc_only=duplicate,
+            to_adjust_only=to_adjust,
             **selects,
         )
 
@@ -356,6 +384,7 @@ class CostsheetListPage(WovenPage):
             "Số costsheet": r.costsheet_no,
             "Phiên bản": r.version,
             "Trạng thái": [text(r.status)],
+            "Cần điều chỉnh": f"🟡 {r.to_adjust}" if r.to_adjust else "",
             "Ngày tính giá": r.costing_date,
             "Sales": r.sales_name,
             "Team": team_text(r.team),

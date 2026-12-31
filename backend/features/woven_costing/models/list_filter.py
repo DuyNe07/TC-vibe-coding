@@ -22,6 +22,7 @@ class CostsheetFilter(BaseValueObject):
     latest_only: bool = True
     below_threshold_only: bool = False
     duplicate_oc_only: bool = False  # BR-176 (2026-12-09)
+    to_adjust_only: bool = False  # BR-244 (2026-12-30)
 
 
 class CostsheetKpis(BaseValueObject):

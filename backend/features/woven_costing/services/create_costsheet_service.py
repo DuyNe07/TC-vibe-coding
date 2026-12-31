@@ -42,7 +42,9 @@ class CreateCostsheetService(BaseService[CreateCostsheetRequest, CostsheetRespon
         data = load_costing_data(code)
         fabric_biz.ensure_exists(data.fabric, code)
         assert data.fabrics is not None  # same row as data.fabric
-        choice = FabricSourceBusiness().choose(data.fabrics, request.sale_form, request.fabric_source)  # BR-231
+        choice = FabricSourceBusiness().choose(
+            data.fabrics, request.sale_form, request.fabric_source, data.standard(request.sale_form)
+        )  # BR-231, BR-241
         workflow = WorkflowBusiness()
         oc_no = workflow.clean_oc(request.oc_no) if request.oc_no.strip() else ""
         if oc_no:
