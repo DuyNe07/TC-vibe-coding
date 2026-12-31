@@ -97,7 +97,7 @@ class JobStore:
             raise InvalidInputError(f"Job '{job.id}' is switched on by each user for themselves.")
         ensure_registered(job.feature_key)
         user = get_current_user()
-        if user is not None and not (user.is_admin and user.can_open_feature(job.feature_key)):
+        if user is not None and not user.can_manage_feature(job.feature_key):
             raise PermissionDeniedError(f"Only an administrator of app '{job.feature_key}' switches its jobs.")
         self._set(job, APP_RUNNER, on, user.username if user else "")
 

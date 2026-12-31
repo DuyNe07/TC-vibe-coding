@@ -234,19 +234,23 @@ def bar_chart(
     stacked: bool = True,
     labels: bool = False,
     height: int = 360,
+    max_categories: int | None = None,
+    colors: Mapping[str, str] | None = None,
     empty_message: str = EMPTY,
 ) -> None:
-    """Bars summed per ``x`` (category). Several series: ``color=<column>`` or ``y=[col1, col2]``."""
+    """Bars summed per ``x`` (category). Several series: ``color=<column>`` or ``y=[col1, col2]``.
+    ``max_categories``: more bars than ``APP_CHART_MAX_CATEGORIES`` for a fixed list, e.g. the 31 days of a month.
+    ``colors``: series -> colour, only when the series are states that already have a colour on the page."""
     long = to_long(rows, x, y, color)
     if long.empty:
         empty_state(empty_message)
         return
-    data, note = prepare_bars(long, x)
+    data, note = prepare_bars(long, x, max_categories)
     show, label_note = show_labels(labels, len(data))
     series = list(dict.fromkeys(data[SERIES]))
     axes = {"x": VALUE, "y": x} if horizontal else {"x": x, "y": VALUE}
     figure = px.bar(
-        data, **axes, color=SERIES, color_discrete_map=color_map(series),
+        data, **axes, color=SERIES, color_discrete_map={**color_map(series), **(colors or {})},
         barmode="relative" if stacked else "group", orientation="h" if horizontal else "v",
         labels={VALUE: y if isinstance(y, str) else "", SERIES: ""}, text_auto=NUMBER if show else False,
     )  # fmt: skip

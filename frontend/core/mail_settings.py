@@ -82,7 +82,7 @@ def render_app_mail_tab(page: "BasePage") -> None:
 
     actor = page.current_user
     apps = {
-        m.key: m for m in get_router().registry.visible_features() if actor is None or actor.can_open_feature(m.key)
+        m.key: m for m in get_router().registry.visible_features() if actor is None or actor.can_manage_feature(m.key)
     }
     if not apps:
         empty_state("Chưa có ứng dụng nào.", icon="🧩")

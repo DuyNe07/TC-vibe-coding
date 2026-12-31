@@ -219,6 +219,8 @@ __marimo__/
 .playwright-mcp
 # ---- TC-vibe-coding runtime folders ----
 data/
+# sample files handed over by users (names, attendance...): personal data, never committed
+data_newapp/
 logs/
 .playwright-mcp/
 .gate-unlock

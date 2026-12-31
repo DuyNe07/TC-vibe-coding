@@ -3,7 +3,7 @@ app: on / off, last run, run now, history) and "Lịch tự động của tôi" 
 switches them on for themselves and sees their own last run)."""
 
 from collections.abc import Callable
-from datetime import datetime, timedelta
+from datetime import timedelta
 from typing import TYPE_CHECKING
 
 import streamlit as st
@@ -12,9 +12,10 @@ from backend.core.base import utc_now
 from backend.core.config import get_settings
 from backend.core.current_user import CurrentUser
 from backend.core.exceptions import AppError
-from backend.core.jobs import APP_RUNNER, Job, JobRun, JobStore, RunStatus, Scheduler, discover_jobs, local_now
+from backend.core.jobs import APP_RUNNER, Job, JobRun, JobStore, RunStatus, Scheduler, discover_jobs
 from backend.core.mail import MailAccountManager
 from frontend.core.components import data_table, empty_state, section_title
+from frontend.core.formatting import format_datetime
 
 if TYPE_CHECKING:
     from frontend.core.base_page import BasePage
@@ -23,19 +24,15 @@ STALE_AFTER = timedelta(hours=6)  # a run still "running" after this was cut off
 HISTORY_ROWS = 200
 
 
-def _when(value: datetime | None) -> str:
-    return value.astimezone(local_now().tzinfo).strftime("%d/%m/%Y %H:%M") if value else "-"
-
-
 def _result(run: JobRun | None) -> str:
     if run is None:
         return "Chưa chạy lần nào"
     if run.status == RunStatus.OK:
-        return f":green[Xong] lúc {_when(run.finished_at)}"
+        return f":green[Xong] lúc {format_datetime(run.finished_at)}"
     if run.status == RunStatus.FAILED:
-        return f":red[Lỗi] lúc {_when(run.finished_at)}: {run.message}"
+        return f":red[Lỗi] lúc {format_datetime(run.finished_at)}: {run.message}"
     cut_off = utc_now() - run.created_at > STALE_AFTER
-    return f":orange[{'Bị ngắt giữa chừng' if cut_off else 'Đang chạy'}] từ {_when(run.created_at)}"
+    return f":orange[{'Bị ngắt giữa chừng' if cut_off else 'Đang chạy'}] từ {format_datetime(run.created_at)}"
 
 
 def _app_titles() -> dict[str, str]:
@@ -130,7 +127,7 @@ def own_jobs_dialog() -> None:
 # ---- admin page: the jobs of each app ----
 def render_jobs_tab(page: "BasePage") -> None:
     actor = page.current_user
-    jobs = [job for job in discover_jobs() if actor is None or actor.can_open_feature(job.feature_key)]
+    jobs = [job for job in discover_jobs() if actor is None or actor.can_manage_feature(job.feature_key)]
     if not jobs:
         empty_state(
             "Chưa có ứng dụng nào có tác vụ tự động.",
@@ -175,7 +172,7 @@ def render_jobs_tab(page: "BasePage") -> None:
     data_table(
         [
             {
-                "Bắt đầu": _when(run.created_at),
+                "Bắt đầu": format_datetime(run.created_at),
                 "Ứng dụng": titles.get(by_id[run.job_id].feature_key, by_id[run.job_id].feature_key),
                 "Tác vụ": by_id[run.job_id].title,
                 "Chạy dưới tên": run.runner or "Ứng dụng",

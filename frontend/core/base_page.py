@@ -61,7 +61,8 @@ class BasePage(ABC):
             show_unexpected_error(exc)
 
     def render_header(self) -> None:
-        """Shared header with breadcrumb. Override only for special pages (e.g. Home)."""
+        """Shared header with breadcrumb. Override only for special pages (e.g. Home).
+        ``self.corner``: right of the title, for one fact about the whole page (``self.corner.caption("...")``)."""
         from frontend.core.router import get_router
 
         router = get_router()
@@ -71,7 +72,7 @@ class BasePage(ABC):
             crumbs.append(manifest.title)
             if manifest.pages and manifest.pages[0] is not type(self):
                 crumbs.append(self.title)
-        page_header(self.title, icon=self.icon, description=self.description, breadcrumbs=crumbs)
+        self.corner = page_header(self.title, icon=self.icon, description=self.description, breadcrumbs=crumbs)
 
     @abstractmethod
     def render(self) -> None:

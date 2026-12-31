@@ -4,7 +4,7 @@ Tab 1 - rights per app: pick an app, tick which screens each user / group may op
 Tab 2 - accounts, tab 3 - groups: a list on the left (one click opens it), the details on the right.
 Tab 4 - the mailbox each app sends e-mail from (frontend/core/mail_settings.py).
 Tab 5 - the scheduled jobs of each app: on / off, last run, run now (frontend/core/job_settings.py).
-Effective rights of a user = personal rights + rights of all their groups. Administrators open everything until a
+Effective rights of a user = personal rights + rights of all their groups + the screens opened for everyone. Administrators open everything until a
 master account exists; then the master ticks the apps of each administrator and only the master manages them.
 """
 
@@ -17,6 +17,7 @@ from pydantic import ValidationError as PydanticValidationError
 from backend.core.access import BUILTIN_USERNAMES, AccessManager, User, UserGroup
 from backend.core.current_user import CurrentUser, in_app, page_permission, role_permission
 from backend.core.exceptions import AppError, InvalidInputError
+from backend.core.profile import EmployeeProfileManager
 from frontend.core.base_page import BasePage
 from frontend.core.components import editable_table, empty_state, section_title, show_error
 from frontend.core.feature_manifest import FeatureManifest
@@ -24,6 +25,7 @@ from frontend.core.job_settings import render_jobs_tab
 from frontend.core.mail_settings import render_app_mail_tab
 
 WHOLE_APP = "Toàn bộ"
+GIVEN = "Đã được mở"
 LONG_LIST = 8  # more items than this: a search box above the list
 
 
@@ -60,7 +62,9 @@ class AdminPage(BasePage):
 
         actor = self.current_user
         apps = {
-            m.key: m for m in get_router().registry.visible_features() if actor is None or actor.can_open_feature(m.key)
+            m.key: m
+            for m in get_router().registry.visible_features()
+            if actor is None or actor.can_manage_feature(m.key)
         }
         if not apps:
             empty_state("Chưa có ứng dụng nào để phân quyền.", icon="🧩")
@@ -94,13 +98,22 @@ class AdminPage(BasePage):
         columns: dict[str, Any] = {
             "Tên đăng nhập": st.column_config.TextColumn(pinned=True),
             "Nhóm": st.column_config.TextColumn(pinned=True),
-            "Có từ nhóm": st.column_config.TextColumn(help="Màn hình mở được nhờ nhóm (không sửa ở đây)"),
+            GIVEN: st.column_config.TextColumn(help="Mở được nhờ nhóm hoặc vì mở cho mọi người (không sửa ở đây)"),
             WHOLE_APP: st.column_config.CheckboxColumn(WHOLE_APP, help="Mọi màn hình của ứng dụng"),
         }
         columns |= {k: st.column_config.CheckboxColumn(p.title, help=p.menu_group or None) for k, p in pages.items()}
         columns |= {k: st.column_config.CheckboxColumn(f"Vai trò {label}", help="Vai trò trong ứng dụng") for k, label in roles.items()}  # fmt: skip
         ticks = [*pages, *roles]
 
+        section_title("Mọi người")
+        everyone = access.everyone_rights()
+        opened = [k for k in pages if k in everyone]
+        # the key names what is stored: when another administrator changes it, this choice starts again from theirs
+        for_all = st.pills(
+            "Màn hình ai cũng mở được", list(pages), format_func=lambda k: pages[k].title, selection_mode="multi",
+            default=opened, key=self.key(f"rights.{app.key}.{version}.everyone.{'+'.join(opened)}"),
+            help="Áp dụng cho mọi tài khoản, kể cả tài khoản tạo sau này. Màn hình không chọn vẫn cấp riêng ở dưới.",
+        )  # fmt: skip
         user_rows: list[dict[str, Any]] = []
         group_rows: list[dict[str, Any]] = []
         # the master also ticks the apps of administrators (they are scoped once a master exists)
@@ -115,8 +128,8 @@ class AdminPage(BasePage):
                         "id": u.id,
                         "Tên đăng nhập": u.username,
                         "Họ tên": u.full_name,
-                        "Có từ nhóm": self._summary(
-                            app, pages, roles, set().union(*(group_rights.get(g, set()) for g in u.group_ids))
+                        GIVEN: self._summary(
+                            app, pages, roles, everyone.union(*(group_rights.get(g, set()) for g in u.group_ids))
                         ),
                         **self._ticks(app.key, pages, roles, u.permissions),
                     }
@@ -124,10 +137,10 @@ class AdminPage(BasePage):
                     if self._found(keyword, u.username, u.full_name)
                 ],
                 key=self.key(f"rights.{app.key}.{version}.users.{keyword}"),
-                columns=["id", "Tên đăng nhập", "Họ tên", "Có từ nhóm", WHOLE_APP, *ticks],
-                column_order=["Tên đăng nhập", "Họ tên", "Có từ nhóm", WHOLE_APP, *ticks],
+                columns=["id", "Tên đăng nhập", "Họ tên", GIVEN, WHOLE_APP, *ticks],
+                column_order=["Tên đăng nhập", "Họ tên", GIVEN, WHOLE_APP, *ticks],
                 column_config=columns,
-                disabled=["Tên đăng nhập", "Họ tên", "Có từ nhóm"],
+                disabled=["Tên đăng nhập", "Họ tên", GIVEN],
             )
         else:
             st.caption("Chưa có người dùng nào ngoài quản trị viên. Thêm ở thẻ 👤 Tài khoản.")
@@ -150,9 +163,10 @@ class AdminPage(BasePage):
                     app.key,
                     self._wanted(app.key, pages, roles, user_rows),
                     self._wanted(app.key, pages, roles, group_rows),
+                    everyone=set(for_all),
                 )
                 self.state.set("rights_version", version + 1)
-                self.state.set("flash", f"Đã lưu quyền {app.title}: {count} người / nhóm thay đổi.")
+                self.state.set("flash", f"Đã lưu quyền {app.title}: {count} mục thay đổi.")
 
             self._run(save, None)
 
@@ -209,6 +223,8 @@ class AdminPage(BasePage):
         actor = self.current_user
         is_master = actor is None or actor.is_master
         # administrators and the master are managed by the master only (an administrator edits their own profile)
+        profiles = EmployeeProfileManager()
+        profile = profiles.of_user(user.id)
         locked = (
             (user.is_admin or user.is_master) and not is_master and (actor is None or actor.username != user.username)
         )
@@ -217,6 +233,12 @@ class AdminPage(BasePage):
             left, right = st.columns(2)
             username = left.text_input("Tên đăng nhập", value=user.username, disabled=builtin)
             full_name = right.text_input("Họ tên", value=user.full_name)
+            left, right = st.columns(2)
+            code = left.text_input(
+                "Mã nhân viên", value=profile.employee_code if profile else "",
+                help="Mỗi mã gắn với một tài khoản. Để trống cả mã và email: người dùng tự điền khi mở ứng dụng cần đến.",
+            )  # fmt: skip
+            email = right.text_input("Email", value=profile.email if profile else "")
             password = st.text_input("Mật khẩu mới", type="password", help="Để trống nếu không đổi mật khẩu.")
             left, right = st.columns(2)
             active = left.toggle("Đang hoạt động", value=user.active, disabled=builtin)
@@ -225,17 +247,20 @@ class AdminPage(BasePage):
                 help="Chỉ tài khoản master cấp hoặc gỡ quyền quản trị.",
             )  # fmt: skip
             group_ids = self._groups_input(groups, user.group_ids)
-            st.caption(self._apps_of(user, groups, any(u.is_master for u in users)))
+            st.caption(self._apps_of(user, groups, access.everyone_rights(), any(u.is_master for u in users)))
             saved = st.form_submit_button("Lưu thay đổi", type="primary", icon=":material/save:", disabled=locked)
         if locked:
             st.caption("Chỉ tài khoản master được sửa hoặc xoá quản trị viên.")
         if saved:
             values = {"username": username.strip(), "full_name": full_name.strip(), "active": active,
                       "is_admin": is_admin, "group_ids": group_ids}  # fmt: skip
-            self._run(
-                lambda: access.save_user(User.model_validate({**user.model_dump(), **values}), password),
-                f"Đã lưu người dùng {username}.",
-            )
+
+            def save() -> None:
+                if (code.strip(), email.strip()) != ((profile.employee_code, profile.email) if profile else ("", "")):
+                    profiles.save_for(user.id, code, email)  # first: a refused code leaves the account unchanged
+                access.save_user(User.model_validate({**user.model_dump(), **values}), password)
+
+            self._run(save, f"Đã lưu người dùng {username}.")
         if (
             not builtin
             and not locked
@@ -398,7 +423,7 @@ class AdminPage(BasePage):
         dialog()
 
     @staticmethod
-    def _apps_of(user: User, groups: list[UserGroup], has_master: bool) -> str:
+    def _apps_of(user: User, groups: list[UserGroup], everyone: frozenset[str], has_master: bool) -> str:
         from frontend.core.router import get_router
 
         if user.is_master:
@@ -406,7 +431,7 @@ class AdminPage(BasePage):
         if user.is_admin and not has_master:
             return "Được mở: mọi ứng dụng (quản trị)."
         rights = {*user.permissions, *(p for g in groups if g.id in user.group_ids for p in g.permissions)}
-        who = CurrentUser(user.username, permissions=frozenset(rights))
+        who = CurrentUser(user.username, permissions=frozenset(rights), for_everyone=everyone)
         opened = []
         for m in get_router().registry.visible_features():
             if who.can_open_feature(m.key):

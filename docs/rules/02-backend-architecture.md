@@ -285,6 +285,10 @@ JSON document in table `<developer>__<feature_key>__item` (created automatically
   `"<feature_key>/<page_slug>"` = one page (landing page without slug: `"<feature_key>/main"`). A user's rights =
   personal keys + keys of all their groups (union). `AccessManager.set_rights_in_app(app_key, users, groups)` replaces
   the rights in ONE app of the given user / group ids and keeps their rights in other apps.
+- **Open for everyone:** `/admin` can open single pages of an app for every account, also accounts created later
+  (`set_rights_in_app(..., everyone={page keys})`, stored in one reserved group row; never a whole app or a role). It
+  lets people OPEN the page; managing an app (rights, mailbox, jobs) asks `CurrentUser.can_manage_feature`,
+  and inside a gateway call an administrator who does not manage the app has `is_admin = False`.
 - Enforcement is automatic: the router registers only the pages the user may open (menu, Home and URLs), and the
   gateway refuses any controller call of a feature the user has no key on. Features write NO permission code.
 - Administrators grant rights on the page "Người dùng & phân quyền", opened by typing the URL `/admin` (it is not in
@@ -296,6 +300,10 @@ JSON document in table `<developer>__<feature_key>__item` (created automatically
 - `self.current_user` (services and pages) is the logged-in `CurrentUser` (`None` in tests): use it to record
   "who did it", never to re-implement access checks. Finer rules (e.g. "Sales only edits its own requests") are
   business rules BR-xx in `business/`, written in the business document.
+- **Who is this account in the company:** `EmployeeProfileManager().own()` (`backend.core.profile`) gives the employee code
+  + e-mail of the logged-in user (`None` = not entered yet). Users enter it once (`save_own`), administrators change it on
+  `/admin`; one code belongs to one account. Table `core__employee_profile`, its own migration chain `core_profile`. Never
+  store employee codes of accounts inside a feature.
 - **Roles inside an app.** When the business document gives actors different rights inside one app ("only Phòng SO
   edits master data", "Xưởng S1 only changes S1 data"), declare the actors as roles in the manifest:
   `roles=(("SO", "Phòng SO"), ("XS1", "Xưởng S1"), ...)`. The administrator ticks them per user / group on `/admin`

@@ -15,4 +15,5 @@ APPS: tuple[tuple[str, str], ...] = (
     ("soteam", "woven_costing"),
     ("thynguyen", "sewing_productivity"),
     ("soteam", "so_tasks"),
+    ("aiteam", "attendance"),
 )

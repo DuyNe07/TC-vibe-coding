@@ -1,0 +1,136 @@
+# Chấm công
+
+| Feature key | `attendance` (= folder name in `backend/features/` and `frontend/features/`) |
+|---|---|
+| Home group (Nhóm trên Trang chủ) | Nhân sự |
+| Icon (Biểu tượng) | 🧵 |
+| Owner (Người phụ trách) | AI Team |
+| Status (Trạng thái) | Implemented |
+| Last updated | 2026-12-31 |
+
+## 1. Goal (Mục tiêu)
+Mỗi kỳ lương HR gửi hai file: giờ bấm vân tay và bảng chấm công tổng hợp. Ứng dụng gộp hai file, lưu lại theo từng
+người từng ngày, để nhân viên tự thấy ngày nào thiếu vân tay, thiếu phép hoặc hụt giờ trước khi HR chốt lương; HR và
+quản lý xem được tổng ngày công theo nhóm và theo người.
+
+## 2. Actors (Người dùng)
+| Actor | Description |
+|---|---|
+| Nhân viên | Xem chấm công của chính mình |
+| Quản lý / HR xem dữ liệu | Xem dữ liệu của tất cả, lọc theo nhóm và người, xuất Excel |
+| HR nhập dữ liệu | Tải hai file lên mỗi kỳ, tải lại sau khi điều chỉnh phép |
+
+Quyền mở từng màn hình do quản trị viên đặt ở `/admin`. "Chấm công của tôi" và "Dữ liệu chấm công" mở cho mọi người (mục
+"Mọi người"); "Nhập dữ liệu" chỉ dành cho quản trị viên, không cấp cho ai khác (chủ app chốt 31/12/2026).
+
+## 3. Glossary (Thuật ngữ)
+| Term | Meaning |
+|---|---|
+| Ngày chốt | Ngày HR chốt số liệu của một file; file chốt sau thay file chốt trước |
+| Ngày công | Đủ giờ của ca = 1. Phép đủ 8 giờ = 1. Nghỉ lễ = 1 |
+| Công HR | "Công hưởng lương" in trong file của HR, quy đổi 8 giờ = 1 công (một ngày văn phòng 9 giờ = 1,125) |
+| Bù phép | Lần trước để trống, lần sau có phép |
+| Hụt phép | Có phép nhưng không đủ giờ của ngày |
+
+## 4. Data (Dữ liệu)
+### 4.1 Bảng công một người trong một kỳ (`Timesheet`)
+Mã nhân viên, kỳ lương, họ tên, đường dẫn đơn vị (khối > phòng > nhóm > tổ), từng ngày (ca, giờ ca, giờ vào, giờ ra, giờ
+máy tính, mã công của HR, ngày chốt của từng nguồn), các lần thay đổi, tổng công HR in trong file.
+### 4.2 Lần tải lên (`ImportBatch`)
+Tên file, loại, ngày chốt, từ ngày – đến ngày, số nhân viên, số ngày mới / điều chỉnh / giữ bản mới hơn, ai tải, lúc nào.
+### 4.3 Hồ sơ nhân viên của tài khoản (khung sườn, `core__employee_profile`)
+Tài khoản, mã nhân viên, email. Dùng chung cho mọi ứng dụng; quản trị viên sửa ở `/admin`, thẻ Tài khoản.
+
+## 5. Input / output files (File nhập / xuất)
+| File | Direction (in/out) | Format | Columns / placeholders |
+|---|---|---|---|
+| Chi tiết vào ra (IN_OUT) | in | .xls, .xlsx | MA NV, HỌ TÊN, NGÀY, CA, BP, GIỜ VÀO, GIỜ RA (giờ ca), GIỜ BẤM VÀO, GIỜ BẤM RA, TỔNG GIỜ THỰC TẾ |
+| Bảng chấm công (CHAM CONG) | in | .xlsx, .xls | Dòng "Từ ngày ... Đến ngày ..."; STT, Mã NV, Họ tên, mỗi ngày một cột `dd/mm`; dòng tên đơn vị thụt lề theo cấp; các cột tổng công |
+| Báo cáo kỳ lương | out | .xlsx | Sheet "Tổng hợp" (mỗi người một dòng), "Chi tiết từng ngày" |
+
+Mã trong bảng chấm công: `X_HC`, `X`, `X_SX`, `X_BX`, `XN` đi làm; `CT` công tác; `Cth` giờ con nhỏ; `CT7` công sáng thứ 7;
+`OT15` / `OT20` / `OT30` (thêm `N` = đêm) tăng ca; `F` phép; `R` việc riêng có lương; `L` lễ; `Ô`, `CÔ`, `HS`, `DS`, `DSTS`,
+`KT` hưởng BHXH; `Ro`, `NK` không lương. Mã chưa biết vẫn hiện nguyên mã.
+
+## 6. Use cases (Nghiệp vụ)
+### UC-01: Kiểm tra file trước khi lưu
+HR kéo một hoặc nhiều file vào hai ô. Ứng dụng tự nhận loại file theo nội dung, cho biết kỳ lương, số nhân viên, số ngày
+mới, số ngày thay đổi so với lần trước và danh sách ngày thay đổi. Chưa lưu gì. File lỗi được nêu tên. Rules: BR-01, BR-02.
+### UC-02: Lưu file chấm công
+Lưu tất cả file hoặc không file nào. Rules: BR-01, BR-02.
+### UC-03: Lịch sử tải lên
+### UC-04: Kiểm tra tài khoản đã có mã nhân viên và email chưa
+### UC-05: Lưu mã nhân viên và email của tôi
+Chỉ hỏi khi tài khoản chưa có. Mã chưa có trong dữ liệu thì hỏi lại một lần rồi mới lưu. Rules: BR-09, BR-10.
+### UC-06: Xem chấm công của tôi
+Mã nhân viên lấy từ tài khoản đang đăng nhập, không nhập được mã của người khác. Rules: BR-03 đến BR-08.
+### UC-07: Xem dữ liệu chấm công theo kỳ và nhóm
+### UC-08: Xem chấm công của một nhân viên
+### UC-09: Tải báo cáo Excel
+
+## 7. Business rules (Quy tắc nghiệp vụ)
+| ID | Rule | Error message shown to user (VI) |
+|---|---|---|
+| BR-01 | Đến hết 15/12/2026: kỳ lương từ ngày 16 tháng trước đến ngày 15. Từ 01/01/2027: từ ngày 1 đến ngày cuối tháng. Các ngày 16/12 – 31/12/2026 là kỳ riêng "Chuyển kỳ cuối 2026". Kỳ được tính từ từng ngày, không theo tên file | |
+| BR-02 | Hai file nói khác nhau về một ngày: dùng file có ngày chốt sau; cùng ngày chốt thì dùng file tải lên sau. Ô trống trong file sau cũng thay ô có dữ liệu trong file trước. File cũ tải lên muộn không ghi đè và màn hình báo có bao nhiêu ngày không được áp dụng. Hai file cùng loại, cùng ngày cuối, tải cùng lúc mà ghi khác nhau thì được cảnh báo. Mỗi lần thay đổi giữ lại nội dung trước và sau, ghi chú "Bù phép", "Rút phép" hoặc "Điều chỉnh" | |
+| BR-03 | Đủ công = đủ giờ của ca: hành chánh 9 giờ, kho / bốc xếp 8,5 giờ, ca sản xuất 8 giờ. Hụt dưới 1 phút không tính; thiếu dưới 30 phút thì không cần xác nhận; từ 30 phút trở lên thì cần xác nhận. Cả hai đều hiện "Thiếu giờ", màu vàng | |
+| BR-04 | Ngày chỉ nghỉ phép: đủ khi có 8 giờ. Ngày vừa làm vừa phép: cộng lại phải đủ giờ của ca. Thiếu thì hiện "Thiếu giờ", ghi chú "Hụt phép" | |
+| BR-05 | Không có vân tay nhưng HR ghi đủ công: "HR bổ sung", màu xanh lá, không cần xác nhận (chủ app chốt 31/12/2026). Chỉ có một lần bấm (hoặc hai lần cách nhau dưới 5 phút) và chưa có công: "Thiếu vân tay", giờ còn thiếu hiện `--:--`. Không có vân tay, không có phép: cũng là "Thiếu vân tay". Ngày chưa có file chi tiết vào ra thì không kết luận gì về vân tay: HR để trống thì hiện "Chưa có công" | |
+| BR-06 | Thứ 7, Chủ nhật để trống không tính là thiếu. Người làm ca 12 giờ (`S_MT`, `D_MT`, `T7CN*`) nghỉ luân phiên: ngày để trống là ngày nghỉ, ngày có bấm vân tay hoặc có công vẫn kiểm tra như thường | |
+| BR-07 | Khi chưa có bảng chấm công của HR: tạm tính theo giờ của máy và báo là đang tạm tính | |
+| BR-08 | Từ 5 ngày làm việc trống liên tục trước ngày đầu tiên hoặc sau ngày cuối cùng có chấm công: không tính là thiếu (mới vào, đã nghỉ) | |
+| BR-09 | Một mã nhân viên gắn với một tài khoản. Người dùng tự nhập một lần, sau đó chỉ quản trị viên sửa | Mã nhân viên ... đã gắn với một tài khoản khác. |
+| BR-10 | Mọi chữ trong họ tên nhân viên phải có trong họ tên của tài khoản (không phân biệt dấu; tài khoản chỉ ghi hai chữ thì so họ và tên gọi). Tài khoản chưa có họ tên phải nhờ quản trị viên gắn mã. Mã nhập khi chưa có dữ liệu được kiểm tra lại lúc xem. Quản trị viên không bị kiểm tra | Mã này thuộc về một nhân viên khác tên với tài khoản của bạn. Hãy kiểm tra lại mã, hoặc nhờ quản trị viên gắn mã giúp. |
+
+## 8. Screens (Màn hình)
+### Giao diện đã chốt (UI concept)
+Mỗi ngày là một ô tô màu: xanh lá = đủ công, vàng = thiếu giờ, đỏ = thiếu vân tay, xanh lam nhạt = nghỉ phép, tím nhạt =
+nghỉ lễ, xám = ngày nghỉ. Trong ô chỉ có ngày, giờ vào – ra và tên trạng thái khi cần; không có câu giải thích. Phía trên lịch
+là chú thích màu kèm số ngày. Tuần xếp bảy cột như thẻ chấm công, giờ vào và giờ ra cỡ lớn. Góc trên bên phải ghi ngày cập
+nhật dữ liệu lần cuối = ngày HR chốt số liệu mới nhất đã lưu (không phải ngày tải file lên), chung cho mọi người. Cột ghi chú chỉ có vài từ ("Bù phép", "Rút phép", "Hụt phép"); nội dung trước và
+sau của một lần điều chỉnh nằm ở thẻ Điều chỉnh của màn hình Dữ liệu chấm công.
+
+### Screen 1: Chấm công của tôi (landing page)
+- Hộp nhập mã nhân viên + email, tự mở khi tài khoản chưa có; lưu xong báo thành công.
+- Chọn kỳ lương; câu kết luận ("Còn 3 ngày cần xác nhận với HR"); ngày công, ngày phép, giờ thiếu, tăng ca.
+- Thẻ Lịch chấm công (cả kỳ / từng tuần), Báo cáo (nhận xét, giờ công mỗi ngày, đến sớm hay trễ, so với kỳ trước), Từng ngày.
+### Screen 2: Dữ liệu chấm công
+- Lọc kỳ, nhóm, người. Danh sách (tick một dòng để mở lịch của người đó, xuất Excel), Biểu đồ, Điều chỉnh.
+### Screen 3: Nhập dữ liệu
+- Hai ô tải file, ngày chốt (có thể để trống), Kiểm tra file, Lưu vào hệ thống, danh sách đã tải lên.
+
+## 9. Acceptance criteria (Tiêu chí nghiệm thu)
+- [x] AC-01: Tải cặp file tháng 10 và tháng 12/2026, mỗi ngày đúng giờ và mã công của file.
+- [x] AC-02: Tải lại cùng file: không ngày nào thay đổi.
+- [x] AC-03: File lần 2 có phép ở ngày lần 1 để trống: ngày đó thành nghỉ phép và có ghi chú "Bù phép".
+- [x] AC-04: Ngày 16/12 – 31/12/2026 và ngày 01/01/2027 nằm ở đúng kỳ.
+- [x] AC-05: Tài khoản đã có mã và email không bị hỏi lại; không xem được dữ liệu của mã khác.
+
+## 10. Open questions (Câu hỏi mở)
+- Giả định (triển khai): file của HR chạy từ ngày 16 đến ngày 15, nên kỳ 2026 dùng 16 → 15 (không phải 15 → 15).
+- Giả định (triển khai): kỳ từ 2027 đến hết ngày cuối tháng (28 đến 31), không dừng ở ngày 30.
+- Giả định (triển khai): 16/12 – 31/12/2026 là kỳ riêng; HR quyết định trả lương phần này vào tháng nào.
+- Giả định (triển khai): ngày không có vân tay mà HR ghi `9,X_HC` là công được bổ sung, không phải phép (phép có mã `F`, 8 giờ).
+- Giả định (triển khai): thứ 7 để trống của ca sản xuất không báo thiếu, vì file không nói thứ 7 nào phải đi làm.
+- Chưa làm: email tự động nhắc thiếu vân tay. Email của từng người đã được lưu sẵn cho việc này.
+
+## 11. Implementation map (filled by the AI)
+| Spec item | Code |
+|---|---|
+| UC-01 | `AttendanceController.preview_import()` -> `services/preview_import_service.py` |
+| UC-02 | `commit_import()` -> `services/commit_import_service.py` |
+| UC-03 | `list_imports()` -> `services/list_imports_service.py` |
+| UC-04, UC-05 | `get_my_profile()`, `save_my_profile()` -> `services/*_my_profile_service.py`, `backend/core/profile/` |
+| UC-06 | `get_my_timesheet()` -> `services/get_my_timesheet_service.py` |
+| UC-07 | `get_overview()` -> `services/get_overview_service.py` |
+| UC-08 | `get_person_timesheet()` -> `services/get_person_timesheet_service.py` |
+| UC-09 | `export_overview()` -> `services/export_overview_service.py` |
+| BR-01 | `business/pay_period_business.py` |
+| BR-02 | `business/merge_business.py` |
+| BR-03 – BR-07 | `business/day_business.py` |
+| BR-08 | `business/period_business.py` |
+| BR-09 | `backend/core/profile/employee_profile.py` |
+| BR-10 | `business/profile_rules.py::OwnCodeRule` |
+| Đọc file | `builders/file_builder.py`, `punch_file_builder.py`, `summary_file_builder.py` |
+| Screen 1, 2, 3 | `frontend/features/attendance/pages/my_page.py`, `data_page.py`, `import_page.py` |
+| Lịch tô màu | `frontend/core/components/day_calendar.py`, `frontend/features/attendance/components/day_marks.py` |
