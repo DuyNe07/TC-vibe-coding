@@ -199,3 +199,15 @@ def test_a_wrong_kind_of_workbook_is_refused() -> None:
 
     preview = PreviewImportService().handle(ImportFilesRequest(files=[_file("gia.xlsx", [["Mã", "Giá"], ["A", 1]])]))
     assert "không phải file chi tiết vào ra" in preview.files[0].error
+
+
+def test_the_date_shown_is_the_closing_date_of_hr_not_the_day_of_the_upload() -> None:
+    def shown() -> set[date | None]:
+        found = GetPersonTimesheetService().handle(PersonTimesheetRequest(employee_code=CODE))
+        return {found.data_date, GetOverviewService().handle(OverviewRequest()).data_date}
+
+    save(summary_file({CODE: [[FULL] * 5]}))
+    assert shown() == {FIRST + timedelta(days=4)}, "nothing entered: the last day in the file"
+    save(summary_file({CODE: [[FULL] * 5]}), data_date=date(2026, 12, 15))
+    save(summary_file({CODE: [["", FULL, FULL, FULL, FULL]]}), data_date=date(2026, 12, 7))
+    assert shown() == {date(2026, 12, 15)}, "an older file loaded late does not turn the date back"

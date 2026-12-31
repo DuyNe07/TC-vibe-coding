@@ -98,7 +98,6 @@ def test_my_timesheet_is_mine(data, login) -> None:
     assert view.employee_code == "00002"
     assert view.headline == "Còn 1 ngày cần xác nhận với HR"
     assert (view.days[0].label, view.days[0].time_in, view.days[0].time_out) == ("Thiếu vân tay", "07:40", "--:--")
-    assert found.updated_at == GetOverviewService().handle(OverviewRequest()).updated_at is not None, "one date for all"
 
 
 def test_overview_filters_by_unit(data) -> None:

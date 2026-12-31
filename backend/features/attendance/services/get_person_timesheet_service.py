@@ -27,5 +27,5 @@ class GetPersonTimesheetService(BaseService[PersonTimesheetRequest, PersonTimesh
         days = [DayBuilder(d, [self.rules.day_rules.change_entries(c) for c in d.changes]).build() for d in result.days]
         self.logger.info("Timesheet of %s, period %s", code, period.key)
         return PersonTimesheetResponse(
-            person=PersonViewBuilder(period, result, days, history).build(), updated_at=self.batches.last_upload()
+            person=PersonViewBuilder(period, result, days, history).build(), data_date=self.batches.last_data_date()
         )
