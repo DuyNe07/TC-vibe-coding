@@ -11,6 +11,7 @@ from backend.features.woven_costing.dto.costsheet_dto import (
     FabricSourceCompareResponse,
 )
 from backend.features.woven_costing.dto.fabric_dto import SourceSpecRowDTO, SourceYarnRowDTO
+from backend.features.woven_costing.dto.standard_dto import SourceStatusRequest
 from frontend.core.base_page import BasePage
 from frontend.features.woven_costing.components.costsheet_request import build_input_request
 from frontend.features.woven_costing.components.dialogs import ActionResult, confirm_dialog
@@ -36,9 +37,11 @@ def source_line(page: BasePage, w: CostsheetResponse, key: str) -> None:
         return
     with st.container(horizontal=True, gap="small", vertical_alignment="center"):
         source_badge(w.fabric.source)
-        if w.other_fabric_source is not None and st.button(
-            f"Đổi sang {text(w.other_fabric_source)}", icon=":material/swap_horiz:", key=key
-        ):
+        if w.standard_source is not None and w.standard_source == w.fabric.source:
+            st.badge("Nguồn chuẩn", color="blue", icon=":material/task_alt:")  # BR-241 (2026-12-30)
+        follow = w.standard_source is not None and w.standard_source == w.other_fabric_source
+        label = "Cập nhật theo nguồn chuẩn" if follow else f"Đổi sang {text(w.other_fabric_source)}"
+        if w.other_fabric_source is not None and st.button(label, icon=":material/swap_horiz:", key=key):
             page.state.set(CHANGE_SOURCE, True)
 
 
@@ -47,6 +50,19 @@ def source_notes(w: CostsheetResponse) -> None:
     for note in (w.fabric_source_note, w.fabric_source_reminder):
         if note:
             st.warning(note, icon="⚠️")
+
+
+def standard_note(feature: WovenCostingController, w: CostsheetResponse) -> None:
+    """BR-241 c, d (2026-12-30): undecided code with the cost of both sources, or a draft not on the standard source;
+    the approver sees it too. Numbers of the saved costsheet."""
+    if not w.id or w.fabric is None:
+        return
+    seen = attempt(lambda: feature.get_source_status(SourceStatusRequest(costsheet_id=str(w.id))))
+    if seen is not None and seen.note:
+        st.warning(seen.note, icon="🟡")
+        if seen.costs:
+            gps = ", ".join(f"{text(c.source)} {pct_text(c.gp_pct)}" for c in seen.costs if c.calculated)
+            st.caption(f"GP% theo từng nguồn: {gps}. Tính theo lần lưu gần nhất; SO / PD chốt ở trang Dữ liệu mã vải.")
 
 
 def compare_specs(rows: Sequence[SourceSpecRowDTO]) -> None:

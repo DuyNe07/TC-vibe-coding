@@ -13,7 +13,7 @@ from backend.features.woven_costing.business.workflow_business import WorkflowBu
 from backend.features.woven_costing.dto.costsheet_import_dto import CostsheetFileRequest, CostsheetImportResponse
 from backend.features.woven_costing.exceptions import WovenFileError
 from backend.features.woven_costing.models.costsheet import CostsheetHistory
-from backend.features.woven_costing.models.costsheet_import import CostsheetImport
+from backend.features.woven_costing.models.costsheet_import import CostsheetImport, HeaderChoice
 from backend.features.woven_costing.models.enums import HistoryAction
 from backend.features.woven_costing.repositories.costing_data import load_costing_data
 from backend.features.woven_costing.repositories.costsheet_import_repository import CostsheetImportRepository
@@ -39,15 +39,18 @@ class CreateCostsheetFromExcelService(BaseService[CostsheetFileRequest, Costshee
         user = self.current_user
         access.ensure_use_case(user, "UC-70")
         team = access.ensure_team(user)
-        business = CostsheetImportBusiness()
+        business = CostsheetImportBusiness(draft=request.as_draft)
         grid = CostsheetExcelReaderBuilder(request.file, request.sheet_name).build()
         imported, errors = business.read(grid)
         data = load_costing_data(FabricBusiness().clean_code(imported.header.tcfno)[0])
         customers = CustomerRepository().list_all()
         outcome = business.prepare(imported, data, [c.name for c in customers if c.active], reference_rows(),
                                    (access.username(user), access.display_name(user), team),
-                                   request.price_type, self.today, request.customer_name)  # fmt: skip
+                                   request.price_type, self.today, request.customer_name,
+                                   HeaderChoice(**request.choice.model_dump()))  # fmt: skip
         problems = list(dict.fromkeys(errors + outcome.errors))
+        if outcome.needs and not problems:  # BR-242 (2026-12-30)
+            raise WovenFileError(f"Vui lòng chọn {business.needs_text(outcome.needs)} trước khi tạo phiếu.")
         if problems or outcome.sheet is None:
             raise WovenFileError("File chưa tạo được phiếu:\n- " + "\n- ".join(problems))
         if not outcome.sheet.customer_name:
@@ -82,5 +85,7 @@ class CreateCostsheetFromExcelService(BaseService[CostsheetFileRequest, Costshee
             "UC-70 created %s from %s (%s anomalies)", number, request.file.filename, len(outcome.anomalies)
         )
         message = f"Đã tạo costsheet {number} (Nháp) từ file {request.file.filename}."
+        if sheet.to_adjust:
+            message += f" Còn {len(sheet.to_adjust)} mục cần điều chỉnh."
         return CostsheetImportResponseBuilder(request.file.filename, outcome, request.price_type, message,
                                               sheet.id, number, grid).build()  # fmt: skip

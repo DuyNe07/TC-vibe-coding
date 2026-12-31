@@ -49,7 +49,7 @@ class ChangeFabricSourceService(BaseService[ChangeFabricSourceRequest, Costsheet
         wanted = None
         if typed is not None:  # the cells typed and not saved yet count
             if data.fabrics is not None and code != sheet.tcfno:
-                sheet = business.use_fabric(sheet, data.fabrics, typed.sale_form)
+                sheet = business.use_fabric(sheet, data.fabrics, typed.sale_form, standard=data.standard(typed.sale_form))
                 typed = typed.model_copy(update={"yarn_lines": []})
             sheet = CostsheetInputBuilder(sheet, typed, self.today, typed.confirm_yarn_prices).build()
             wanted = {o.code: o.used_value for o in typed.parameter_overrides}

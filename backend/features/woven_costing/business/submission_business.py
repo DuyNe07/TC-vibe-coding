@@ -40,6 +40,19 @@ class CompleteDataRule(BaseBusinessRule[Check]):
         return f"Chưa đủ dữ liệu để gửi duyệt: {', '.join(target.items)}."
 
 
+class AdjustedRule(BaseBusinessRule[int]):
+    """BR-243 (2026-12-30): target = items of the sales file still to adjust."""
+
+    code = "BR-243"
+    message = "Phiếu còn mục cần điều chỉnh. Vui lòng xử lý hết trước khi gửi duyệt."
+
+    def is_satisfied_by(self, target: int) -> bool:
+        return target == 0
+
+    def describe_violation(self, target: int) -> str:
+        return f"Còn {target} mục cần điều chỉnh. Vui lòng xử lý hết trước khi gửi duyệt."
+
+
 class DyeingDataRule(BaseBusinessRule[Check]):
     code = "BR-43"
     message = "Thiếu dữ liệu nhuộm."
@@ -156,6 +169,9 @@ class SubmissionBusiness(BaseBusiness[Check]):
     def submit_errors(self, sheet: Costsheet, today: date, holidays: set[date], valid_days: int) -> list[str]:
         """UC-20 step 2: every blocking message (BR-42, BR-43, BR-44, BR-14, BR-29 and the calculation errors)."""
         errors: list[str] = []
+        open_items = AdjustedRule().evaluate(len(sheet.to_adjust))
+        if open_items is not None:
+            errors.append(open_items.message)
         for rule, items in (
             (CompleteDataRule(), self.missing_data(sheet)),
             (DyeingDataRule(), self.missing_dyeing(sheet)),

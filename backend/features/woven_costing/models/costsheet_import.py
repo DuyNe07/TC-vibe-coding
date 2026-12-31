@@ -10,6 +10,7 @@ from typing import Any
 from pydantic import Field
 
 from backend.core.base import BaseEntity, BaseValueObject
+from backend.features.woven_costing.models.adjustment import AdjustItem
 from backend.features.woven_costing.models.costsheet import Costsheet
 from backend.features.woven_costing.models.costsheet_input import (
     HcmDyeingInput,
@@ -17,7 +18,7 @@ from backend.features.woven_costing.models.costsheet_input import (
     TcdnDyeingInput,
     WeavingInput,
 )
-from backend.features.woven_costing.models.enums import DyePlant, PriceType, YarnDirection
+from backend.features.woven_costing.models.enums import DyePlant, PriceType, YarnDirection, YarnPairStatus
 
 
 class ExcelGrid(BaseValueObject):
@@ -116,6 +117,25 @@ class Anomaly(BaseValueObject):
     app_value: str = ""
 
 
+class HeaderChoice(BaseValueObject):
+    """BR-242, BR-245 (2026-12-30): what sales chose on the upload box; empty = as in the file."""
+
+    market: str = ""
+    order_type: str = ""
+    sale_form: str = ""
+    order_meters: Decimal | None = None
+
+
+class NameSuggestion(BaseValueObject):
+    """BR-236: a yarn of the file and a yarn of the code with the same counts, maybe one yarn."""
+
+    direction: YarnDirection
+    file_name: str
+    app_name: str
+    status: YarnPairStatus | None = None  # already sent to SO
+    reason: str = ""
+
+
 class ImportOutcome(BaseValueObject):
     """UC-69 / UC-70: the file checked (``errors`` -> no costsheet) or the draft costsheet calculated."""
 
@@ -125,6 +145,9 @@ class ImportOutcome(BaseValueObject):
     compare: list[CompareRow] = Field(default_factory=list)
     anomalies: list[Anomaly] = Field(default_factory=list)
     customer_missing: bool = False  # BR-161 (2026-12-08): the file customer cannot be used -> sales choose one
+    needs: list[str] = Field(default_factory=list)  # BR-242: header fields sales must choose first
+    adjustments: list[AdjustItem] = Field(default_factory=list)  # 4.45
+    suggestions: list[NameSuggestion] = Field(default_factory=list)
 
 
 class CostsheetImport(BaseEntity):

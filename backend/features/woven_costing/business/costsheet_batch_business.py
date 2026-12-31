@@ -47,6 +47,17 @@ class CostsheetBatchBusiness(BaseBusiness[int]):
         return BatchFileStatus.READY
 
     @staticmethod
+    def draft_status(status: BatchFileStatus, needs: int, items: int) -> BatchFileStatus:
+        """BR-244 (2026-12-30): refused, then something to choose, then a draft to adjust, then ready."""
+        if status == BatchFileStatus.ERROR:
+            return BatchFileStatus.REFUSED
+        if status == BatchFileStatus.NEED_SHEET:
+            return status
+        if needs:
+            return BatchFileStatus.NEED_HEADER
+        return BatchFileStatus.TO_ADJUST if status == BatchFileStatus.READY and items else status
+
+    @staticmethod
     def error_text(errors: Sequence[str]) -> str:
         """BR-184: the first error of the file + "và <k> lỗi khác" (all errors show when the row is opened)."""
         if not errors:
@@ -75,12 +86,14 @@ class CostsheetBatchBusiness(BaseBusiness[int]):
     @staticmethod
     def ticked_by_default(status: BatchFileStatus, note: str) -> bool:
         """BR-186 / BR-187: ready files are ticked, except the duplicates (sales tick them when they want)."""
-        return status == BatchFileStatus.READY and not note
+        return status in (BatchFileStatus.READY, BatchFileStatus.TO_ADJUST) and not note
 
     @staticmethod
-    def created_message(created: int, failed: int) -> str:
-        """BR-187."""
+    def created_message(created: int, failed: int, to_adjust: int = 0) -> str:
+        """BR-187, BR-244."""
         message = f"Đã tạo {created} costsheet nháp từ {created} file."
+        if to_adjust:
+            message = f"Đã tạo {created} costsheet nháp: {created - to_adjust} sẵn sàng, {to_adjust} cần điều chỉnh."
         if failed:
             message += f" {failed} file không tạo được: xem cột Lý do."
         return message

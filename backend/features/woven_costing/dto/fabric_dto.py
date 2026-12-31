@@ -6,7 +6,13 @@ from decimal import Decimal
 from pydantic import Field
 
 from backend.core.base import BaseDTO, BaseRequestDTO, BaseResponseDTO, UploadedFileDTO
-from backend.features.woven_costing.models.enums import FabricSource, ImportResult, YarnDirection, YarnKind
+from backend.features.woven_costing.models.enums import (
+    FabricSource,
+    ImportResult,
+    StandardStatus,
+    YarnDirection,
+    YarnKind,
+)
 
 
 class PreviewFabricImportRequest(BaseRequestDTO):
@@ -121,6 +127,8 @@ class SearchFabricsRequest(BaseRequestDTO):
     missing_yarn_only: bool = False
     both_sources_only: bool = False  # Screen 4 (2026-12-30)
     wfx_missing_only: bool = False
+    standard_status: StandardStatus | None = None  # UC-118 (2026-12-30)
+    different_yarns_only: bool = False  # BR-238
     selected_tcfno: str | None = None
 
 
@@ -139,6 +147,20 @@ class FabricRowDTO(BaseDTO):
     warping_loss_rate: Decimal | None = None
     created_date: date | None = None
     updated_at: datetime | None = None
+    # UC-118 (2026-12-30): empty for a code with one source
+    standard: FabricSource | None = None
+    standard_status: StandardStatus | None = None
+    gap_pct: Decimal | None = None
+    decided_by_name: str = ""
+    decided_at: datetime | None = None
+    choice_id: str = ""
+
+
+class StandardHistoryDTO(BaseDTO):
+    source: FabricSource
+    decided_by_name: str = ""
+    decided_at: datetime | None = None
+    reason: str = ""
 
 
 class FabricDetailDTO(FabricSpecsDTO):
@@ -187,6 +209,8 @@ class SearchFabricsResponse(BaseResponseDTO):
     details: list[FabricDetailDTO] = Field(default_factory=list)  # one per source, WFX first (BR-230)
     source_specs: list[SourceSpecRowDTO] = Field(default_factory=list)  # WFX and Peace side by side
     source_yarns: list[SourceYarnRowDTO] = Field(default_factory=list)
+    open_count: int = 0  # codes of the whole list nobody decided yet
+    standard_history: list[StandardHistoryDTO] = Field(default_factory=list)
     not_loaded: list[FabricSource] = Field(default_factory=list)  # sources without a file saved since 2026-12-30
 
 

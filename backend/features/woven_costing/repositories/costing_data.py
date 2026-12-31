@@ -17,6 +17,11 @@ from backend.features.woven_costing.repositories.master_repository import (
     HolidayRepository,
 )
 from backend.features.woven_costing.repositories.norm_repository import NormSetRepository, ParameterSetRepository
+from backend.features.woven_costing.repositories.standard_repository import (
+    StandardSourceRepository,
+    YarnNameRepository,
+    load_standard,
+)
 
 
 def load_costing_data(tcfno: str) -> CostingData:
@@ -30,6 +35,8 @@ def load_costing_data(tcfno: str) -> CostingData:
         factors=[f for f in FabricFactorRepository().list_with_seed() if f.tcfno == tcfno],
         customer_factors=CustomerFactorRepository().with_names(),
         holidays=HolidayRepository().list_all(),
+        standard_choice=StandardSourceRepository().current(tcfno) if fabrics and fabrics.has_both else None,
+        yarn_pairs=YarnNameRepository().list_all(),
     )
 
 
@@ -43,6 +50,7 @@ def load_costsheet_view(sheet: Costsheet) -> CostsheetView:
         defaults=params.values if params else ParameterValues(),
         fabric_source=fabrics.base.source if fabrics else None,
         fabrics=fabrics,
+        standard=load_standard(fabrics, sheet.sale_form),
         oc_closed_on=_oc_closed_on(sheet),
     )
 

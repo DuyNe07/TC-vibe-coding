@@ -45,7 +45,7 @@ class SaveDraftService(BaseService[CostsheetInputRequest, CostsheetResponse]):
         data = load_costing_data(code)
         typed = request
         if data.fabrics is not None and code != sheet.tcfno:
-            sheet = business.use_fabric(sheet, data.fabrics, request.sale_form)  # BR-231
+            sheet = business.use_fabric(sheet, data.fabrics, request.sale_form, standard=data.standard(request.sale_form))  # BR-231
             typed = request.model_copy(update={"yarn_lines": []})
         sheet = CostsheetInputBuilder(sheet, typed, self.today, request.confirm_yarn_prices).build()
         names = [c.name for c in CustomerRepository().list_all()]
