@@ -20,7 +20,8 @@ quản lý xem được tổng ngày công theo nhóm và theo người.
 | Quản lý / HR xem dữ liệu | Xem dữ liệu của tất cả, lọc theo nhóm và người, xuất Excel |
 | HR nhập dữ liệu | Tải hai file lên mỗi kỳ, tải lại sau khi điều chỉnh phép |
 
-Quyền mở từng màn hình do quản trị viên tick ở `/admin`. Nhân viên thường chỉ tick màn hình "Chấm công của tôi".
+Quyền mở từng màn hình do quản trị viên đặt ở `/admin`. "Chấm công của tôi" và "Dữ liệu chấm công" mở cho mọi người (mục
+"Mọi người"); "Nhập dữ liệu" chỉ dành cho quản trị viên, không cấp cho ai khác (chủ app chốt 31/12/2026).
 
 ## 3. Glossary (Thuật ngữ)
 | Term | Meaning |

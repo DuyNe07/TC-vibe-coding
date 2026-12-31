@@ -88,7 +88,7 @@ class Scheduler:
         user = get_current_user()
         if user is not None:
             own = runner != APP_RUNNER and runner == user.username.lower() and self.store.may_run_as(job, user)
-            admin = runner == APP_RUNNER and user.is_admin and user.can_open_feature(job.feature_key)
+            admin = runner == APP_RUNNER and user.can_manage_feature(job.feature_key)
             if not (own or admin):
                 raise PermissionDeniedError(f"User '{user.username}' may not run job '{job.id}' by hand.")
         run = self.store.claim(job, runner, MANUAL_SLOT)
