@@ -36,6 +36,7 @@ class BasePage(ABC):
     slug: ClassVar[str] = ""
     description: ClassVar[str] = ""
     menu_group: ClassVar[str] = ""  # group label in the app's sidebar menu (e.g. "Sales", "Phòng SO"); "" = none
+    private: ClassVar[bool] = False  # stays with the people it is ticked for when administrators make the app public
 
     def __init_subclass__(cls, **kwargs: object) -> None:
         super().__init_subclass__(**kwargs)

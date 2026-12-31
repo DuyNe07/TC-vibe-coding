@@ -1,7 +1,9 @@
-"""UC-02: read the files and store them. All files or none."""
+"""UC-02: read the files and store them, and tell the other apps who works here. All files or none."""
 
 from backend.core.base import BaseService, utc_now
+from backend.core.people import EmployeeDirectory
 from backend.features.attendance.builders.change_builder import ChangeBuilder
+from backend.features.attendance.builders.employee_builder import employees_of
 from backend.features.attendance.builders.file_builder import AttendanceFileBuilder
 from backend.features.attendance.builders.import_result_builder import FileResultBuilder, ImportResultBuilder
 from backend.features.attendance.business.day_business import DayBusiness
@@ -37,6 +39,8 @@ class CommitImportService(BaseService[ImportFilesRequest, ImportFilesResponse]):
             )
             for s in steps
         )  # fmt: skip
+        codes = {s.employee_code for s in sheets.values()}
+        EmployeeDirectory().publish(employees_of(self.timesheets.of_employee(c) for c in codes))  # for every app
         changes = [
             ChangeBuilder(c.employee_code, c.name, c.change, *self.days.change_entries(c.change)).build()
             for s in steps for c in s.result.changed

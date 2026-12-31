@@ -226,6 +226,10 @@ class AccessManager:
         row = self.groups.get(EVERYONE_ID)
         return frozenset(row.permissions) if row else frozenset()
 
+    def public_apps(self) -> frozenset[str]:
+        """Apps with a page opened for every account; the others are private (opened by ticks only)."""
+        return frozenset(p.split("/")[0] for p in self.everyone_rights())
+
     def save_user(self, user: User, new_password: str = "") -> User:
         self._require_admin()
         with exclusive_on(UserRepository):  # the user name is checked, then written
@@ -245,6 +249,9 @@ class AccessManager:
             user.password_hash = hash_password(new_password)
         if not user.password_hash:
             raise InvalidInputError("A password is required for a new user.")
+        if stored is not None and stored.username.lower() != user.username.lower():
+            # mailboxes, sessions, jobs and app data are kept under the user name: nobody signs up with the old one
+            self.users.delete(self.users.add(User(username=stored.username, active=False)).id)
         self.logger.info("User %s saved (admin=%s, groups=%s)", user.username, user.is_admin, len(user.group_ids))
         return self.users.save(user)
 

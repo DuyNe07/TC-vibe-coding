@@ -44,6 +44,7 @@ def chains() -> list[Chain]:
         Chain("core_mail", _ENV_DIR.parent / "mail" / "migrations", "core__mail_alembic_version"),
         Chain("core_jobs", _ENV_DIR.parent / "jobs" / "migrations", "core__jobs_alembic_version"),
         Chain("core_profile", _ENV_DIR.parent / "profile" / "migrations", "core__profile_alembic_version"),
+        Chain("core_people", _ENV_DIR.parent / "people" / "migrations", "core__people_alembic_version"),
     ]
     for folder in sorted(_FEATURES.glob("*/migrations")):
         if any(p.name != "__init__.py" for p in folder.glob("*.py")):

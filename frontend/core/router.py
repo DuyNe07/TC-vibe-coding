@@ -66,13 +66,6 @@ class Router:
         extra = [self.admin] if self.admin else []
         return st.navigation([self._root, self.home, *extra, *(e.page for e in self._entries)], position="hidden")
 
-    def groups(self) -> dict[str, list[FeatureManifest]]:
-        """Home / sidebar sections with the features the user can open."""
-        grouped: dict[str, list[FeatureManifest]] = {}
-        for manifest in self.features:
-            grouped.setdefault(manifest.group, []).append(manifest)
-        return grouped
-
     def feature_of(self, page: StreamlitPage | None) -> FeatureManifest | None:
         """The app a page belongs to (None for Home and the admin page)."""
         path = page.url_path if page is not None else None

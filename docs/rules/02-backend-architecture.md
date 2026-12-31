@@ -285,7 +285,8 @@ JSON document in table `<developer>__<feature_key>__item` (created automatically
   `"<feature_key>/<page_slug>"` = one page (landing page without slug: `"<feature_key>/main"`). A user's rights =
   personal keys + keys of all their groups (union). `AccessManager.set_rights_in_app(app_key, users, groups)` replaces
   the rights in ONE app of the given user / group ids and keeps their rights in other apps.
-- **Open for everyone:** `/admin` can open single pages of an app for every account, also accounts created later
+- **Public and private apps:** administrators set each app on `/admin`. Private (default) = only the people and groups
+  ticked. Public = the chosen pages open for every account, also accounts created later
   (`set_rights_in_app(..., everyone={page keys})`, stored in one reserved group row; never a whole app or a role). It
   lets people OPEN the page; managing an app (rights, mailbox, jobs) asks `CurrentUser.can_manage_feature`,
   and inside a gateway call an administrator who does not manage the app has `is_admin = False`.
@@ -300,10 +301,24 @@ JSON document in table `<developer>__<feature_key>__item` (created automatically
 - `self.current_user` (services and pages) is the logged-in `CurrentUser` (`None` in tests): use it to record
   "who did it", never to re-implement access checks. Finer rules (e.g. "Sales only edits its own requests") are
   business rules BR-xx in `business/`, written in the business document.
+- **Sign-up:** the login screen has a tab "Đăng ký" (full name, employee code, company e-mail, password; the user name is
+  the part before `@`). `sign_up()` (`backend/core/profile/sign_up.py`) makes an ordinary account that opens what
+  `/admin` opened for everyone. Allowed domains: `APP_SIGNUP_EMAIL_DOMAINS` (empty = no sign-up). The address is not
+  proven by a mail. A code the employee directory lists under another name is refused.
+  A new account lands in the app whose manifest says `start_here=True`. A user name an administrator deleted or renamed
+  cannot be signed up again (mailboxes, sessions and app data are kept under the name).
 - **Who is this account in the company:** `EmployeeProfileManager().own()` (`backend.core.profile`) gives the employee code
-  + e-mail of the logged-in user (`None` = not entered yet). Users enter it once (`save_own`), administrators change it on
-  `/admin`; one code belongs to one account. Table `core__employee_profile`, its own migration chain `core_profile`. Never
-  store employee codes of accounts inside a feature.
+  + e-mail of the logged-in user (`None` = not entered yet). Users enter it once (`save_own`) and may correct it only
+  while it is unverified (`save_own(correct=True)`); afterwards administrators change it on `/admin`; one code
+  belongs to one account. Table `core__employee_profile`, its own migration chain `core_profile`. Never store employee
+  codes of accounts inside a feature.
+- **Employee directory (shared by every app):** `backend.core.people`, table `core__employee`: code, name, unit. An app
+  that loads an HR file publishes the people in it: `EmployeeDirectory().publish(Employee(...) ...)`; an older file never
+  replaces a newer one. `current_employee()` (`backend.core.profile`) gives the logged-in user as an `Employee`, or
+  `None` while the account is not identified: code verified, or listed in the directory under the name of the account.
+  It is worked out on every read, so a new HR file identifies waiting accounts at once. `/admin`, tab "Nhân sự", shows
+  who has an account and which accounts do not match. The identity is what the user typed at sign-up: use it to show
+  people their own things, NEVER to grant a role or open somebody else's data because of the unit.
 - **Roles inside an app.** When the business document gives actors different rights inside one app ("only Phòng SO
   edits master data", "Xưởng S1 only changes S1 data"), declare the actors as roles in the manifest:
   `roles=(("SO", "Phòng SO"), ("XS1", "Xưởng S1"), ...)`. The administrator ticks them per user / group on `/admin`

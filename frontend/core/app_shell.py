@@ -4,7 +4,7 @@ import streamlit as st
 
 from backend.core.config import get_settings
 from frontend.core.admin_page import AdminPage
-from frontend.core.auth import require_login
+from frontend.core.auth import new_account, require_login, send_cookie_change
 from frontend.core.base_page import BasePage
 from frontend.core.branding import page_icon, show_logo
 from frontend.core.components import render_footer, render_sidebar_nav
@@ -28,6 +28,11 @@ class AppShell:
         router = Router(FeatureRegistry.discover(), self.home_page, user, AdminPage())
         set_current_router(router)
         current_page = router.navigation()
+        if new_account():
+            start = next((m for m in router.features if m.start_here), None)
+            if start is not None:
+                st.switch_page(router.landing_page(start.key))
+            send_cookie_change()
         render_sidebar_nav(router, current_page)
         current_page.run()
         render_footer()

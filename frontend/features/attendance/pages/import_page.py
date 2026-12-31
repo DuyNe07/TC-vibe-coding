@@ -21,6 +21,7 @@ class AttendanceImportPage(BasePage):
         "Tải hai file HR tổng hợp mỗi kỳ. File chốt sau ghi đè file chốt trước, ngày nào đổi đều được ghi chú lại."
     )
     menu_group = "Quản lý"
+    private = True
 
     def render(self) -> None:
         if (stored := self.state.pop("stored")) is not None:
