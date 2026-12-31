@@ -70,6 +70,19 @@ class AdjustmentBusiness(BaseBusiness[Check]):
         return ""
 
     @staticmethod
+    def file_currency(sheet: Costsheet, lines: list[YarnLine]) -> list[YarnLine]:
+        """BR-242 (2026-12-31): new yarns of a costsheet made from a file (code entered by SO / PD, other source) wait
+        for a price in VND, the currency of the file; a line sales already have keeps theirs."""
+        if not sheet.adjustments:
+            return lines
+        known = {(x.direction, yarn_key(x.yarn_name)) for x in sheet.yarn_lines}
+        return [
+            x if x.price_input or (x.direction, yarn_key(x.yarn_name)) in known
+            else x.model_copy(update={"price_currency": Currency.VND})
+            for x in lines
+        ]  # fmt: skip
+
+    @staticmethod
     def _closed(item: AdjustItem, action: str, by: str = "") -> AdjustItem:
         if not action:
             return item
