@@ -27,7 +27,7 @@ from backend.core import db
 from backend.core.apps import ensure_registered
 from backend.core.base.base_controller import BaseController
 from backend.core.config import get_settings
-from backend.core.current_user import get_current_user
+from backend.core.current_user import acting_as, get_current_user
 from backend.core.exceptions import AppError, ConfigurationError, PermissionDeniedError
 from backend.core.logger import get_logger
 
@@ -54,13 +54,17 @@ class GatewayMiddleware(ABC):
 
 
 class PermissionMiddleware(GatewayMiddleware):
-    """A logged-in user may call a feature's controller only with a permission on that feature (or as admin)."""
+    """A logged-in user may call a feature's controller only with a permission on that feature (or as admin).
+    Inside the call they are the user ``CurrentUser.within`` the app."""
 
     def handle(self, call: GatewayCall, proceed: Callable[[GatewayCall], Any]) -> Any:
         user = get_current_user()
         if user is not None and call.feature_key and not user.can_open_feature(call.feature_key):
             raise PermissionDeniedError(f"User '{user.username}' has no permission on feature '{call.feature_key}'.")
-        return proceed(call)
+        if user is None or not call.feature_key:
+            return proceed(call)
+        with acting_as(user.within(call.feature_key)):
+            return proceed(call)
 
 
 class Gateway:

@@ -285,6 +285,10 @@ JSON document in table `<developer>__<feature_key>__item` (created automatically
   `"<feature_key>/<page_slug>"` = one page (landing page without slug: `"<feature_key>/main"`). A user's rights =
   personal keys + keys of all their groups (union). `AccessManager.set_rights_in_app(app_key, users, groups)` replaces
   the rights in ONE app of the given user / group ids and keeps their rights in other apps.
+- **Open for everyone:** `/admin` can open single pages of an app for every account, also accounts created later
+  (`set_rights_in_app(..., everyone={page keys})`, stored in one reserved group row; never a whole app or a role). It
+  lets people OPEN the page; managing an app (rights, mailbox, jobs) asks `CurrentUser.can_manage_feature`,
+  and inside a gateway call an administrator who does not manage the app has `is_admin = False`.
 - Enforcement is automatic: the router registers only the pages the user may open (menu, Home and URLs), and the
   gateway refuses any controller call of a feature the user has no key on. Features write NO permission code.
 - Administrators grant rights on the page "Người dùng & phân quyền", opened by typing the URL `/admin` (it is not in

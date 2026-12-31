@@ -55,7 +55,7 @@ từ dữ liệu đã lưu, phân kỳ bằng một trường kỳ / trạng th�
 | Tài khoản master (cấp trên quản trị viên): chỉ master tạo / sửa / xoá quản trị viên và tick ứng dụng cho từng quản trị viên | có sẵn trong khung sườn (`/admin`) |
 | Mã nhân viên và email của từng tài khoản: người dùng tự nhập một lần, quản trị viên sửa ở `/admin` | `EmployeeProfileManager` (`backend/core/profile`) |
 | Mỗi người làm có đường dẫn riêng cho các ứng dụng của mình, ví dụ `/tenban-ten-ung-dung` | `backend/app_registry.py` |
-| Đăng nhập; quản trị viên tạo tài khoản, nhóm người dùng và cấp quyền theo từng ứng dụng: chọn ứng dụng rồi tick màn hình cho từng người / nhóm (quyền = quyền cá nhân + quyền của các nhóm); dữ liệu chia theo nhóm: người cùng nhóm xem dữ liệu của nhau, chỉ người tạo được sửa / xoá | có sẵn trong khung sườn: trang "Người dùng & phân quyền", mở bằng địa chỉ `/admin` (không có trên menu) |
+| Đăng nhập; quản trị viên tạo tài khoản, nhóm người dùng và cấp quyền theo từng ứng dụng: chọn ứng dụng rồi tick màn hình cho từng người / nhóm (quyền = quyền cá nhân + quyền của các nhóm); mở một màn hình cho mọi tài khoản, kể cả tài khoản tạo sau này; dữ liệu chia theo nhóm: người cùng nhóm xem dữ liệu của nhau, chỉ người tạo được sửa / xoá | có sẵn trong khung sườn: trang "Người dùng & phân quyền", mở bằng địa chỉ `/admin` (không có trên menu) |
 | Chức năng mẫu tự ẩn khi app đã có chức năng thật đầu tiên | có sẵn trong khung sườn |
 | Menu bên trái của ứng dụng chia màn hình theo nhóm (ví dụ Sales, Phòng SO); chỉ hiện những gì người dùng được phép mở | `manifest.py` + `menu_group` của trang |
 | Không làm được: đổi logo-màu riêng cho một chức năng, giao diện mobile riêng, tự động cập nhật theo thời gian thực | - |

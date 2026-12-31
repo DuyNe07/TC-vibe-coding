@@ -127,7 +127,7 @@ def own_jobs_dialog() -> None:
 # ---- admin page: the jobs of each app ----
 def render_jobs_tab(page: "BasePage") -> None:
     actor = page.current_user
-    jobs = [job for job in discover_jobs() if actor is None or actor.can_open_feature(job.feature_key)]
+    jobs = [job for job in discover_jobs() if actor is None or actor.can_manage_feature(job.feature_key)]
     if not jobs:
         empty_state(
             "Chưa có ứng dụng nào có tác vụ tự động.",

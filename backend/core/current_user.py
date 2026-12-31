@@ -12,9 +12,10 @@ apps and pages still goes only through ``permissions``.
 ``None`` (no user set) means system code: tests, scripts. The UI never runs a page without a logged-in user.
 """
 
-from collections.abc import Callable
+from collections.abc import Callable, Iterator
+from contextlib import contextmanager
 from contextvars import ContextVar
-from dataclasses import dataclass, field
+from dataclasses import dataclass, field, replace
 
 LANDING_PAGE_SLUG = "main"
 
@@ -46,6 +47,7 @@ class CurrentUser:
     admin_scoped: bool = False
     origin: str = ""  # where this user opens the app ("http://host:port", set by the UI): links in mails point there
     group_ids: frozenset[str] = field(default_factory=frozenset)  # ids of the user's groups on /admin (live ones only)
+    for_everyone: frozenset[str] = field(default_factory=frozenset)  # pages opened for every account: open, not manage
 
     def in_group(self, group_id: str) -> bool:
         return group_id in self.group_ids
@@ -61,7 +63,17 @@ class CurrentUser:
 
     def can_open_feature(self, feature_key: str) -> bool:
         """True when the user may open at least one page of the feature (gateway check)."""
-        return self.all_apps or any(in_app(p, feature_key) for p in self.permissions)
+        return self.all_apps or any(in_app(p, feature_key) for p in self.permissions | self.for_everyone)
+
+    def can_manage_feature(self, feature_key: str) -> bool:
+        """An administrator who runs this app (its rights, mailbox, jobs). A page opened for everyone gives no such
+        right, or it would hand the app to every administrator the master scoped to other apps."""
+        return self.is_admin and (self.all_apps or any(in_app(p, feature_key) for p in self.permissions))
+
+    def within(self, feature_key: str) -> "CurrentUser":
+        """The user as the business rules of one app see them: an administrator who does not manage the app and is only
+        there because a page is open for everyone is an ordinary user in it (features ask ``is_admin``)."""
+        return replace(self, is_admin=False) if self.is_admin and not self.can_manage_feature(feature_key) else self
 
     def roles_in(self, feature_key: str) -> frozenset[str]:
         """Role codes granted in one app (personal + groups). Administrators get none automatically: the app decides."""
@@ -72,7 +84,7 @@ class CurrentUser:
         return (
             self.all_apps
             or feature_key in self.permissions
-            or page_permission(feature_key, page_slug) in self.permissions
+            or page_permission(feature_key, page_slug) in self.permissions | self.for_everyone
         )
 
 
@@ -97,3 +109,13 @@ def get_current_user() -> CurrentUser | None:
 
 def set_current_user(user: CurrentUser | None) -> None:
     _current.set(user)
+
+
+@contextmanager
+def acting_as(user: CurrentUser | None) -> Iterator[None]:
+    """``user`` for the length of the block, then whoever it was before."""
+    token = _current.set(user)
+    try:
+        yield
+    finally:
+        _current.reset(token)
