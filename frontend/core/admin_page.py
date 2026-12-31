@@ -1,11 +1,13 @@
 """Admin page (/admin, administrators only, typed by hand).
 
-Tab 1 - rights per app: pick an app, tick which screens each user / group may open (one grid like an Excel sheet).
+Tab 1 - rights per app: public (every account opens it) or private, then tick which further screens each user / group may
+open (one grid like an Excel sheet).
 Tab 2 - accounts, tab 3 - groups: a list on the left (one click opens it), the details on the right.
 Tab 4 - the mailbox each app sends e-mail from (frontend/core/mail_settings.py).
 Tab 5 - the scheduled jobs of each app: on / off, last run, run now (frontend/core/job_settings.py).
-Effective rights of a user = personal rights + rights of all their groups + the screens opened for everyone. Administrators open everything until a
-master account exists; then the master ticks the apps of each administrator and only the master manages them.
+Tab 6 - employees and their accounts (frontend/core/people_tab.py).
+Effective rights of a user = personal rights + rights of all their groups + the screens of public apps.
+Administrators open everything until a master account exists; then the master ticks the apps of each administrator and only the master manages them.
 """
 
 from collections.abc import Callable, Sequence
@@ -23,16 +25,20 @@ from frontend.core.components import editable_table, empty_state, section_title,
 from frontend.core.feature_manifest import FeatureManifest
 from frontend.core.job_settings import render_jobs_tab
 from frontend.core.mail_settings import render_app_mail_tab
+from frontend.core.people_tab import MARKS, render_people_tab
 
 WHOLE_APP = "Toàn bộ"
 GIVEN = "Đã được mở"
+UNIT = "Phòng ban"
+PUBLIC, PRIVATE = "Công khai", "Riêng tư"
+SCOPE_ICONS = {PUBLIC: "🌐", PRIVATE: "🔒"}
 LONG_LIST = 8  # more items than this: a search box above the list
 
 
 class AdminPage(BasePage):
     title = "Người dùng & phân quyền"
     icon = "🛡️"
-    description = "Chọn ứng dụng rồi tick màn hình mỗi người được mở; quản lý tài khoản và nhóm người dùng."
+    description = "Đặt ứng dụng công khai hay riêng tư, cấp quyền, quản lý tài khoản và nhân sự."
 
     def __init__(self) -> None:
         super().__init__("admin")
@@ -42,9 +48,13 @@ class AdminPage(BasePage):
             st.toast(flash, icon=":material/check_circle:")
         access = AccessManager()
         users, groups = access.list_users(), access.list_groups()
-        rights_tab, users_tab, groups_tab, mail_tab, jobs_tab = st.tabs(
-            ["🔐 Quyền theo ứng dụng", "👤 Tài khoản", "👥 Nhóm", "✉️ Email ứng dụng", "⏰ Tác vụ tự động"]
+        people = EmployeeProfileManager().everybody()
+        self.units = {p.user.id: p.employee.unit for p in people if p.user and p.employee}
+        rights_tab, users_tab, people_tab, groups_tab, mail_tab, jobs_tab = st.tabs(
+            ["🔐 Quyền theo ứng dụng", "👤 Tài khoản", "🪪 Nhân sự", "👥 Nhóm", "✉️ Email ứng dụng", "⏰ Tác vụ tự động"]
         )
+        with people_tab:
+            render_people_tab(self, people)
         with mail_tab:
             render_app_mail_tab(self)
         with jobs_tab:
@@ -69,11 +79,12 @@ class AdminPage(BasePage):
         if not apps:
             empty_state("Chưa có ứng dụng nào để phân quyền.", icon="🧩")
             return
+        public = access.public_apps()
         app = apps[
             st.pills(
                 "Ứng dụng",
                 list(apps),
-                format_func=lambda k: f"{apps[k].icon} {apps[k].title}",
+                format_func=lambda k: f"{SCOPE_ICONS[PUBLIC if k in public else PRIVATE]} {apps[k].title}",
                 default=next(iter(apps)),
                 required=True,
                 key=self.key("app"),
@@ -105,22 +116,31 @@ class AdminPage(BasePage):
         columns |= {k: st.column_config.CheckboxColumn(f"Vai trò {label}", help="Vai trò trong ứng dụng") for k, label in roles.items()}  # fmt: skip
         ticks = [*pages, *roles]
 
-        section_title("Mọi người")
         everyone = access.everyone_rights()
         opened = [k for k in pages if k in everyone]
-        # the key names what is stored: when another administrator changes it, this choice starts again from theirs
-        for_all = st.pills(
-            "Màn hình ai cũng mở được", list(pages), format_func=lambda k: pages[k].title, selection_mode="multi",
-            default=opened, key=self.key(f"rights.{app.key}.{version}.everyone.{'+'.join(opened)}"),
-            help="Áp dụng cho mọi tài khoản, kể cả tài khoản tạo sau này. Màn hình không chọn vẫn cấp riêng ở dưới.",
+        # the keys name what is stored: when another administrator changes it, these choices start again from theirs
+        stored = f"rights.{app.key}.{version}.everyone.{'+'.join(opened)}"
+        scope = st.segmented_control(
+            "Loại ứng dụng", [PRIVATE, PUBLIC], default=PUBLIC if opened else PRIVATE, required=True,
+            key=self.key(f"{stored}.scope"), format_func=lambda s: f"{SCOPE_ICONS[s]} {s}",
+            help="Công khai: mọi tài khoản đều mở được, kể cả tài khoản tạo sau này. Riêng tư: chỉ người được tick.",
         )  # fmt: skip
+        for_all: list[str] = []
+        if scope == PUBLIC:
+            offered = [k for k in pages if k in opened or not pages[k].private]
+            for_all = st.pills(
+                "Màn hình ai cũng mở được", offered, format_func=lambda k: pages[k].title, selection_mode="multi",
+                default=opened or offered[:1],  # the first screen; the administrator adds others
+                key=self.key(stored),
+                help="Màn hình không chọn, và màn hình ứng dụng giữ riêng, vẫn cấp cho từng người ở dưới.",
+            )  # fmt: skip
         user_rows: list[dict[str, Any]] = []
         group_rows: list[dict[str, Any]] = []
         # the master also ticks the apps of administrators (they are scoped once a master exists)
         people = [u for u in users if not u.is_master and (not u.is_admin or (is_master and has_master))]
         section_title("Người dùng")
         if people:
-            keyword = self._search(len(people), "rights.search", "Tìm người dùng")
+            keyword = self._search(len(people), "rights.search", "Tìm theo tên hoặc phòng ban")
             group_rights = {g.id: {p for p in g.permissions if in_app(p, app.key)} for g in groups}
             user_rows = editable_table(
                 [
@@ -128,19 +148,20 @@ class AdminPage(BasePage):
                         "id": u.id,
                         "Tên đăng nhập": u.username,
                         "Họ tên": u.full_name,
+                        UNIT: self.units.get(u.id, ""),
                         GIVEN: self._summary(
                             app, pages, roles, everyone.union(*(group_rights.get(g, set()) for g in u.group_ids))
                         ),
                         **self._ticks(app.key, pages, roles, u.permissions),
                     }
                     for u in people
-                    if self._found(keyword, u.username, u.full_name)
+                    if self._found(keyword, u.username, u.full_name, self.units.get(u.id, ""))
                 ],
                 key=self.key(f"rights.{app.key}.{version}.users.{keyword}"),
-                columns=["id", "Tên đăng nhập", "Họ tên", GIVEN, WHOLE_APP, *ticks],
-                column_order=["Tên đăng nhập", "Họ tên", GIVEN, WHOLE_APP, *ticks],
+                columns=["id", "Tên đăng nhập", "Họ tên", UNIT, GIVEN, WHOLE_APP, *ticks],
+                column_order=["Tên đăng nhập", "Họ tên", UNIT, GIVEN, WHOLE_APP, *ticks],
                 column_config=columns,
-                disabled=["Tên đăng nhập", "Họ tên", GIVEN],
+                disabled=["Tên đăng nhập", "Họ tên", UNIT, GIVEN],
             )
         else:
             st.caption("Chưa có người dùng nào ngoài quản trị viên. Thêm ở thẻ 👤 Tài khoản.")
@@ -159,6 +180,8 @@ class AdminPage(BasePage):
         if st.button(f"Lưu quyền {app.title}", type="primary", icon=":material/save:", key=self.key("rights.save")):
 
             def save() -> None:
+                if scope == PUBLIC and not for_all:
+                    raise InvalidInputError("Chọn ít nhất một màn hình cho mọi người, hoặc để ứng dụng riêng tư.")
                 count = access.set_rights_in_app(
                     app.key,
                     self._wanted(app.key, pages, roles, user_rows),
@@ -209,7 +232,7 @@ class AdminPage(BasePage):
                 + u.username
                 + ("" if u.active else " :gray[(đã khoá)]"),
                 caption=lambda u: ", ".join(filter(None, [u.full_name, *(group_names.get(g, "") for g in u.group_ids)])),
-                search=lambda u: f"{u.username} {u.full_name}",
+                search=lambda u: f"{u.username} {u.full_name} {self.units.get(u.id, '')}",
             )  # fmt: skip
         with right:
             user = next((u for u in users if u.id == picked), None)
@@ -230,6 +253,9 @@ class AdminPage(BasePage):
         )
         with st.container(border=True), st.form(self.key(f"user.form.{user.id}"), border=False):
             st.subheader(user.username, anchor=False)
+            if not builtin:
+                status = profiles.status_of(user, profile)
+                st.caption(" · ".join(filter(None, [f"{MARKS[status]} {status}", self.units.get(user.id, "")])))
             left, right = st.columns(2)
             username = left.text_input("Tên đăng nhập", value=user.username, disabled=builtin)
             full_name = right.text_input("Họ tên", value=user.full_name)
@@ -355,13 +381,14 @@ class AdminPage(BasePage):
             placeholder="Chưa thuộc nhóm nào",
         )
 
-    @staticmethod
-    def _members_input(users: list[User], group: UserGroup | None) -> list[str]:
+    def _members_input(self, users: list[User], group: UserGroup | None) -> list[str]:
         return st.multiselect(
             "Thành viên",
             [u.id for u in users],
             default=[u.id for u in users if group and group.id in u.group_ids],
-            format_func={u.id: f"{u.username} ({u.full_name})" if u.full_name else u.username for u in users}.get,
+            format_func={
+                u.id: " · ".join(filter(None, [u.username, u.full_name, self.units.get(u.id, "")])) for u in users
+            }.get,
             placeholder="Chọn người dùng",
         )
 

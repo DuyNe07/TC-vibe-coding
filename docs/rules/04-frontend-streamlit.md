@@ -21,9 +21,13 @@ Every app is ONE line `("<prefix>", "<feature_key>")` in `APPS`, where `<prefix>
 - One feature = one **app**. Home lists the apps as cards (its sidebar shows only who is logged in); opening an app
   shows that app's own menu in the sidebar: "Tất cả ứng dụng" (back to Home), the app name, then its pages under
   their `menu_group` labels. Both are generated from manifests: a new app appears automatically.
+- A page not everybody may open even when administrators make the app public (loading files, settings) says
+  `private = True`: it is then opened only by ticks on `/admin`.
 - Branding (`frontend/core/branding.py`): `frontend/public/logo.png` = browser-tab icon (padded to a square),
   `frontend/public/Logo_TC.png` = logo at the top of the sidebar (`st.logo`).
   To rebrand, replace the files (same names). Features never add their own logo or page icon.
+- Home arranges the cards by team in charge (manifest `owner`, e.g. "Phòng SO": same spelling in all apps of the team) or
+  by function (manifest `group`, e.g. "Tính giá"). Spellings that differ meet in `TEAMS` / `FUNCTIONS` (`frontend/home/home_page.py`).
 - A feature that fails to load is reported on Home; the other features keep working.
 
 ## A feature's frontend
