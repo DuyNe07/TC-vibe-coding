@@ -103,6 +103,7 @@ OFFICE_START: Final = "08:00"
 
 # Wrapped 2026 (UC-10, UC-11)
 WRAPPED_YEAR: Final = 2026
+WRAPPED_WAIT_SECONDS: Final = 600.0  # the others wait while the first person's request works for everybody
 WRAPPED_MIN_DAYS: Final = 20  # fewer days than this: the person is left out of the rankings of the others
 WRAPPED_MIN_TEAM: Final = 3  # a smaller unit is counted with the unit above it
 WRAPPED_GONE_DAYS: Final = 45  # no activity for this long before the newest data: no longer here, not ranked, not named

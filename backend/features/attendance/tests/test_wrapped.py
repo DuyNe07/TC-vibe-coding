@@ -4,6 +4,7 @@ from datetime import date, timedelta
 
 import pytest
 
+from backend.core import db
 from backend.core.access import User, UserRepository
 from backend.core.base import EmptyRequest
 from backend.core.current_user import CurrentUser, set_current_user
@@ -116,10 +117,38 @@ def test_everybody_is_woven_once_and_again_after_new_figures(login) -> None:
     assert not GetMyWrappedService().handle(EmptyRequest()).outdated and WrappedRepository().count() == 4
 
 
+def test_the_file_of_an_earlier_month_counts_too(login) -> None:
+    load()
+    login("mot", "00001")
+    days = create()["workedDays"]
+    earlier = punch_file([("00001", FIRST - timedelta(days=30), "07:50:00", "17:05:00", 9)])
+    CommitImportService().handle(ImportFilesRequest(files=[earlier]))
+    assert GetMyWrappedService().handle(EmptyRequest()).outdated
+    assert create()["workedDays"] == days + 1
+
+
 def test_nothing_to_weave(login) -> None:
     with pytest.raises(NotFoundError):
         create()
     load()
     login("la", "77777")
     with pytest.raises(NotFoundError):
+        create()
+
+
+def test_a_second_replica_with_an_old_memory_neither_fails_nor_weaves_again(login, monkeypatch) -> None:
+    """The servers run several processes: each one remembers a table for a while after another one changed it."""
+    load()
+    login("hai", "00002")
+    table = WrappedRepository().table.name
+    assert WrappedRepository().list_all() == []
+    login("mot", "00001")
+    create()
+    set_current_user(CurrentUser("hai", "Lê Thị Thử"))
+    db.cache_table(table, {}, db.data_version())  # what the other process still believes
+    assert WrappedRepository().list_all() == []
+    monkeypatch.setattr(CreateMyWrappedService, "_weave_everybody", lambda *_: pytest.fail("woven a second time"))
+    assert create()["workedDays"]
+    login("la", "77777")
+    with pytest.raises(NotFoundError):  # no Wrapped for this code: does not start the work again either
         create()
