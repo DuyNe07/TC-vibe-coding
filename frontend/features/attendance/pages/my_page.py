@@ -41,8 +41,8 @@ class MyAttendancePage(BasePage):
                 "Lịch sẽ hiện ra khi HR tải lên file có mã này. Nếu mã sai, hãy nhờ quản trị viên sửa giúp.",
             )
             return
-        if found.updated_at:
-            self.corner.caption(updated_text(found.updated_at))
+        if found.data_date:
+            self.corner.caption(updated_text(found.data_date))
         who, when = st.columns([3, 2], vertical_alignment="bottom")
         who.markdown(f"**{view.name}**, mã {view.employee_code}  \n{view.team}")
         labels = {p.key: p.label for p in view.periods}

@@ -1,6 +1,7 @@
 """Users, user groups and their permissions (framework level, stored in the database).
 
-Effective permissions of a user = personal permissions + permissions of every group the user belongs to (union).
+Effective permissions of a user = personal permissions + permissions of every group the user belongs to (union) + the
+pages opened for everyone (every account, also the ones created later; kept in one reserved ``UserGroup`` row).
 The built-in administrator ``u-admin`` is created on first start (password ``u-admin``: change it on the admin page)
 and can not be deleted or lose its admin right.
 
@@ -25,7 +26,7 @@ from pydantic import Field
 
 from backend.core.base import BaseEntity, SqlRepository, exclusive_on, utc_now
 from backend.core.config import get_settings
-from backend.core.current_user import CurrentUser, get_current_user, in_app
+from backend.core.current_user import CurrentUser, get_current_user, in_app, role_permission
 from backend.core.exceptions import ConflictError, InvalidInputError, PermissionDeniedError
 from backend.core.logger import get_logger
 
@@ -33,6 +34,7 @@ ADMIN_USERNAME = "u-admin"
 ADMIN_DEFAULT_PASSWORD = "u-admin"
 MASTER_USERNAME = "u-master"
 BUILTIN_USERNAMES = frozenset({ADMIN_USERNAME, MASTER_USERNAME})
+EVERYONE_ID = "everyone"  # reserved row of core__user_group: nobody is a member, everybody has its rights
 _SCRYPT = {"n": 2**14, "r": 8, "p": 1}
 
 
@@ -199,6 +201,7 @@ class AccessManager:
 
     def _session_of(self, user: User) -> CurrentUser:
         groups = {g.id: g for g in self.groups.list_all()}
+        everyone = groups.pop(EVERYONE_ID, None)  # never a group, even when an older app version made somebody a member
         permissions = set(user.permissions)
         for group_id in user.group_ids:
             if group_id in groups:
@@ -207,6 +210,7 @@ class AccessManager:
             user.username, user.full_name, user.is_admin or user.is_master, frozenset(permissions),
             is_master=user.is_master, admin_scoped=user.is_admin and not user.is_master and self.has_master(),
             group_ids=frozenset(g for g in user.group_ids if g in groups),
+            for_everyone=frozenset(everyone.permissions) if everyone else frozenset(),
         )  # fmt: skip
 
     # ---- administration ----
@@ -214,7 +218,13 @@ class AccessManager:
         return sorted(self.users.list_all(), key=lambda u: u.username.lower())
 
     def list_groups(self) -> list[UserGroup]:
-        return sorted(self.groups.list_all(), key=lambda g: g.name.lower())
+        """The groups administrators made (not the reserved row behind ``everyone_rights``)."""
+        return sorted((g for g in self.groups.list_all() if g.id != EVERYONE_ID), key=lambda g: g.name.lower())
+
+    def everyone_rights(self) -> frozenset[str]:
+        """Pages opened for every account, in all apps."""
+        row = self.groups.get(EVERYONE_ID)
+        return frozenset(row.permissions) if row else frozenset()
 
     def save_user(self, user: User, new_password: str = "") -> User:
         self._require_admin()
@@ -249,12 +259,14 @@ class AccessManager:
 
     def save_group(self, group: UserGroup) -> UserGroup:
         self._require_admin()
+        self._refuse_everyone(group.id)
         self.logger.info("Group %s saved (%s permissions)", group.name, len(group.permissions))
         return self.groups.save(group)
 
     def set_group_members(self, group_id: str, user_ids: set[str]) -> None:
         """Make exactly ``user_ids`` members of the group."""
         self._require_admin()
+        self._refuse_everyone(group_id)
         with exclusive_on(UserRepository):
             changed = [
                 u.model_copy(update={"group_ids": [g for g in u.group_ids if g != group_id] + ([group_id] if u.id in user_ids else [])})
@@ -264,20 +276,30 @@ class AccessManager:
             self.users.save_many(changed)
         self.logger.info("Group %s: %s members, %s users changed", group_id, len(user_ids), len(changed))
 
-    def set_rights_in_app(self, app_key: str, users: dict[str, set[str]], groups: dict[str, set[str]]) -> int:
+    def set_rights_in_app(
+        self, app_key: str, users: dict[str, set[str]], groups: dict[str, set[str]], everyone: set[str] | None = None
+    ) -> int:
         """Replace the rights in ONE app (``app_key`` = whole app, ``page_permission(...)`` = one page) of the given
-        user / group ids. Their rights in other apps are kept. Returns how many users + groups changed."""
+        user / group ids. Their rights in other apps are kept. Returns how many users + groups changed.
+        ``everyone``: the pages of the app every account may open, also accounts created later (None = keep)."""
         self._require_admin()
         actor = get_current_user()
-        if actor is not None and not actor.can_open_feature(app_key):
+        if actor is not None and not actor.can_manage_feature(app_key):
             raise PermissionDeniedError(f"Administrator '{actor.username}' manages no rights in app '{app_key}'.")
         if actor is not None and not actor.is_master:
             admins = sorted(u.username for u in self.users.list_all() if u.id in users and (u.is_admin or u.is_master))
             if admins:
                 raise PermissionDeniedError(f"Only the master account sets the rights of administrators: {admins}.")
-        wrong = sorted(p for rights in (*users.values(), *groups.values()) for p in rights if not in_app(p, app_key))
+        wrong = sorted(
+            p
+            for rights in (*users.values(), *groups.values(), everyone or ())
+            for p in rights
+            if not in_app(p, app_key)
+        )
         if wrong:
             raise InvalidInputError(f"Permissions {wrong} do not belong to app '{app_key}'.")
+        if any(p == app_key or p.startswith(role_permission(app_key, "")) for p in everyone or ()):
+            raise InvalidInputError("Only single pages are opened for everyone: no whole app, no role.")
 
         def changed(items: list[Any], wanted: dict[str, set[str]]) -> list[Any]:
             out = []
@@ -292,6 +314,9 @@ class AccessManager:
         with exclusive_on(UserRepository, UserGroupRepository):
             changed_users = changed(self.users.list_all(), users)
             changed_groups = changed(self.groups.list_all(), groups)
+            if everyone is not None:
+                row = self.groups.get(EVERYONE_ID) or UserGroup(id=EVERYONE_ID, name="Mọi người")
+                changed_groups += changed([row], {EVERYONE_ID: everyone})
             if changed_users:
                 self.users.save_many(changed_users)
             if changed_groups:
@@ -301,8 +326,14 @@ class AccessManager:
 
     def delete_group(self, group_id: str) -> None:
         self._require_admin()
+        self._refuse_everyone(group_id)
         self.groups.delete(group_id)  # users keep the stale id; it is ignored by _session_of
         self.logger.info("Group %s deleted", group_id)
+
+    @staticmethod
+    def _refuse_everyone(group_id: str) -> None:
+        if group_id == EVERYONE_ID:
+            raise ConflictError("The rights of everyone are set per app, not as a group.")
 
     @staticmethod
     def _require_master_for(stored: User | None, new: User | None) -> None:

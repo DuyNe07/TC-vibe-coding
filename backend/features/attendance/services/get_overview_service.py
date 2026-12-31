@@ -32,4 +32,4 @@ class GetOverviewService(BaseService[OverviewRequest, OverviewResponse]):
             for p in people for d in p.days for c in d.changes
         ]  # fmt: skip
         self.logger.info("Overview of %s, team %r: %s people", period.key, request.team, len(people))
-        return OverviewBuilder(period, periods, teams, people, changes, self.batches.last_upload()).build()
+        return OverviewBuilder(period, periods, teams, people, changes, self.batches.last_data_date()).build()

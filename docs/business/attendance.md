@@ -20,7 +20,8 @@ quản lý xem được tổng ngày công theo nhóm và theo người.
 | Quản lý / HR xem dữ liệu | Xem dữ liệu của tất cả, lọc theo nhóm và người, xuất Excel |
 | HR nhập dữ liệu | Tải hai file lên mỗi kỳ, tải lại sau khi điều chỉnh phép |
 
-Quyền mở từng màn hình do quản trị viên tick ở `/admin`. Nhân viên thường chỉ tick màn hình "Chấm công của tôi".
+Quyền mở từng màn hình do quản trị viên đặt ở `/admin`. "Chấm công của tôi" và "Dữ liệu chấm công" mở cho mọi người (mục
+"Mọi người"); "Nhập dữ liệu" chỉ dành cho quản trị viên, không cấp cho ai khác (chủ app chốt 31/12/2026).
 
 ## 3. Glossary (Thuật ngữ)
 | Term | Meaning |
@@ -86,7 +87,7 @@ Mã nhân viên lấy từ tài khoản đang đăng nhập, không nhập đư�
 Mỗi ngày là một ô tô màu: xanh lá = đủ công, vàng = thiếu giờ, đỏ = thiếu vân tay, xanh lam nhạt = nghỉ phép, tím nhạt =
 nghỉ lễ, xám = ngày nghỉ. Trong ô chỉ có ngày, giờ vào – ra và tên trạng thái khi cần; không có câu giải thích. Phía trên lịch
 là chú thích màu kèm số ngày. Tuần xếp bảy cột như thẻ chấm công, giờ vào và giờ ra cỡ lớn. Góc trên bên phải ghi ngày cập
-nhật dữ liệu lần cuối, chung cho mọi người. Cột ghi chú chỉ có vài từ ("Bù phép", "Rút phép", "Hụt phép"); nội dung trước và
+nhật dữ liệu lần cuối = ngày HR chốt số liệu mới nhất đã lưu (không phải ngày tải file lên), chung cho mọi người. Cột ghi chú chỉ có vài từ ("Bù phép", "Rút phép", "Hụt phép"); nội dung trước và
 sau của một lần điều chỉnh nằm ở thẻ Điều chỉnh của màn hình Dữ liệu chấm công.
 
 ### Screen 1: Chấm công của tôi (landing page)

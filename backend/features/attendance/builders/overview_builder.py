@@ -1,7 +1,7 @@
 """PersonResults of a period -> overview screen and Excel report."""
 
 from collections import Counter
-from datetime import date, datetime
+from datetime import date
 
 from backend.core.base import BaseBuilder, FileDownloadDTO, MimeType
 from backend.features.attendance.builders.person_view_builder import night_days, team_label
@@ -68,10 +68,10 @@ class PersonRowBuilder(BaseBuilder[PersonRowDTO]):
 class OverviewBuilder(BaseBuilder[OverviewResponse]):
     def __init__(
         self, period: PayPeriod, periods: list[PayPeriod], teams: list[list[str]], people: list[PersonResult],
-        changes: list[ChangeDTO], updated_at: datetime | None,
+        changes: list[ChangeDTO], data_date: date | None,
     ) -> None:  # fmt: skip
         self.period, self.periods, self.teams, self.people, self.changes = period, periods, teams, people, changes
-        self.updated_at = updated_at
+        self.data_date = data_date
 
     def build(self) -> OverviewResponse:
         rows = [PersonRowBuilder(person).build() for person in self.people]
@@ -80,7 +80,7 @@ class OverviewBuilder(BaseBuilder[OverviewResponse]):
             periods=[OptionDTO(key=p.key, label=p.label) for p in self.periods], teams=team_options(self.teams),
             people=sorted(rows, key=lambda r: (-r.action_days, r.team, r.name)), daily=self._daily(),
             team_issues=self._team_issues(), arrivals=self._arrivals(), changes=self.changes,
-            updated_at=self.updated_at,
+            data_date=self.data_date,
         )  # fmt: skip
 
     def _daily(self) -> list[DailyIssueDTO]:

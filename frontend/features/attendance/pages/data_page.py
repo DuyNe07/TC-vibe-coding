@@ -40,8 +40,8 @@ class AttendanceDataPage(BasePage):
         if everybody.period is None:
             empty_state("Chưa có dữ liệu chấm công.", "Tải hai file của HR lên ở màn hình Nhập dữ liệu.")
             return
-        if everybody.updated_at:
-            self.corner.caption(updated_text(everybody.updated_at))
+        if everybody.data_date:
+            self.corner.caption(updated_text(everybody.data_date))
         with panel():
             left, middle, right = st.columns(3)
             periods = {p.key: p.label for p in everybody.periods}

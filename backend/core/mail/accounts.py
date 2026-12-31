@@ -156,5 +156,5 @@ class MailAccountManager:
     def _require_app_admin(app_key: str) -> None:
         ensure_registered(app_key)
         user = get_current_user()
-        if user is not None and not (user.is_admin and user.can_open_feature(app_key)):
+        if user is not None and not user.can_manage_feature(app_key):
             raise PermissionDeniedError(f"Only an administrator of app '{app_key}' manages its mailbox.")
