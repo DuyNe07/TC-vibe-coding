@@ -140,7 +140,8 @@ def test_a_public_app_opens_for_new_accounts_without_its_private_screen() -> Non
     page.button_group[0].set_value("attendance").run()
     scope("Công khai")
     offered = next(b for b in page.button_group if b.label == "Màn hình ai cũng mở được")
-    assert offered.options == ["Chấm công của tôi", "Dữ liệu chấm công"], "the import screen is private: not offered"
+    shown = ["Chấm công của tôi", "Wrapped đi làm 2026", "Dữ liệu chấm công"]
+    assert offered.options == shown, "the import screen is private: not offered"
     save()
     assert access.everyone_rights() == {page_permission("attendance", "")}, "the administrator adds the others"
     assert access.public_apps() == {"attendance"}

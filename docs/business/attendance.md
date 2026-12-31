@@ -69,6 +69,11 @@ Mã nhân viên lấy từ tài khoản đang đăng nhập, không nhập đư�
 ### UC-07: Xem dữ liệu chấm công theo kỳ và nhóm
 ### UC-08: Xem chấm công của một nhân viên
 ### UC-09: Tải báo cáo Excel
+### UC-10: Xem Wrapped đi làm của tôi
+Mở lại bản đã khởi tạo; chỉ xem được bản của chính mình. HR có số liệu mới hơn thì hiện nút khởi tạo lại. Rules: BR-11 đến BR-13.
+### UC-11: Khởi tạo Wrapped đi làm của tôi
+Người dùng bấm nút và chờ. So một người với cả công ty thì phải tính cả công ty, nên người bấm đầu tiên tính luôn cho mọi
+người; những người bấm sau chỉ mở bản của mình. Rules: BR-11, BR-12, BR-13.
 
 ## 7. Business rules (Quy tắc nghiệp vụ)
 | ID | Rule | Error message shown to user (VI) |
@@ -83,6 +88,9 @@ Mã nhân viên lấy từ tài khoản đang đăng nhập, không nhập đư�
 | BR-08 | Từ 5 ngày làm việc trống liên tục trước ngày đầu tiên hoặc sau ngày cuối cùng có chấm công: không tính là thiếu (mới vào, đã nghỉ) | |
 | BR-09 | Một mã nhân viên gắn với một tài khoản. Người dùng tự nhập một lần (hoặc lúc đăng ký tài khoản). Mã chưa đối chiếu được với dữ liệu thì họ tự sửa được; đã đối chiếu rồi thì chỉ quản trị viên sửa | Mã nhân viên ... đã gắn với một tài khoản khác. |
 | BR-10 | Họ tên của tài khoản phải gồm đúng các chữ trong họ tên nhân viên, không thừa không thiếu (không phân biệt dấu và thứ tự; bỏ qua phần ghi chú sau dấu ngoặc hoặc " - "; tài khoản chỉ ghi hai chữ thì so họ và tên gọi). Tài khoản chưa có họ tên phải nhờ quản trị viên gắn mã. Mã nhập khi chưa có dữ liệu được kiểm tra lại lúc xem. Quản trị viên không bị kiểm tra | Mã này thuộc về một nhân viên khác tên với tài khoản của bạn. Hãy kiểm tra lại mã, hoặc nhờ quản trị viên gắn mã giúp. |
+| BR-11 | Wrapped, phần cá nhân: chỉ tính các ngày trong năm 2026 có đủ hai lần bấm. Giờ thường đến / về là trung vị của ca làm nhiều nhất. Sớm quá 4 giờ trước ca hoặc trễ quá 8 giờ sau ca thì bỏ. Chuỗi chuyên cần: các ngày làm đủ 8 giờ liên tiếp, bỏ qua thứ 7, Chủ nhật, lễ; ngày phép làm đứt chuỗi. Kỳ nghỉ dài nhất chỉ tính phép `F`, không tính ốm, thai sản. Suýt trễ: vào trước giờ ca từ 1 giây đến 10 phút | Mã ... chưa có đủ giờ vào ra trong năm 2026 để làm Wrapped. |
+| BR-12 | Wrapped, so với người khác: đến sớm / về trễ tính theo số phút trước giờ vào ca / sau giờ tan ca (công bằng giữa các ca). Chỉ xếp hạng người có từ 20 ngày bấm đủ và còn đi làm trong 45 ngày cuối. Người hay chấm công cùng lúc: trung bình và trung vị giờ vào, giờ ra gần nhau nhất, lệch không quá 5 phút. Nhân vật: thói quen khác mọi người nhất trong sáu loại (sớm từ 15 phút, về sau từ 30 phút, lệch dưới 5 phút, vào trong 5 phút cuối, có tăng ca, đủ công và về trong 10 phút sau giờ tan) | |
+| BR-13 | Wrapped, team = đơn vị nhỏ nhất có từ 3 người, nhỏ hơn thì gộp lên đơn vị trên. Chuyên cần nhất = nhiều ngày đủ công nhất; siêng năng nhất = nhiều giờ làm nhất; lười nhất = ít giờ làm nhất tính trên mỗi ngày đi làm (nghỉ ốm, thai sản, phép không bị tính) | |
 
 ## 8. Screens (Màn hình)
 ### Giao diện đã chốt (UI concept)
@@ -96,6 +104,10 @@ sau của một lần điều chỉnh nằm ở thẻ Điều chỉnh của màn
 - Hộp nhập mã nhân viên + email, tự mở khi tài khoản chưa có; lưu xong báo thành công.
 - Chọn kỳ lương; câu kết luận ("Còn 3 ngày cần xác nhận với HR"); ngày công, ngày phép, giờ thiếu, tăng ca.
 - Thẻ Lịch chấm công (cả kỳ / từng tuần), Báo cáo (nhận xét, giờ công mỗi ngày, đến sớm hay trễ, so với kỳ trước), Từng ngày.
+### Screen 1b: Wrapped đi làm 2026 (ngay dưới Chấm công của tôi)
+- Thẻ có nút Khởi tạo Wrapped của tôi, khung dệt trong lúc chờ, rồi nút Mở Wrapped của tôi.
+- Wrapped phủ kín màn hình, tối đa 22 trang, bấm / vuốt / phím mũi tên để qua trang; trang nào thiếu dữ liệu thì tự ẩn.
+- Lưu ảnh từng trang; trang cuối hiện tất cả và tải một lần. Vẽ bằng HTML + CSS + JavaScript (chủ khung sườn yêu cầu 31/12/2026).
 ### Screen 2: Dữ liệu chấm công
 - Lọc kỳ, nhóm, người. Danh sách (tick một dòng để mở lịch của người đó, xuất Excel), Biểu đồ, Điều chỉnh.
 ### Screen 3: Nhập dữ liệu
@@ -127,12 +139,16 @@ sau của một lần điều chỉnh nằm ở thẻ Điều chỉnh của màn
 | UC-07 | `get_overview()` -> `services/get_overview_service.py` |
 | UC-08 | `get_person_timesheet()` -> `services/get_person_timesheet_service.py` |
 | UC-09 | `export_overview()` -> `services/export_overview_service.py` |
+| UC-10, UC-11 | `get_my_wrapped()`, `create_my_wrapped()` -> `services/get_my_wrapped_service.py`, `create_my_wrapped_service.py` |
 | BR-01 | `business/pay_period_business.py` |
 | BR-02 | `business/merge_business.py` |
 | BR-03 – BR-07 | `business/day_business.py` |
 | BR-08 | `business/period_business.py` |
 | BR-09 | `backend/core/profile/employee_profile.py` |
 | BR-10 | `business/profile_rules.py::OwnCodeRule` |
+| BR-11 | `business/wrapped_person_business.py` |
+| BR-12, BR-13 | `business/wrapped_company_business.py` |
+| Screen 1b | `frontend/features/attendance/pages/wrapped_page.py`, `components/wrapped_view.py`, `components/wrapped/` (xem thử: `preview.html`) |
 | Đọc file | `builders/file_builder.py`, `punch_file_builder.py`, `summary_file_builder.py` |
 | Screen 1, 2, 3 | `frontend/features/attendance/pages/my_page.py`, `data_page.py`, `import_page.py` |
 | Lịch tô màu | `frontend/core/components/day_calendar.py`, `frontend/features/attendance/components/day_marks.py` |
