@@ -1,6 +1,6 @@
 """The year of one employee, as shown by the "Wrapped" pages."""
 
-from datetime import date
+from datetime import date, datetime
 from typing import Any
 
 from pydantic import Field
@@ -15,6 +15,8 @@ class Wrapped(BaseEntity):
     employee_code: str
     year: int
     data_date: date | None = None  # the figures of HR it was made from
+    # the last upload it knows: the files of an earlier month may arrive later and leave ``data_date`` as it was
+    uploaded_at: datetime | None = None
     opened: bool = False  # the employee pressed the button; the others were woven along with somebody else's
     data: dict[str, Any] = Field(default_factory=dict)  # what wrapped/slides.js draws (shape: wrapped/mock.js)
 
