@@ -18,10 +18,13 @@ from backend.features.attendance.dto.timesheet_dto import (
     PersonTimesheetRequest,
     PersonTimesheetResponse,
 )
+from backend.features.attendance.dto.wrapped_dto import MyWrappedResponse
 from backend.features.attendance.services.commit_import_service import CommitImportService
+from backend.features.attendance.services.create_my_wrapped_service import CreateMyWrappedService
 from backend.features.attendance.services.export_overview_service import ExportOverviewService
 from backend.features.attendance.services.get_my_profile_service import GetMyProfileService
 from backend.features.attendance.services.get_my_timesheet_service import GetMyTimesheetService
+from backend.features.attendance.services.get_my_wrapped_service import GetMyWrappedService
 from backend.features.attendance.services.get_overview_service import GetOverviewService
 from backend.features.attendance.services.get_person_timesheet_service import GetPersonTimesheetService
 from backend.features.attendance.services.list_imports_service import ListImportsService
@@ -68,3 +71,11 @@ class AttendanceController(BaseController):
     def export_overview(self, request: ExportOverviewRequest) -> FileDownloadDTO:
         """UC-09 Tải báo cáo Excel."""
         return ExportOverviewService().handle(request)
+
+    def get_my_wrapped(self, request: EmptyRequest) -> MyWrappedResponse:
+        """UC-10 Xem Wrapped đi làm của tôi."""
+        return GetMyWrappedService().handle(request)
+
+    def create_my_wrapped(self, request: EmptyRequest) -> MyWrappedResponse:
+        """UC-11 Khởi tạo Wrapped đi làm của tôi."""
+        return CreateMyWrappedService().handle(request)

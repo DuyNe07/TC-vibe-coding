@@ -1,0 +1,36 @@
+<!doctype html>
+<!-- Design preview with invented data: open this file in Chrome / Edge. The app itself never loads it. -->
+<html lang="vi">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Wrapped đi làm 2026 (xem thử)</title>
+<style>
+  body { margin: 0; font: 16px/1.5 "Be Vietnam Pro", sans-serif; color: #1B2433; }
+  main { max-width: 1040px; margin: 0 auto; padding: 32px 20px; }
+  h1 { color: #224086; font-size: 28px; margin: 0 0 20px; }
+  form { margin-top: 24px; display: flex; flex-wrap: wrap; gap: 12px; align-items: center; }
+  select, form button { font: inherit; padding: 6px 10px; }
+</style>
+<main>
+  <h1>Wrapped đi làm 2026</h1>
+  <div id="host"></div>
+  <form>
+    <label>Dữ liệu mẫu: <select id="who"></select></label>
+    <button type="button" id="skip">Bỏ qua bước chờ</button>
+  </form>
+</main>
+<script src="fonts.js"></script>
+<script src="style.js"></script>
+<script src="slides.js"></script>
+<script src="player.js"></script>
+<script src="mock.js"></script>
+<script>
+  const host = document.getElementById("host"), who = document.getElementById("who");
+  who.innerHTML = Object.keys(WRAPPED_MOCKS).map((name) => `<option>${name}</option>`).join("");
+  const ready = () => mountWrapped(host, { status: "ready", data: WRAPPED_MOCKS[who.value] });
+  let timer;
+  const create = () => { mountWrapped(host, { status: "running" }); timer = setTimeout(ready, 8000); }; // minutes with real data
+  mountWrapped(host, { status: "none" }, { create });
+  who.onchange = document.getElementById("skip").onclick = () => { clearTimeout(timer); ready(); };
+</script>
+</html>
