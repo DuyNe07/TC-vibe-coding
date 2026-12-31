@@ -7,8 +7,14 @@ from pydantic import Field
 
 from backend.core.base import BaseDTO, BaseRequestDTO, BaseResponseDTO
 from backend.features.woven_costing.dto.common_dto import WarningDTO
+from backend.features.woven_costing.dto.costsheet_import_dto import AdjustItemDTO
 from backend.features.woven_costing.dto.customer_factor_dto import AppliedCustomerFactorsDTO
-from backend.features.woven_costing.dto.fabric_dto import FabricSpecsDTO, FabricYarnDTO
+from backend.features.woven_costing.dto.fabric_dto import (
+    FabricSpecsDTO,
+    FabricYarnDTO,
+    SourceSpecRowDTO,
+    SourceYarnRowDTO,
+)
 from backend.features.woven_costing.dto.master_dto import ParameterValueDTO
 from backend.features.woven_costing.models.approval import GpConfirmation
 from backend.features.woven_costing.models.enums import (
@@ -252,6 +258,7 @@ class CreateCostsheetRequest(BaseRequestDTO):
     order_meters: Decimal | None = None
     price_type: PriceType | None = None
     oc_no: str = ""
+    fabric_source: FabricSource = FabricSource.WFX  # BR-231 (2026-12-30)
 
 
 class CostsheetActionRequest(BaseRequestDTO):
@@ -273,6 +280,32 @@ class GetCostsheetRequest(BaseRequestDTO):
     costsheet_id: str | None = None
     costsheet_no: str | None = None
     version: int | None = None
+
+
+class ChangeFabricSourceRequest(BaseRequestDTO):
+    """UC-114 (2026-12-30): compare, then change the source of the fabric data. ``input`` = cells typed, not saved yet."""
+
+    costsheet_id: str
+    source: FabricSource
+    input: CostsheetInputRequest | None = None
+    data_stamp: str = ""  # stored version the screen shows: somebody else's save in between is refused
+
+
+class SourceResultDTO(BaseDTO):
+    source: FabricSource
+    shrinkage: Decimal = ZERO
+    unit_cost_vnd: Decimal = ZERO
+    gp_pct: Decimal = ZERO
+    unpriced: list[str] = Field(default_factory=list)  # yarns without price: the cost is not complete
+    missing: list[str] = Field(default_factory=list)  # numbers the source lacks for the sale form (BR-231)
+
+
+class FabricSourceCompareResponse(BaseResponseDTO):
+    tcfno: str
+    specs: list[SourceSpecRowDTO] = Field(default_factory=list)
+    yarns: list[SourceYarnRowDTO] = Field(default_factory=list)
+    before: SourceResultDTO
+    after: SourceResultDTO
 
 
 class UpdateFabricOverrideRequest(BaseRequestDTO):
@@ -491,6 +524,11 @@ class CostsheetResponse(BaseResponseDTO):
     norm_set_code: str = ""
     parameter_set_date: date | None = None
     fabric_overridden: bool = False
+    fabric_source_note: str = ""  # BR-231: why the source is not WFX
+    fabric_source_reminder: str = ""  # BR-233
+    other_fabric_source: FabricSource | None = None  # UC-114: source the user may change to
+    standard_source: FabricSource | None = None  # BR-241 (2026-12-30): decided for the code (by SO / PD or the app)
+    adjustments: list[AdjustItemDTO] = Field(default_factory=list)  # 4.45, still open
     size_suggest_reason: str = ""
     input: CostsheetInputDTO = Field(default_factory=CostsheetInputDTO)
     fabric: FabricSnapshotDTO | None = None

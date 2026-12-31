@@ -150,6 +150,10 @@ class BatchFileStatus(StrEnum):
     NEED_CUSTOMER = "Cần chọn khách hàng"
     NEED_SHEET = "Cần chọn trang tính giá"
     ERROR = "Lỗi"
+    # BR-244 (2026-12-30): uploads that make drafts to adjust
+    NEED_HEADER = "Cần chọn thông tin đơn"
+    TO_ADJUST = "Cần điều chỉnh"
+    REFUSED = "Không tạo được"
 
 
 class ShrinkageException(StrEnum):
@@ -356,3 +360,49 @@ class DyeBath(StrEnum):
 
     HIGH_PRESSURE = "Nhuộm Cao áp"
     KUSTER = "Nhuộm Kuster"
+
+
+class YarnPairStatus(StrEnum):
+    """4.43 (2026-12-30, BR-237)."""
+
+    WAITING = "Chờ SO xác nhận"
+    ACTIVE = "Đang dùng"
+    REJECTED = "Từ chối"
+    REMOVED = "Đã bỏ"
+
+
+class StandardStatus(StrEnum):
+    """4.44 (2026-12-30, BR-239, BR-240)."""
+
+    AUTO = "Tự điền"
+    LOCKED = "Đã chốt"
+    REVIEW = "Cần xem lại"
+    OPEN = "Chưa chốt"
+    NAMES = "Chờ xác nhận tên sợi"
+    MISSING = "Thiếu số"
+
+
+class AdjustKind(StrEnum):
+    """4.45 (2026-12-30, BR-242)."""
+
+    NEW_FABRIC = "Mã vải chưa có"
+    FILE_YARN = "Sợi trong file không khớp"
+    MISSING_YARN = "File thiếu sợi"
+    NO_PRICE = "Chưa có giá sợi"
+    NOT_IN_LIST = "Không có trong danh sách"
+    BAD_CELL = "Số, ngày sai"
+
+
+class AdjustAction(StrEnum):
+    """BR-243: what the user does with an item of 4.45."""
+
+    USE = "Dùng cho sợi"
+    DONE = "Đã xử lý"
+
+
+class YarnNameAction(StrEnum):
+    """UC-116, UC-117."""
+
+    ACCEPT = "Cùng một sợi"
+    REJECT = "Khác sợi"
+    REMOVE = "Bỏ ghép"

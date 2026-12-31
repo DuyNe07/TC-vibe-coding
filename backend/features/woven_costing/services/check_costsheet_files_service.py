@@ -21,7 +21,9 @@ from backend.features.woven_costing.dto.costsheet_import_dto import (
     CostsheetBatchCheckResponse,
     CostsheetFilesRequest,
     CostsheetImportResponse,
+    HeaderChoiceDTO,
 )
+from backend.features.woven_costing.models.costsheet_import import HeaderChoice
 from backend.features.woven_costing.models.enums import BatchFileStatus, CostsheetStatus, PriceType
 from backend.features.woven_costing.models.process_reference import ProcessRefRow
 from backend.features.woven_costing.repositories.costing_data import load_costing_data
@@ -29,6 +31,8 @@ from backend.features.woven_costing.repositories.costsheet_import_repository imp
 from backend.features.woven_costing.repositories.costsheet_repository import CostsheetRepository
 from backend.features.woven_costing.repositories.department_data import reference_rows
 from backend.features.woven_costing.repositories.master_repository import CustomerRepository
+
+FAILED = (BatchFileStatus.ERROR, BatchFileStatus.REFUSED)
 
 
 class CheckCostsheetFilesService(BaseService[CostsheetFilesRequest, CostsheetBatchCheckResponse]):
@@ -46,25 +50,34 @@ class CheckCostsheetFilesService(BaseService[CostsheetFilesRequest, CostsheetBat
         rows_ref = reference_rows()
         sales = (access.username(user), access.display_name(user), team)
         sheets = request.sheet_names + [""] * (len(request.files) - len(request.sheet_names))
-        results = [self._check(f, s, customers, rows_ref, sales) for f, s in zip(request.files, sheets, strict=False)]
+        choices = request.choices + [HeaderChoiceDTO()] * (len(request.files) - len(request.choices))
+        results = [self._check(f, s, customers, rows_ref, sales, c, request.as_draft)
+                   for f, s, c in zip(request.files, sheets, choices, strict=False)]  # fmt: skip
         notes = batch.notes([f.filename for f in request.files], self._earlier())  # BR-186
         rows = []
         for number, (result, note) in enumerate(zip(results, notes, strict=True), 1):
             status = batch.status(result.errors, result.sheet_options, result.sheet_name, result.customer_name)
-            error = batch.error_text(result.errors) if status == BatchFileStatus.ERROR else ""
+            if request.as_draft:
+                status = batch.draft_status(status, len(result.needs), len(result.adjustments))
+            error = batch.error_text(result.errors) if status in FAILED else ""
             rows.append(BatchRowBuilder(number, result, status, error, note,
                                         batch.ticked_by_default(status, note)).build())  # fmt: skip
         ready = sum(1 for r in rows if r.status == BatchFileStatus.READY)
-        failed = sum(1 for r in rows if r.status == BatchFileStatus.ERROR)
+        failed = sum(1 for r in rows if r.status in FAILED)
         self.logger.info("UC-103 %s files: %s ready, %s errors", len(rows), ready, failed)
+        adjust = sum(1 for r in rows if r.status == BatchFileStatus.TO_ADJUST)
         message = (f"Đã kiểm tra {len(rows)} file: {ready} sẵn sàng, {len(rows) - ready - failed} cần chọn, "
                    f"{failed} lỗi.")  # fmt: skip
+        if request.as_draft:  # BR-244
+            message = (f"Đã kiểm tra {len(rows)} file: {ready} sẵn sàng, {adjust} cần điều chỉnh, "
+                       f"{len(rows) - ready - failed - adjust} cần chọn, {failed} không tạo được.")  # fmt: skip
         return CostsheetBatchCheckResponse(rows=rows, message=message)
 
     def _check(self, file: UploadedFileDTO, sheet_name: str, customers: list[str], rows_ref: list[ProcessRefRow],
-               sales: tuple[str, str, str]) -> CostsheetImportResponse:  # fmt: skip
+               sales: tuple[str, str, str], header: HeaderChoiceDTO,
+               draft: bool) -> CostsheetImportResponse:  # fmt: skip
         """UC-69 for one file, the price type from its F&I cell (BR-185)."""
-        business = CostsheetImportBusiness()
+        business = CostsheetImportBusiness(draft)
         try:
             grid = CostsheetExcelReaderBuilder(file, sheet_name).build()
             choice = business.sheet_choice(grid)
@@ -73,7 +86,8 @@ class CheckCostsheetFilesService(BaseService[CostsheetFilesRequest, CostsheetBat
             imported, errors = business.read(grid)
             price_type = business.file_price_type(imported)
             data = load_costing_data(FabricBusiness().clean_code(imported.header.tcfno)[0])
-            outcome = business.prepare(imported, data, customers, rows_ref, sales, price_type, self.today)
+            outcome = business.prepare(imported, data, customers, rows_ref, sales, price_type, self.today,
+                                       choice=HeaderChoice(**header.model_dump()))  # fmt: skip
         except AppError as exc:
             return FailedFileResponseBuilder(file.filename, exc.message, PriceType.FOB).build()
         outcome = outcome.model_copy(update={"errors": list(dict.fromkeys(errors + outcome.errors))})

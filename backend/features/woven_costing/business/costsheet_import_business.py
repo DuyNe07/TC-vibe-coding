@@ -13,6 +13,7 @@ from backend.core.exceptions import AppError
 from backend.features.woven_costing.business.costsheet_business import CostsheetBusiness
 from backend.features.woven_costing.business.count_business import CountBusiness
 from backend.features.woven_costing.business.fabric_business import FabricBusiness
+from backend.features.woven_costing.business.fabric_source_business import FabricSourceBusiness
 from backend.features.woven_costing.business.hint_business import HintBusiness
 from backend.features.woven_costing.business.norm_lookup_business import NormLookupBusiness
 from backend.features.woven_costing.business.process_ref_business import WR_STAGE, ProcessRefBusiness, stage_key
@@ -32,6 +33,7 @@ from backend.features.woven_costing.constants import (
     TCDN_STANDARD_PREFIX,
 )
 from backend.features.woven_costing.exceptions import WovenFileError
+from backend.features.woven_costing.models.adjustment import AdjustItem
 from backend.features.woven_costing.models.cost_items import CostItems
 from backend.features.woven_costing.models.costing_data import CostingData
 from backend.features.woven_costing.models.costsheet import Costsheet, FabricSnapshot
@@ -43,8 +45,10 @@ from backend.features.woven_costing.models.costsheet_import import (
     FileHeader,
     FileTwist,
     FileYarn,
+    HeaderChoice,
     ImportedSheet,
     ImportOutcome,
+    NameSuggestion,
 )
 from backend.features.woven_costing.models.costsheet_input import (
     CogsLine,
@@ -62,18 +66,22 @@ from backend.features.woven_costing.models.costsheet_result import AppliedParame
 from backend.features.woven_costing.models.enums import (
     NO_DYEING_FORMS,
     NO_WEAVING_FORMS,
+    AdjustKind,
     Currency,
     DyePlant,
     ExtraCostType,
+    FabricSource,
     Market,
     OrderType,
     PriceType,
     SaleForm,
     YarnDirection,
 )
+from backend.features.woven_costing.models.fabric import Fabric, FabricSpecs, FabricYarn
 from backend.features.woven_costing.models.norm_set import NormTables
 from backend.features.woven_costing.models.parameter_set import APPLIED_FINISHED_BC, APPLIED_GREIGE_BC, ParameterValues
 from backend.features.woven_costing.models.process_reference import ProcessRefRow
+from backend.features.woven_costing.models.yarn_names import YarnNamePair, YarnNames, yarn_core, yarn_counts
 from backend.shared.utils import strip_accents
 
 ZERO = Decimal(0)
@@ -96,6 +104,16 @@ JOB_TITLE = "GIA CONG NHUOM"
 FIRST_TEMPLATE_YEAR = 2025
 _UPDATED = re.compile(r"(\d{1,2})\s*/\s*(\d{1,2})\s*/\s*(\d{4})")
 G_CUSTOMER = "Khách hàng"
+G_SOURCE = "Nguồn mã vải"
+SOURCE_BY_YARN = "Đang dùng Peace vì sợi trong file khớp Peace, không khớp WFX."
+SOURCE_CLOSER = "Đang dùng Peace vì sợi trong file gần với Peace hơn WFX."  # BR-241 b (2026-12-30)
+G_HEADER = "Thông tin đơn"
+WEAVING_JOB_READ = 'File ghi "Mộc" và loại đơn "Gia Công": app hiểu là Gia công dệt'  # BR-245
+# BR-242: header cells sales choose on the upload box when the file has nothing the app can use
+CHOSEN = {"market": "thị trường", "order_type": "loại đơn hàng", "sale_form": "hình thức bán",
+          "order_meters": "số lượng"}  # fmt: skip
+COMPARED_ONLY = ("SL Se", "Độ săn", "Cone", "Tỷ giá VNĐ", "Tỷ lệ", "Se", "Hồ")  # cells that only feed BR-131
+SPEC_ROWS = ((9, "width_cm"), (10, "weft_density"), (11, "warp_density"), (12, "g_per_m"), (13, "gsm"))
 ITEMS = ("chemical", "labor", "depreciation", "power", "fuel", "material", "overhead")
 EXTRA_COLUMNS = {
     DyePlant.TCDN: ("U", "V", "W", "X", "Y", "Z", "AA"),
@@ -140,6 +158,9 @@ PARAM_LABELS = {
 }  # fmt: skip
 _SPACES = re.compile(r"\s+")
 DRAFT_NUMBER = "(chưa lưu)"
+
+
+HEADER_LISTS = ("thị trường", "loại đơn hàng", "hình thức bán")
 
 
 # ---- cell helpers ---------------------------------------------------------------------------------------------------
@@ -216,7 +237,14 @@ def _pct_gap(a: Decimal | None, b: Decimal | None) -> Decimal | None:
 
 
 class CostsheetImportBusiness(BaseBusiness[Costsheet]):
-    def __init__(self) -> None:
+    def __init__(self, draft: bool = False) -> None:
+        """``draft`` (BR-242, 2026-12-30): what the app cannot use becomes an item to adjust instead of an error."""
+        self.draft = draft
+        self.items: list[AdjustItem] = []
+        self.header_notes: list[Anomaly] = []
+        self.bad_prices: dict[int, str] = {}  # row -> price cell that is no number
+        self.names = YarnNames()
+        self.unmatched: tuple[list[tuple[YarnDirection, str]], list[tuple[YarnDirection, str]]] = ([], [])
         self.counts = CountBusiness()
         self.errors: list[str] = []
         self.notes: list[Anomaly] = []
@@ -264,14 +292,35 @@ class CostsheetImportBusiness(BaseBusiness[Costsheet]):
         try:
             return decimal(self.cells.get(address))
         except ValueError:
-            self.errors.append(f'Ô {address}: "{text(self.cells.get(address))}" không phải số. ({label})')
+            self._bad_cell(address, label, f'Ô {address}: "{text(self.cells.get(address))}" không phải số. ({label})')
             return None
+
+    def _item(self, kind: AdjustKind, **values: Any) -> None:
+        item = AdjustItem(kind=kind, **values)
+        same = [(i.kind, i.cell, i.direction, i.yarn_name) for i in self.items if i.cell or i.yarn_name]
+        if (item.kind, item.cell, item.direction, item.yarn_name) not in same:
+            self.items.append(item)
+
+    def _bad_cell(self, address: str, label: str, message: str) -> None:
+        """BR-129 error, or in a draft (BR-242) an item, a price to type or only an anomaly."""
+        if not self.draft:
+            self.errors.append(message)
+            return
+        found = text(self.cells.get(address))
+        if label == "Giá sợi":
+            self.bad_prices[_row(address)] = found
+        elif label in COMPARED_ONLY:
+            note = Anomaly(group=G_HEADER, content=f"Ô {address} ({label}) không phải số, app bỏ qua", in_file=found)
+            if note not in self.header_notes:
+                self.header_notes.append(note)
+        elif address != HEADER["order_meters"][0]:  # the meters are chosen on the upload box
+            self._item(AdjustKind.BAD_CELL, cell=address, label=label, in_file=found)
 
     def _date(self, address: str, label: str) -> date | None:
         try:
             return to_date(self.cells.get(address))
         except ValueError:
-            self.errors.append(f'Ô {address}: "{text(self.cells.get(address))}" không phải ngày. ({label})')
+            self._bad_cell(address, label, f'Ô {address}: "{text(self.cells.get(address))}" không phải ngày. ({label})')
             return None
 
     def _text(self, address: str) -> str:
@@ -281,6 +330,7 @@ class CostsheetImportBusiness(BaseBusiness[Costsheet]):
         """BR-127 + BR-128: the file in the words of the app, and the errors of the cells themselves (BR-129)."""
         plant = self.template(grid)
         self.cells, self.errors = grid.cells, []
+        self.items, self.header_notes, self.bad_prices = [], [], {}
         header = self.header()
         imported = ImportedSheet(
             template=plant,
@@ -312,10 +362,12 @@ class CostsheetImportBusiness(BaseBusiness[Costsheet]):
                 values[field] = self._text(address)
         for field in REQUIRED:
             address, label = HEADER[field]
-            if values[field] in ("", None):
+            if values[field] in ("", None) and not (self.draft and field in CHOSEN):
                 self.errors.append(f"Ô {address} ({label}): vui lòng nhập {label.lower()}.")
         meters = values["order_meters"]
-        if meters is not None and meters <= 0:
+        if meters is not None and meters <= 0 and self.draft:
+            values["order_meters"] = None
+        elif meters is not None and meters <= 0:
             self.errors.append(f"Ô {HEADER['order_meters'][0]} (Số Lượng (Mét)): số mét phải lớn hơn 0.")
         values["tcfno"] = values["tcfno"].upper()
         return FileHeader(**values)
@@ -328,7 +380,9 @@ class CostsheetImportBusiness(BaseBusiness[Costsheet]):
                 if not name:
                     continue
                 tax = _round(self._num(f"N{row}", "Thuế (%)"), 6)  # BR-128 b, BR-160 (2026-12-08)
-                if tax is not None and not ZERO <= tax < 1:
+                if tax is not None and not ZERO <= tax < 1 and self.draft:
+                    self._item(AdjustKind.BAD_CELL, cell=f"N{row}", label=f"Thuế (%) của sợi {name}", in_file=fmt(tax, True))
+                elif tax is not None and not ZERO <= tax < 1:
                     self.errors.append(f"Ô N{row}: thuế (%) của sợi {name} phải từ 0 đến dưới 100.")
                 lines.append(
                     FileYarn(
@@ -508,10 +562,62 @@ class CostsheetImportBusiness(BaseBusiness[Costsheet]):
         if not value:
             return ""
         found = next((o for o in options if key(o) == key(value)), None)
+        if found is None and self.draft:
+            if list_name not in HEADER_LISTS:  # those are chosen on the upload box
+                self._item(AdjustKind.NOT_IN_LIST, cell=address, label=list_name, in_file=value)
+            return ""
         if found is None:
             self.errors.append(f'Ô {address}: "{value}" không có trong danh sách {list_name}.')
             return value
         return found
+
+    @staticmethod
+    def needs_text(needs: list[str]) -> str:
+        return ", ".join(CHOSEN[field] for field in needs)
+
+    def with_choices(self, imported: ImportedSheet, choice: HeaderChoice) -> ImportedSheet:
+        """BR-245 / BR-242: what sales chose on the upload box wins; "Mộc" + "Gia Công" is a weaving job."""
+        h = imported.header
+        update: dict[str, Any] = {}
+        for field, label in CHOSEN.items():
+            mine, theirs = getattr(choice, field), getattr(h, field)
+            if not mine or mine == theirs:
+                continue
+            update[field] = mine
+            if theirs:
+                shown = [fmt(v) if isinstance(v, Decimal) else str(v) for v in (theirs, mine)]
+                self.header_notes.append(Anomaly(group=G_HEADER, content=f"Sales chọn lại {label}", in_file=shown[0],
+                                                 app_value=shown[1]))  # fmt: skip
+        read = h.model_copy(update=update)
+        job = key(read.sale_form) == key(SaleForm.GREIGE.value) and key(read.order_type) == key(OrderType.OUTSOURCE.value)
+        if job and not choice.sale_form:
+            read = read.model_copy(update={"sale_form": SaleForm.WEAVING_JOB.value})
+            self.header_notes.append(Anomaly(group=G_HEADER, content=WEAVING_JOB_READ, in_file=h.sale_form,
+                                             app_value=SaleForm.WEAVING_JOB.value))  # fmt: skip
+        return imported.model_copy(update={"header": read})
+
+    def file_snapshot(self, imported: ImportedSheet, code: str) -> FabricSnapshot:
+        """BR-242: a code the app does not have yet: specs of I9:J13 and yarns of the file, until SO / PD enter it."""
+        specs: dict[str, Decimal] = {}
+        for column, side in (("I", "greige"), ("J", "finished")):
+            for row, name in SPEC_ROWS:
+                try:
+                    value = decimal(self.cells.get(f"{column}{row}"))
+                except ValueError:
+                    value = None
+                if value:
+                    specs[f"{side}_{name}"] = value
+        yarns: list[FabricYarn] = []
+        for direction in YarnDirection:
+            mine = [f for f in imported.yarns if f.direction == direction]
+            yarns += [
+                FabricYarn(direction=direction, seq=seq, yarn_name=f.name, raw_yarn_name=f.name,
+                           rate=min(max((f.ratio or ZERO) * HUNDRED, ZERO), HUNDRED),
+                           twist_tpm=FabricBusiness().twist_of(f.name))
+                for seq, f in enumerate(mine, 1)
+            ]  # fmt: skip
+        self._item(AdjustKind.NEW_FABRIC, cell=HEADER["tcfno"][0], label="mã vải", in_file=code)
+        return FabricSnapshot(tcfno=code, fabric_name=f"{code} (theo file Excel)", specs=FabricSpecs(**specs), yarns=yarns)
 
     def check(
         self,
@@ -573,41 +679,77 @@ class CostsheetImportBusiness(BaseBusiness[Costsheet]):
     def pair_yarns(self, lines: list[YarnLine], files: list[FileYarn]) -> dict[tuple[YarnDirection, int], FileYarn]:
         """BR-128 b: app line -> file line of the same direction and name; a name used twice (same yarn, two
         twists) is paired in table order (fix 2026-12-02 after the DT T10 files)."""
-        used: set[int] = set()
-        pairs: dict[tuple[YarnDirection, int], FileYarn] = {}
-        for line in lines:
-            names = {name_key(line.yarn_name), name_key(line.source_yarn_name)} - {""}
-            found = next((i for i, f in enumerate(files) if i not in used and f.direction == line.direction
-                          and name_key(f.name) in names), None)  # fmt: skip
-            if found is not None:
-                used.add(found)
-                pairs[(line.direction, line.seq)] = files[found]
-        return pairs
+        found = self.match_yarns([(x.direction, x.yarn_name, x.source_yarn_name) for x in lines], files)
+        return {(lines[i].direction, lines[i].seq): files[j] for i, j in found.items()}
+
+    def match_yarns(self, apps: list[tuple[YarnDirection, str, str]], files: list[FileYarn]) -> dict[int, int]:
+        """BR-235: app line -> file line of the same direction. Same names first, then names that differ by twist, dashes
+        or the spelling of carbon, then the names SO joined; a name used twice is paired in table order."""
+        found: dict[int, int] = {}
+        for same in (name_key, yarn_core, self.names.canon):
+            for i, (direction, name, source) in enumerate(apps):
+                wanted = {same(name), same(source)} - {""}
+                if i in found:
+                    continue
+                j = next((j for j, f in enumerate(files) if j not in found.values() and f.direction == direction
+                          and same(f.name) in wanted), None)  # fmt: skip
+                if j is not None:
+                    found[i] = j
+        return found
 
     def _check_yarns(self, files: list[FileYarn], snapshot: FabricSnapshot, need_price: bool = True) -> None:
         """BR-129: the yarns of the file = the yarns of the fabric code (same direction, same name); BR-194
-        (2026-12-18): a price only where the sale form charges the yarn (``need_price``)."""
+        (2026-12-18): a price only where the sale form charges the yarn (``need_price``). In a draft (BR-242) every
+        difference is an item to adjust."""
         code = snapshot.tcfno
+        every = self._app_lines(snapshot)
+        found = self.match_yarns([(d, name, source) for d, name, source, _ in every], files)
+        self.unmatched = ([(f.direction, f.name) for j, f in enumerate(files) if j not in found.values()],
+                          [(a[0], a[1]) for i, a in enumerate(every) if i not in found])  # fmt: skip
         for direction in (YarnDirection.WARP, YarnDirection.WEFT):
-            apps = [a for a in self._app_lines(snapshot) if a[0] == direction]
-            used: set[int] = set()
-            for _, name, source, ratio in apps:
-                found = next((i for i, f in enumerate(files) if f.direction == direction and i not in used
-                              and name_key(f.name) in {name_key(name), name_key(source)}), None)  # fmt: skip
-                if found is None:
-                    self.errors.append(
-                        f'Dòng sợi {direction.value}: mã vải {code} có sợi "{name}" nhưng file không có.'
-                    )
+            for i, (side, name, _, ratio) in enumerate(every):
+                if side != direction:
                     continue
-                used.add(found)
-                f = files[found]
+                if i not in found:
+                    if self.draft:
+                        self._item(AdjustKind.MISSING_YARN, direction=direction, yarn_name=name, label="tên sợi")
+                    else:
+                        self.errors.append(
+                            f'Dòng sợi {direction.value}: mã vải {code} có sợi "{name}" nhưng file không có.'
+                        )
+                    continue
+                f = files[found[i]]
                 if need_price and ratio > 0 and not f.price:
-                    self.errors.append(f'Ô E{f.row}: sợi "{f.name}" chưa có giá.')
-            for i, f in enumerate(files):
-                if f.direction == direction and i not in used:
+                    if self.draft:
+                        self._item(AdjustKind.NO_PRICE, cell=f"E{f.row}", direction=direction, yarn_name=name,
+                                   label="giá sợi", in_file=self.bad_prices.get(f.row, ""))  # fmt: skip
+                    else:
+                        self.errors.append(f'Ô E{f.row}: sợi "{f.name}" chưa có giá.')
+            for j, f in enumerate(files):
+                if f.direction != direction or j in found.values():
+                    continue
+                if self.draft:
+                    self._item(AdjustKind.FILE_YARN, cell=f"D{f.row}", direction=direction, in_file=f.name,
+                               label="tên sợi", price=f.price, tax_rate=_rate(f.tax_rate),
+                               waste_rate=_rate(f.waste_rate))  # fmt: skip
+                else:
                     self.errors.append(
                         f'Dòng sợi {direction.value}: file có "{f.name}" (dòng {f.row}) nhưng mã vải {code} không có sợi này.'
                     )
+
+    def suggestions(self, pairs: list[YarnNamePair]) -> list[NameSuggestion]:
+        """BR-236: the names left on both sides with the same counts and ply."""
+        rows, left = [], list(self.unmatched[1])
+        for direction, file_name in self.unmatched[0]:
+            counts = yarn_counts(file_name)
+            app = next((x for x in left if counts and x[0] == direction and yarn_counts(x[1]) == counts), None)
+            if app is None:
+                continue
+            left.remove(app)
+            sent = max((p for p in pairs if p.joins(file_name, app[1])), key=lambda p: p.updated_at, default=None)
+            rows.append(NameSuggestion(direction=direction, file_name=file_name, app_name=app[1],
+                                       status=sent.status if sent else None, reason=sent.reason if sent else ""))  # fmt: skip
+        return rows
 
     def _check_lists(self, imported: ImportedSheet, tables: NormTables) -> ImportedSheet:
         lookup = NormLookupBusiness(tables)
@@ -625,10 +767,10 @@ class CostsheetImportBusiness(BaseBusiness[Costsheet]):
             hcm = d.model_copy(update={
                 "dye_material": self._pick(d.dye_material, HCM_MATERIALS, "D88", "nguyên liệu nhuộm"),
                 "color_level": self._pick(d.color_level, [*HCM_COLORS, BLENDED], "F88", "cấp màu"),
-                "special_stages": [self._pick(s, stages, f"D{92 + i}", "công đoạn đặc biệt")
-                                   for i, s in enumerate(d.special_stages)],
-                "special_features": [self._pick(s, features, f"D{99 + i}", "tính năng đặc biệt")
-                                     for i, s in enumerate(d.special_features)],
+                "special_stages": [x for i, s in enumerate(d.special_stages)
+                                   if (x := self._pick(s, stages, f"D{92 + i}", "công đoạn đặc biệt"))],
+                "special_features": [x for i, s in enumerate(d.special_features)
+                                     if (x := self._pick(s, features, f"D{99 + i}", "tính năng đặc biệt"))],
             })  # fmt: skip
             return imported.model_copy(update={"hcm": hcm})
         d = imported.tcdn
@@ -638,8 +780,8 @@ class CostsheetImportBusiness(BaseBusiness[Costsheet]):
             "color_level": self._pick(d.color_level, [*TCDN_COLORS, TCDN_COLOR_ALL, BLENDED], "G86", "cấp màu"),
             "special_dye": self._pick(d.special_dye, lookup.list_values(LIST_SPECIAL_DYES), "D87", "phẩm nhuộm đặc biệt"),
             "wr_chemical": self._pick(d.wr_chemical, lookup.list_values(LIST_WR), "E91", "hóa chất WR"),
-            "extra_stages": [s.model_copy(update={"name": self._pick(s.name, stages, f"D{92 + i}", "công đoạn TCDN")})
-                             for i, s in enumerate(d.extra_stages)],
+            "extra_stages": [s.model_copy(update={"name": x}) for i, s in enumerate(d.extra_stages)
+                             if (x := self._pick(s.name, stages, f"D{92 + i}", "công đoạn TCDN"))],
         })  # fmt: skip
         return imported.model_copy(update={"tcdn": tcdn})
 
@@ -654,11 +796,18 @@ class CostsheetImportBusiness(BaseBusiness[Costsheet]):
         price_type: PriceType,
         today: date,
         chosen: str = "",
+        choice: HeaderChoice | None = None,
     ) -> ImportOutcome:
         """BR-129 checks, then a draft costsheet like UC-15 + UC-16 with the cells of the file (BR-128), the
         comparison (BR-130) and the anomalies (BR-131). Nothing is stored here."""
         fabric_biz, costing = FabricBusiness(), CostsheetBusiness()
-        snapshot = fabric_biz.snapshot(data.fabric) if data.fabric is not None else None
+        self.names = data.yarn_names  # BR-235
+        imported = self.with_choices(imported, choice or HeaderChoice())
+        fabric, source_note, mismatch = self.source_for(imported, data)  # BR-234 (2026-12-30)
+        snapshot = fabric_biz.snapshot(fabric) if fabric is not None else None
+        code = imported.header.tcfno
+        if snapshot is None and self.draft and code and fabric_biz.code_check(code).ok:  # BR-242
+            snapshot = self.file_snapshot(imported, fabric_biz.clean_code(code)[0])
         day = imported.header.costing_date or today
         tables: NormTables | None = None
         errors: list[str] = []
@@ -668,11 +817,16 @@ class CostsheetImportBusiness(BaseBusiness[Costsheet]):
         except AppError as exc:
             errors.append(exc.message)
         imported, found = self.check(imported, customers, snapshot, tables, chosen)
+        if mismatch:
+            self.notes.append(Anomaly(group=G_SOURCE, content=source_note))
         errors = list(dict.fromkeys(found + errors))
         missing = self.customer_missing
-        if errors or snapshot is None or tables is None:
-            return ImportOutcome(imported=imported, errors=errors, customer_missing=missing)
         h = imported.header
+        needs = [field for field in CHOSEN if self.draft and not getattr(h, field)]
+        extra: dict[str, Any] = {"needs": needs, "adjustments": self.items,
+                                 "suggestions": self.suggestions(data.yarn_pairs)}  # fmt: skip
+        if errors or needs or snapshot is None or tables is None:
+            return ImportOutcome(imported=imported, errors=errors, customer_missing=missing, **extra)
         username, name, team = sales
         sheet = Costsheet(
             costsheet_no=DRAFT_NUMBER, dye_plant=imported.template, customer_name=h.customer_name,
@@ -680,7 +834,8 @@ class CostsheetImportBusiness(BaseBusiness[Costsheet]):
             sale_form=SaleForm(h.sale_form), greige_buy_price=h.greige_buy_price, delivery_date=h.delivery_date,
             sales_username=username, sales_name=name, team=team, costing_date=day, tcfno=snapshot.tcfno,
             order_meters=h.order_meters, price_type=price_type, fabric_snapshot=snapshot,
-            yarn_lines=HintBusiness().build_yarn_lines(snapshot), created_by=username,
+            fabric_source_note=source_note,
+            yarn_lines=HintBusiness().build_yarn_lines(snapshot), created_by=username, adjustments=self.items,
         )  # fmt: skip
         sheet = costing.recalculate(self.apply(sheet, imported), data, today)
         values = costing.parameter_set_on(data, day).values
@@ -696,10 +851,37 @@ class CostsheetImportBusiness(BaseBusiness[Costsheet]):
             standard = lookup.tcdn_standard_processes().get(sheet.tcdn_dyeing.dye_material, "")
             options = [p.code for p in tables.tcdn_processes if not p.code.startswith(TCDN_STANDARD_PREFIX)]
             hint = self.stage_hint(rows, sheet.tcfno, standard, options)
-        anomalies = self.notes + self.anomalies(imported, sheet, defaults, compare, hint)
+        anomalies = self.header_notes + self.notes + self.anomalies(imported, sheet, defaults, compare, hint)
         return ImportOutcome(
-            imported=imported, sheet=sheet, compare=compare, anomalies=anomalies, customer_missing=missing
+            imported=imported, sheet=sheet, compare=compare, anomalies=anomalies, customer_missing=missing, **extra
         )
+
+    def source_for(self, imported: ImportedSheet, data: CostingData) -> tuple[Fabric | None, str, bool]:
+        """BR-234 (2026-12-30): the source of BR-231; when the yarns of the file have to be the yarns of the code
+        (BR-129) and only match Peace, Peace is used (True = noted as an anomaly)."""
+        if data.fabrics is None:
+            return data.fabric, "", False
+        sale_form = next((s for s in SaleForm if key(s.value) == key(imported.header.sale_form)), None)
+        standard = data.standard(sale_form)
+        choice = FabricSourceBusiness().choose(data.fabrics, sale_form, standard=standard)
+        if standard is not None and standard.source is not None:  # BR-241 a: the file does not change the source
+            return choice.fabric, choice.note, False
+        peace = data.fabrics.of(FabricSource.PEACE)
+        if (
+            choice.fabric.source == FabricSource.WFX
+            and peace is not None
+            and sale_form not in NO_WEAVING_FORMS
+        ):
+            mine, theirs = (self._differences(imported.yarns, f) for f in (choice.fabric, peace))
+            if theirs < mine:  # BR-241 b: the source with the fewest yarns apart
+                return peace, SOURCE_CLOSER if theirs else SOURCE_BY_YARN, True
+        return choice.fabric, choice.note, False
+
+    def _differences(self, files: list[FileYarn], fabric: Fabric) -> int:
+        """Yarn names of the file and of the code without a partner (BR-235), prices aside."""
+        lines = self._app_lines(FabricBusiness().snapshot(fabric))
+        found = self.match_yarns([(d, name, source) for d, name, source, _ in lines], files)
+        return len(files) + len(lines) - 2 * len(found)
 
     # ---- BR-128: apply to a new costsheet --------------------------------------------------------------------------
     def apply(self, sheet: Costsheet, imported: ImportedSheet) -> Costsheet:
@@ -710,11 +892,11 @@ class CostsheetImportBusiness(BaseBusiness[Costsheet]):
         pairs = self.pair_yarns(sheet.yarn_lines, _file_yarns(imported))  # BR-194 (c)
         for line in sheet.yarn_lines:
             f = pairs.get((line.direction, line.seq))
-            if f is None:
-                lines.append(line)
+            if f is None:  # BR-242 (2026-12-31): the price sales type here is in VND like the rest of the file
+                vnd = {"price_currency": Currency.VND} if self.draft else {}
+                lines.append(line.model_copy(update=vnd))
                 continue
-            waste = f.waste_rate if f.waste_rate is not None and ZERO <= f.waste_rate < 1 else ZERO
-            tax = f.tax_rate if f.tax_rate is not None and ZERO <= f.tax_rate < 1 else ZERO  # BR-160
+            waste, tax = _rate(f.waste_rate), _rate(f.tax_rate)  # BR-160
             lines.append(line.model_copy(update={"price_currency": Currency.VND, "price_input": f.price,
                                                  "price_entered_on": day, "waste_rate": waste,
                                                  "tax_rate": tax}))  # fmt: skip
@@ -909,6 +1091,10 @@ def _round(value: Decimal | None, places: int) -> Decimal | None:
     return rounded.quantize(Decimal(1)) if rounded == rounded.to_integral() else rounded.normalize()
 
 
+def _rate(value: Decimal | None) -> Decimal:
+    return value if value is not None and ZERO <= value < 1 else ZERO
+
+
 def _yes(value: bool) -> str:
     return "Có" if value else "Không"
 
@@ -930,7 +1116,6 @@ def _no_yarn(sale_form: str | None) -> bool:
 def _file_yarns(imported: ImportedSheet) -> list[FileYarn]:
     """The yarn lines of the file the app uses (none for the sale forms of BR-194 c)."""
     return [] if _no_yarn(imported.header.sale_form) else imported.yarns
-
 
 
 def file_stages(dyeing: TcdnDyeingInput) -> list[str]:

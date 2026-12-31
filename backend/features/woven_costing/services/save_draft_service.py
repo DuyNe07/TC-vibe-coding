@@ -8,7 +8,6 @@ from backend.features.woven_costing.builders.costsheet_response_builder import C
 from backend.features.woven_costing.business.access_business import AccessBusiness
 from backend.features.woven_costing.business.costsheet_business import CostsheetBusiness
 from backend.features.woven_costing.business.fabric_business import FabricBusiness
-from backend.features.woven_costing.business.hint_business import HintBusiness
 from backend.features.woven_costing.business.workflow_business import WorkflowBusiness
 from backend.features.woven_costing.dto.costsheet_dto import CostsheetInputRequest, CostsheetResponse
 from backend.features.woven_costing.exceptions import CostsheetNotFoundError
@@ -38,19 +37,17 @@ class SaveDraftService(BaseService[CostsheetInputRequest, CostsheetResponse]):
             raise CostsheetNotFoundError("Không tìm thấy costsheet. Hãy tạo costsheet trước khi lưu nháp.")
         ensure_unchanged(request.data_stamp, [sheet])
         access.ensure_owner(user, sheet)
+        business = CostsheetBusiness()
         workflow = WorkflowBusiness()
         workflow.ensure_editable(sheet)
         fabric = FabricBusiness()
         code = fabric.ensure_code(request.tcfno or sheet.tcfno)
         data = load_costing_data(code)
         typed = request
-        if code != sheet.tcfno and data.fabric is not None:
-            snapshot = fabric.snapshot(data.fabric)
-            sheet = sheet.model_copy(update={"fabric_snapshot": snapshot, "fabric_overridden": False, "tcfno": code,
-                                             "yarn_lines": HintBusiness().build_yarn_lines(snapshot)})  # fmt: skip
+        if data.fabrics is not None and code != sheet.tcfno:
+            sheet = business.use_fabric(sheet, data.fabrics, request.sale_form, standard=data.standard(request.sale_form))  # BR-231
             typed = request.model_copy(update={"yarn_lines": []})
         sheet = CostsheetInputBuilder(sheet, typed, self.today, request.confirm_yarn_prices).build()
-        business = CostsheetBusiness()
         names = [c.name for c in CustomerRepository().list_all()]
         business.check_header(sheet, names, data.fabric is not None)
         oc_no = workflow.clean_oc(request.oc_no) if request.oc_no.strip() else ""

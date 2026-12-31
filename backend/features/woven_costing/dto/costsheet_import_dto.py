@@ -6,7 +6,23 @@ from decimal import Decimal
 from pydantic import Field
 
 from backend.core.base import BaseDTO, BaseRequestDTO, BaseResponseDTO, UploadedFileDTO
-from backend.features.woven_costing.models.enums import BatchFileStatus, DyePlant, PriceType
+from backend.features.woven_costing.models.enums import (
+    AdjustKind,
+    BatchFileStatus,
+    DyePlant,
+    PriceType,
+    YarnDirection,
+    YarnPairStatus,
+)
+
+
+class HeaderChoiceDTO(BaseDTO):
+    """BR-242, BR-245 (2026-12-30): chosen on the upload box; empty = as in the file."""
+
+    market: str = ""
+    order_type: str = ""
+    sale_form: str = ""
+    order_meters: Decimal | None = None
 
 
 class CostsheetFileRequest(BaseRequestDTO):
@@ -17,6 +33,8 @@ class CostsheetFileRequest(BaseRequestDTO):
     sheet_name: str = ""  # fix 2026-12-03 (4a): the costing sheet sales chose when the file has several
     customer_name: str = ""  # BR-161 (2026-12-08): the customer sales chose on the screen (wins over the file)
     auto_price_type: bool = False  # BR-185 (2026-12-10): take the price type from the F&I cell of the file
+    as_draft: bool = False  # BR-242 (2026-12-30): errors sales can fix become items of the draft
+    choice: HeaderChoiceDTO = Field(default_factory=HeaderChoiceDTO)
 
 
 class CostsheetImportRequest(BaseRequestDTO):
@@ -66,6 +84,29 @@ class ImportConeDTO(BaseDTO):
     quantity_kg: Decimal | None = None
 
 
+class AdjustItemDTO(BaseDTO):
+    """4.45 one thing of the file still to adjust."""
+
+    id: str
+    kind: AdjustKind
+    cell: str = ""
+    label: str = ""
+    in_file: str = ""
+    direction: YarnDirection | None = None
+    yarn_name: str = ""
+    price: Decimal | None = None
+
+
+class NamePairDTO(BaseDTO):
+    """BR-236: two names that may be one yarn."""
+
+    direction: YarnDirection
+    file_name: str
+    app_name: str
+    status: YarnPairStatus | None = None
+    reason: str = ""
+
+
 class CostsheetImportResponse(BaseResponseDTO):
     """UC-69 result (``errors`` -> no costsheet can be created) and UC-70 result (``costsheet_id`` set)."""
 
@@ -92,10 +133,15 @@ class CostsheetImportResponse(BaseResponseDTO):
     costsheet_id: str = ""
     costsheet_no: str = ""
     message: str = ""
+    order_type: str = ""
+    market: str = ""
+    needs: list[str] = Field(default_factory=list)  # BR-242: market / order_type / sale_form / order_meters
+    adjustments: list[AdjustItemDTO] = Field(default_factory=list)
+    name_pairs: list[NamePairDTO] = Field(default_factory=list)
 
     @property
     def can_create(self) -> bool:
-        return not self.errors and self.template is not None and bool(self.customer_name)  # BR-161
+        return not self.errors and not self.needs and self.template is not None and bool(self.customer_name)  # BR-161
 
 
 class CostsheetImportViewResponse(BaseResponseDTO):
@@ -116,6 +162,8 @@ class CostsheetFilesRequest(BaseRequestDTO):
 
     files: list[UploadedFileDTO] = Field(default_factory=list)
     sheet_names: list[str] = Field(default_factory=list)  # BR-184: costing sheet chosen per file (same order)
+    choices: list[HeaderChoiceDTO] = Field(default_factory=list)  # BR-242, BR-245, same order
+    as_draft: bool = False
 
 
 class CostsheetBatchRowDTO(BaseDTO):
@@ -174,6 +222,7 @@ class CostsheetBatchResultDTO(BaseDTO):
     costsheet_id: str = ""
     costsheet_no: str = ""
     reason: str = ""
+    to_adjust: int = 0  # BR-244
 
 
 class CostsheetBatchCreateResponse(BaseResponseDTO):

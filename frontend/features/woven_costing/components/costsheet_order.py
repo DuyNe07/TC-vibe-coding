@@ -23,6 +23,12 @@ from backend.features.woven_costing.dto.list_dto import CostsheetOptionsResponse
 from frontend.core.base_page import BasePage
 from frontend.features.woven_costing.components.customer_dialog import add_customer_dialog
 from frontend.features.woven_costing.components.errors import attempt
+from frontend.features.woven_costing.components.fabric_sources import (
+    SOURCE_CHOICES,
+    source_line,
+    source_notes,
+    standard_note,
+)
 from frontend.features.woven_costing.components.flash import set_flash
 from frontend.features.woven_costing.components.i18n import format_number, panel, st
 from frontend.features.woven_costing.components.labels import (
@@ -181,10 +187,13 @@ def order_block(
             tcfno = st.text_input(req("Mã vải", not off), value=data.tcfno, max_chars=15, key=key("tcfno"),
                                   disabled=off)  # fmt: skip
             missing_hint(page.state, "Mã vải")
+            source_line(page, w, key("change_source"))  # 2026-12-30 (BR-231..BR-233)
         with c4:
             meters = st.number_input(req("Số lượng đặt (m)", not off), min_value=0.0, step=100.0,
                                      value=num(data.order_meters), key=key("meters"), disabled=off)  # fmt: skip
             missing_hint(page.state, "Số lượng đặt (m)")
+        source_notes(w)
+        standard_note(feature, w)  # BR-241 (2026-12-30)
         c1, c2, c3, _ = st.columns(4)
         with c1:
             sale_form = _select(req("Hình thức bán", not off), SALE_FORMS, data.sale_form, key("sale_form"),
@@ -319,6 +328,12 @@ def create_panel(page: BasePage, feature: WovenCostingController, options: Costs
                 tcfno = st.text_input(req("Mã vải"), max_chars=15, placeholder="Ví dụ EM35790026",
                                       key=page.key("new.tcfno"))  # fmt: skip
                 missing_hint(page.state, "Mã vải")
+                fabric_source = st.segmented_control(  # BR-231 (2026-12-30)
+                    "Nguồn mã vải", SOURCE_CHOICES, default=SOURCE_CHOICES[0], required=True,
+                    key=page.key("new.fabric_source"),
+                    help="Mã đã có nguồn chuẩn thì app dùng nguồn chuẩn, ô này chỉ dùng cho mã chưa chốt. Để sẵn WFX; WFX không "
+                    "có hoặc thiếu số thì app dùng Peace và ghi rõ trên phiếu.",
+                )  # fmt: skip
                 meters = st.number_input(
                     req("Số lượng đặt (m)"), min_value=0.0, step=100.0, value=None, key=page.key("new.meters")
                 )
@@ -352,6 +367,7 @@ def create_panel(page: BasePage, feature: WovenCostingController, options: Costs
                         order_meters=dec(meters),
                         price_type=price_type,
                         oc_no=(oc_no or "").strip(),
+                        fabric_source=fabric_source or SOURCE_CHOICES[0],
                     )
                 )
             )

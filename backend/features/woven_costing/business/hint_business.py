@@ -41,6 +41,8 @@ REASON_FILAMENT = "Filament SIM/NIM"
 _HO = re.compile(r"(?<![A-Z])HO(?![A-Z])")
 _FILAMENT_COUNT = re.compile(r"\d\s*D(?![A-Z])|\d\s*D/")
 _SPUN_COUNT = re.compile(r"(\d+(?:\.\d+)?)\s*/")
+_READY_TWISTED = re.compile(r"\bSE\s*SAN\b")  # "se sẵn" / "se sẳn" without accents
+_ZERO_TWIST = re.compile(r"0+(?:[.,]0*)?\s*(?:T/M|$)", re.IGNORECASE)
 
 
 class YarnRatioRule(BaseBusinessRule[Decimal]):
@@ -62,8 +64,13 @@ class HintBusiness(BaseBusiness[Decimal]):
         return (YarnRatioRule(),)
 
     def twist_suggested(self, yarn: FabricYarn) -> bool:
-        """BR-06: a yarn with a twist (T/M) is suggested as Se."""
-        return bool(yarn.twist_tpm.strip())
+        """BR-06: a yarn with a twist (T/M) is suggested as Se. Fix 2026-12-31: a twist of zero ("0.0000T/M" in the WFX
+        files) is no twist, and a yarn bought already twisted ("se sẵn" in the name shown on the costsheet) is not twisted
+        by the plant."""
+        if _READY_TWISTED.search(strip_accents(yarn.raw_yarn_name or yarn.yarn_name).upper()):
+            return False
+        tpm = yarn.twist_tpm.strip()
+        return bool(tpm) and not _ZERO_TWIST.match(tpm)
 
     def name_needs_size(self, fabric_name: str) -> bool:
         """BR-07: the fabric name has HO as a separate word, or SIMHO / HOSOI."""

@@ -8,7 +8,6 @@ from backend.features.woven_costing.builders.costsheet_response_builder import C
 from backend.features.woven_costing.business.access_business import AccessBusiness
 from backend.features.woven_costing.business.costsheet_business import CostsheetBusiness
 from backend.features.woven_costing.business.fabric_business import FabricBusiness
-from backend.features.woven_costing.business.hint_business import HintBusiness
 from backend.features.woven_costing.dto.costsheet_dto import CostsheetInputRequest, CostsheetResponse
 from backend.features.woven_costing.exceptions import CostsheetNotFoundError
 from backend.features.woven_costing.models.costsheet import Costsheet, FabricSnapshot
@@ -49,17 +48,15 @@ class CalculateCostsheetService(BaseService[CostsheetInputRequest, CostsheetResp
         code = FabricBusiness().clean_code(request.tcfno or sheet.tcfno)[0]
         data = load_costing_data(code)
         typed = request
-        if data.fabric is not None and data.fabric.tcfno != sheet.fabric_snapshot.tcfno:
-            snapshot = FabricBusiness().snapshot(data.fabric)
-            sheet = sheet.model_copy(update={"fabric_snapshot": snapshot, "fabric_overridden": False, "tcfno": code,
-                                             "yarn_lines": HintBusiness().build_yarn_lines(snapshot)})  # fmt: skip
+        if data.fabrics is not None and data.fabrics.base.tcfno != sheet.fabric_snapshot.tcfno:
+            sheet = business.use_fabric(sheet, data.fabrics, request.sale_form, standard=data.standard(request.sale_form))  # BR-231
             typed = request.model_copy(update={"yarn_lines": []})
         sheet = CostsheetInputBuilder(sheet, typed, self.today, request.confirm_yarn_prices).build()
         # 2026-12-09: keep the OC typed in the box (not saved here) so a recalculation does not empty the box
         sheet = sheet.model_copy(update={"oc_no": (request.oc_no or "").strip()})
         business.check_yarn_tax(sheet)  # BR-160
         wanted = {o.code: o.used_value for o in request.parameter_overrides}
-        if data.fabric is None:
+        if data.fabric is None and not sheet.fabric_from_file:
             warning = CostWarning(code="BR-03", blocking=True,
                                   message=f"Mã vải {code or '(trống)'} chưa có trong dữ liệu gốc. Liên hệ SO hoặc PD nhập nhanh mã này.")  # fmt: skip
             sheet = sheet.model_copy(update={"result": CostsheetResult(warnings=[warning])})

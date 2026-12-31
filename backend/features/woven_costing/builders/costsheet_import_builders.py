@@ -2,6 +2,7 @@
 
 from backend.core.base import BaseBuilder
 from backend.features.woven_costing.dto.costsheet_import_dto import (
+    AdjustItemDTO,
     AnomalyDTO,
     CompareRowDTO,
     CostsheetImportResponse,
@@ -9,7 +10,9 @@ from backend.features.woven_costing.dto.costsheet_import_dto import (
     ImportConeDTO,
     ImportTwistDTO,
     ImportYarnDTO,
+    NamePairDTO,
 )
+from backend.features.woven_costing.models.adjustment import AdjustItem
 from backend.features.woven_costing.models.costsheet_import import (
     Anomaly,
     CompareRow,
@@ -23,6 +26,10 @@ from backend.features.woven_costing.models.enums import DyePlant, PriceType
 
 def compare_rows(rows: list[CompareRow]) -> list[CompareRowDTO]:
     return [CompareRowDTO(**r.model_dump()) for r in rows]
+
+
+def adjust_rows(rows: list[AdjustItem]) -> list[AdjustItemDTO]:
+    return [AdjustItemDTO(**{name: getattr(i, name) for name in AdjustItemDTO.model_fields}) for i in rows]
 
 
 def anomaly_rows(rows: list[Anomaly]) -> list[AnomalyDTO]:
@@ -60,6 +67,8 @@ class CostsheetImportResponseBuilder(BaseBuilder[CostsheetImportResponse]):
             costsheet_id=self.costsheet_id, costsheet_no=self.costsheet_no, message=self.message,
             sheet_name=self.grid.sheet_name if self.grid else "",
             sheet_options=self.grid.sheet_options if self.grid else [],
+            order_type=h.order_type, market=h.market, needs=o.needs, adjustments=adjust_rows(o.adjustments),
+            name_pairs=[NamePairDTO(**p.model_dump()) for p in o.suggestions],
         )  # fmt: skip
         if sheet is None:
             return response

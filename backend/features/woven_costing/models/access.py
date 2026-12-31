@@ -133,6 +133,11 @@ USE_CASE_ROLES: Final = {
     "UC-107": REPORTERS,  # 2026-12-21 lưu báo cáo kế hoạch (BR-203)
     "UC-111": (_SO,),  # 2026-12-25 hệ số theo khách hàng (BR-224, BR-225)
     "UC-112": (_SO,),  # 2026-12-28 người nhận báo cáo doanh thu theo ngành (BR-226, BR-228)
+    "UC-114": CREATORS,  # 2026-12-30 đổi nguồn thông số vải (BR-232)
+    "UC-115": CREATORS,  # 2026-12-30 (b) tên sợi: Sales gửi, SO ghép (BR-237)
+    "UC-116": (_SO,),
+    "UC-118": (_SO, _PD),  # 2026-12-30 (c) chốt nguồn chuẩn (BR-240)
+    "UC-119": CREATORS,  # mục cần điều chỉnh (BR-243)
     "UC-113": REPORTERS,  # 2026-12-28 kiểm tra người nhận trước khi gửi (BR-227)
     "UC-108": REPORTERS,  # 2026-12-21 so sánh 2 bản báo cáo (BR-204)
 }
@@ -221,5 +226,10 @@ USE_CASE_NAMES: Final = {
     "UC-111": "Hệ số theo khách hàng",
     "UC-112": "Người nhận báo cáo doanh thu",
     "UC-113": "Kiểm tra người nhận báo cáo doanh thu",
+    "UC-114": "Đổi nguồn thông số vải trên phiếu",
+    "UC-115": "Gửi SO xác nhận tên sợi",
+    "UC-116": "Ghép hoặc bỏ tên sợi",
+    "UC-118": "Chốt nguồn chuẩn của mã vải",
+    "UC-119": "Xử lý mục cần điều chỉnh",
     "UC-108": "So sánh 2 bản báo cáo doanh thu",
 }

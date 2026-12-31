@@ -193,4 +193,6 @@ class ReviewSources(BaseValueObject):
     plant_rows: list[ProcessRefRow] = Field(default_factory=list)  # rows of the plant process file in use (F-10)
     standard: dict[str, dict[str, str]] = Field(default_factory=dict)  # norm set code -> material -> standard chain
     stage_options: dict[str, list[str]] = Field(default_factory=dict)  # norm set code -> TCDN stages with own norm
-    fabrics: dict[str, FabricSpecs] = Field(default_factory=dict)  # BR-126 b: tcfno -> specs of the fabric data today
+    fabrics: dict[str, FabricSpecs] = Field(
+        default_factory=dict
+    )  # BR-126 b: tcfno and "tcfno|source" -> specs of the fabric data today

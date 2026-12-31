@@ -29,3 +29,8 @@ def round_up(value: Decimal) -> Decimal:
 def same_text(left: str, right: str) -> bool:
     """Excel MATCH compares text without case."""
     return left.strip().casefold() == right.strip().casefold()
+
+
+def vnd_text(value: Decimal) -> str:
+    """77879.4 -> "77.879" (messages and history)."""
+    return f"{round_half_up(value):,}".replace(",", ".")

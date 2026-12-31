@@ -10,8 +10,10 @@ from backend.features.woven_costing.models.enums import BatchFileStatus, PriceTy
 from backend.shared.file_io import ExcelWriter
 
 RESULT_SHEET = "Ket qua"
+ADJUST_COLUMN = "Cần điều chỉnh"
 RESULT_COLUMNS = (
-    "STT", "Tên file", "Mã vải", "Khách hàng", "Nhà máy", "Loại giá", "Kết quả", "Số costsheet", "Lý do",
+    "STT", "Tên file", "Mã vải", "Khách hàng", "Nhà máy", "Loại giá", "Kết quả", "Số costsheet",
+    ADJUST_COLUMN, "Lý do",
 )  # fmt: skip
 CREATED, NOT_CREATED = "Đã tạo", "Không tạo"
 
@@ -66,9 +68,12 @@ class BatchExportBuilder(BaseBuilder[FileDownloadDTO]):
                 "Loại giá": r.price_type.value if r.price_type else "",
                 "Kết quả": CREATED if r.created else NOT_CREATED,
                 "Số costsheet": r.costsheet_no,
+                ADJUST_COLUMN: r.to_adjust or None,
                 "Lý do": r.reason,
             }
             for r in self.rows
         ] or [dict.fromkeys(RESULT_COLUMNS)]
+        if not any(r.to_adjust for r in self.rows):  # BR-244: the column only when a draft has something to adjust
+            data = [{k: v for k, v in row.items() if k != ADJUST_COLUMN} for row in data]
         return FileDownloadDTO(filename=self.file_name, content=ExcelWriter().write({RESULT_SHEET: data}),
                                mime_type=MimeType.XLSX)  # fmt: skip
