@@ -4,6 +4,7 @@ from frontend.core.feature_manifest import FeatureManifest
 from frontend.features.attendance.pages.data_page import AttendanceDataPage
 from frontend.features.attendance.pages.import_page import AttendanceImportPage
 from frontend.features.attendance.pages.my_page import MyAttendancePage
+from frontend.features.attendance.pages.wrapped_page import MyWrappedPage
 
 FEATURE = FeatureManifest(
     key="attendance",
@@ -13,5 +14,5 @@ FEATURE = FeatureManifest(
     group="Nhân sự",
     owner="AI Team",
     start_here=True,
-    pages=(MyAttendancePage, AttendanceDataPage, AttendanceImportPage),
+    pages=(MyAttendancePage, MyWrappedPage, AttendanceDataPage, AttendanceImportPage),
 )

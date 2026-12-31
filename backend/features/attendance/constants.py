@@ -100,3 +100,15 @@ ARRIVAL_BIN_MINUTES: Final = 10
 ARRIVAL_FROM: Final = 6 * 60 + 30  # the arrival chart: earlier / later arrivals fall into the outer bars
 ARRIVAL_TO: Final = 9 * 60
 OFFICE_START: Final = "08:00"
+
+# Wrapped 2026 (UC-10, UC-11)
+WRAPPED_YEAR: Final = 2026
+WRAPPED_MIN_DAYS: Final = 20  # fewer days than this: the person is left out of the rankings of the others
+WRAPPED_MIN_TEAM: Final = 3  # a smaller unit is counted with the unit above it
+WRAPPED_GONE_DAYS: Final = 45  # no activity for this long before the newest data: no longer here, not ranked, not named
+WRAPPED_EARLY_LIMIT: Final = 240  # a punch further before / after the shift belongs to another shift
+WRAPPED_LATE_LIMIT: Final = 480
+WRAPPED_CLOSE_SECONDS: Final = 600
+WRAPPED_FULL_HOURS: Final = 8.0
+WRAPPED_BUDDY_MINUTES: Final = 5
+LEAVE_CODE: Final = "F"
