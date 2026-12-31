@@ -23,6 +23,7 @@ from backend.features.woven_costing.dto.costsheet_dto import (
     YarnLineInputDTO,
     YarnLineViewDTO,
 )
+from backend.features.woven_costing.dto.costsheet_import_dto import AdjustItemDTO
 from backend.features.woven_costing.dto.customer_factor_dto import AppliedCustomerFactorsDTO
 from backend.features.woven_costing.dto.fabric_dto import FabricYarnDTO
 from backend.features.woven_costing.models.costsheet import Costsheet
@@ -144,6 +145,9 @@ class CostsheetResponseBuilder(BaseBuilder[CostsheetResponse]):
         self.history = view.history
         self.oc_closed_on = view.oc_closed_on
         self.fabrics = view.fabrics if view.fabrics and view.fabrics.base.tcfno == sheet.tcfno else None
+        known = view.standard if self.fabrics is not None and self.fabrics.has_both else None
+        self.standard = known.source if known else None
+        self.decided = known is not None and known.by_person
         self.actions = actions or []
         self.editable = editable
         self.message = message
@@ -166,7 +170,8 @@ class CostsheetResponseBuilder(BaseBuilder[CostsheetResponse]):
         """UC-114: only on a costsheet the user may edit, for a code kept in both sources."""
         if not self.editable or self.fabrics is None or not self.fabrics.has_both:
             return None
-        return other_source(self.sheet.fabric_source)
+        other = other_source(self.sheet.fabric_source)
+        return other if self.standard in (None, other) else None  # BR-241 a, d
 
     def yarn_lines(self) -> list[YarnLineViewDTO]:
         results = {(r.direction, r.seq): r for r in self.sheet.result.yarn_lines}
@@ -278,8 +283,10 @@ class CostsheetResponseBuilder(BaseBuilder[CostsheetResponse]):
             fabric_overridden=s.fabric_overridden,
             fabric_source_note=s.fabric_source_note,
             fabric_source_reminder=(self.fabrics.reminder(s.fabric_source, s.sale_form)
-                                    if self.editable and self.fabrics else ""),
+                                    if self.editable and self.fabrics and not self.decided else ""),
             other_fabric_source=self.other_source(),
+            standard_source=self.standard,
+            adjustments=[AdjustItemDTO(**{n: getattr(i, n) for n in AdjustItemDTO.model_fields}) for i in s.to_adjust],
             size_suggest_reason=next((y.size_suggest_reason for y in s.yarn_lines if y.size_suggest_reason), ""),
             input=input_dto(s),
             fabric=self.fabric(),

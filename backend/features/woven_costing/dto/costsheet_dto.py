@@ -7,6 +7,7 @@ from pydantic import Field
 
 from backend.core.base import BaseDTO, BaseRequestDTO, BaseResponseDTO
 from backend.features.woven_costing.dto.common_dto import WarningDTO
+from backend.features.woven_costing.dto.costsheet_import_dto import AdjustItemDTO
 from backend.features.woven_costing.dto.customer_factor_dto import AppliedCustomerFactorsDTO
 from backend.features.woven_costing.dto.fabric_dto import (
     FabricSpecsDTO,
@@ -526,6 +527,8 @@ class CostsheetResponse(BaseResponseDTO):
     fabric_source_note: str = ""  # BR-231: why the source is not WFX
     fabric_source_reminder: str = ""  # BR-233
     other_fabric_source: FabricSource | None = None  # UC-114: source the user may change to
+    standard_source: FabricSource | None = None  # BR-241 (2026-12-30): decided for the code (by SO / PD or the app)
+    adjustments: list[AdjustItemDTO] = Field(default_factory=list)  # 4.45, still open
     size_suggest_reason: str = ""
     input: CostsheetInputDTO = Field(default_factory=CostsheetInputDTO)
     fabric: FabricSnapshotDTO | None = None

@@ -94,8 +94,11 @@ def toolbar(page: BasePage, feature: WovenCostingController, w: CostsheetRespons
     with st.container(horizontal=True, gap="small"):
         for action, text_label, icon, primary in shown:
             clicked[action] = st.button(
-                text_label, icon=icon, type="primary" if primary else "secondary", key=page.key(f"act.{action}.{w.id}")
-            )
+                text_label, icon=icon, type="primary" if primary else "secondary", key=page.key(f"act.{action}.{w.id}"),
+                disabled=action == A.SUBMIT and bool(w.adjustments),  # BR-243 (2026-12-30)
+                help="Xử lý hết các mục cần điều chỉnh rồi mới gửi duyệt được."
+                if action == A.SUBMIT and w.adjustments else None,
+            )  # fmt: skip
             if action == A.SAVE_DRAFT and state.get(DIRTY):
                 st.caption(f":orange[{UNSAVED}]")
     key = page.key(f"dialog.{w.id}")

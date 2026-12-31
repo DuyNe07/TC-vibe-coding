@@ -21,7 +21,7 @@ from backend.features.woven_costing.dto.costsheet_import_dto import (
 )
 from backend.features.woven_costing.exceptions import WovenFileError
 from backend.features.woven_costing.models.costsheet import CostsheetHistory
-from backend.features.woven_costing.models.costsheet_import import CostsheetImport
+from backend.features.woven_costing.models.costsheet_import import CostsheetImport, HeaderChoice
 from backend.features.woven_costing.models.enums import HistoryAction
 from backend.features.woven_costing.models.master import Customer
 from backend.features.woven_costing.models.process_reference import ProcessRefRow
@@ -68,7 +68,8 @@ class CreateCostsheetsFromFilesService(BaseService[CostsheetBatchCreateRequest, 
         failed = sum(1 for item, r in zip(request.items, results, strict=True) if item.create and not r.created)
         self.logger.info("UC-104 %s files: %s created, %s failed", len(results), created, failed)
         return CostsheetBatchCreateResponse(rows=results, created=created, failed=failed,
-                                            message=batch.created_message(created, failed))  # fmt: skip
+                                            message=batch.created_message(created, failed,
+                                                                          sum(1 for r in results if r.to_adjust)))  # fmt: skip
 
     @staticmethod
     def _skipped(item: CostsheetBatchItemDTO, reason: str) -> CostsheetBatchResultDTO:
@@ -80,7 +81,7 @@ class CreateCostsheetsFromFilesService(BaseService[CostsheetBatchCreateRequest, 
                 sales: tuple[str, str, str]) -> CostsheetBatchResultDTO:  # fmt: skip
         """UC-70 for one file."""
         request = item.request
-        business = CostsheetImportBusiness()
+        business = CostsheetImportBusiness(draft=request.as_draft)
         grid = CostsheetExcelReaderBuilder(request.file, request.sheet_name).build()
         choice = business.sheet_choice(grid)
         if choice:
@@ -88,8 +89,11 @@ class CreateCostsheetsFromFilesService(BaseService[CostsheetBatchCreateRequest, 
         imported, errors = business.read(grid)
         data = load_costing_data(FabricBusiness().clean_code(imported.header.tcfno)[0])
         outcome = business.prepare(imported, data, [c.name for c in customers if c.active], rows_ref, sales,
-                                   request.price_type, self.today, request.customer_name)  # fmt: skip
+                                   request.price_type, self.today, request.customer_name,
+                                   HeaderChoice(**request.choice.model_dump()))  # fmt: skip
         problems = list(dict.fromkeys(errors + outcome.errors))
+        if outcome.needs and not problems:  # BR-242 (2026-12-30)
+            raise WovenFileError(f"Vui lòng chọn {business.needs_text(outcome.needs)} trước khi tạo phiếu.")
         if problems or outcome.sheet is None:
             raise WovenFileError("; ".join(problems) or "File chưa tạo được phiếu.")
         if not outcome.sheet.customer_name:
@@ -124,5 +128,5 @@ class CreateCostsheetsFromFilesService(BaseService[CostsheetBatchCreateRequest, 
         return CostsheetBatchResultDTO(
             row_no=item.row_no, file_name=request.file.filename, tcfno=sheet.tcfno, customer_name=sheet.customer_name,
             template=imported.template, price_type=request.price_type, created=True, costsheet_id=sheet.id,
-            costsheet_no=number,
+            costsheet_no=number, to_adjust=len(sheet.to_adjust),
         )  # fmt: skip

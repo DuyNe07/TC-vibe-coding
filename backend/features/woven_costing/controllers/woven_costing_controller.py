@@ -191,6 +191,18 @@ from backend.features.woven_costing.dto.revenue_dto import (
     RevenueReviewRequest,
     RevenueReviewResponse,
 )
+from backend.features.woven_costing.dto.standard_dto import (
+    DecideYarnNameRequest,
+    ExportFabricDifferencesRequest,
+    ListYarnNamesRequest,
+    ResolveAdjustmentRequest,
+    SaveStandardSourcesRequest,
+    SaveStandardSourcesResponse,
+    SaveYarnNamesRequest,
+    SourceStatusRequest,
+    SourceStatusResponse,
+    YarnNameListResponse,
+)
 from backend.features.woven_costing.services.add_customer_service import AddCustomerService
 from backend.features.woven_costing.services.approve_costsheet_service import ApproveCostsheetService
 from backend.features.woven_costing.services.approve_costsheets_service import ApproveCostsheetsService
@@ -223,6 +235,7 @@ from backend.features.woven_costing.services.create_dyeing_job_from_excel_servic
 from backend.features.woven_costing.services.create_dyeing_job_service import CreateDyeingJobService
 from backend.features.woven_costing.services.create_quote_request_service import CreateQuoteRequestService
 from backend.features.woven_costing.services.create_sales_requests_service import CreateSalesRequestsService
+from backend.features.woven_costing.services.decide_yarn_name_service import DecideYarnNameService
 from backend.features.woven_costing.services.delete_recipient_email_service import DeleteRecipientEmailService
 from backend.features.woven_costing.services.download_chemical_price_template_service import (
     DownloadChemicalPriceTemplateService,
@@ -235,6 +248,7 @@ from backend.features.woven_costing.services.export_costsheet_batch_service impo
 from backend.features.woven_costing.services.export_costsheets_service import ExportCostsheetsService
 from backend.features.woven_costing.services.export_department_service import ExportDepartmentService
 from backend.features.woven_costing.services.export_dyeing_job_service import ExportDyeingJobService
+from backend.features.woven_costing.services.export_fabric_differences_service import ExportFabricDifferencesService
 from backend.features.woven_costing.services.export_item_quote_service import ExportItemQuoteService
 from backend.features.woven_costing.services.export_revenue_compare_service import ExportRevenueCompareService
 from backend.features.woven_costing.services.export_revenue_report_service import ExportRevenueReportService
@@ -256,6 +270,7 @@ from backend.features.woven_costing.services.get_oc_upload_service import GetOcU
 from backend.features.woven_costing.services.get_process_ref_service import GetProcessRefService
 from backend.features.woven_costing.services.get_report_recipients_service import GetReportRecipientsService
 from backend.features.woven_costing.services.get_revenue_report_service import GetRevenueReportService
+from backend.features.woven_costing.services.get_source_status_service import GetSourceStatusService
 from backend.features.woven_costing.services.get_standard_processes_service import GetStandardProcessesService
 from backend.features.woven_costing.services.get_translations_service import GetTranslationsService
 from backend.features.woven_costing.services.import_quote_file_service import ImportQuoteFileService
@@ -284,6 +299,7 @@ from backend.features.woven_costing.services.list_recipient_emails_service impor
 from backend.features.woven_costing.services.list_report_rates_service import ListReportRatesService
 from backend.features.woven_costing.services.list_report_recipients_service import ListReportRecipientsService
 from backend.features.woven_costing.services.list_sales_requests_service import ListSalesRequestsService
+from backend.features.woven_costing.services.list_yarn_names_service import ListYarnNamesService
 from backend.features.woven_costing.services.lock_revenue_report_service import LockRevenueReportService
 from backend.features.woven_costing.services.new_version_service import NewVersionService
 from backend.features.woven_costing.services.pick_quote_service import PickQuoteService
@@ -306,6 +322,7 @@ from backend.features.woven_costing.services.recall_dyeing_job_service import Re
 from backend.features.woven_costing.services.reprice_quotes_service import RepriceQuotesService
 from backend.features.woven_costing.services.resend_email_service import ResendEmailService
 from backend.features.woven_costing.services.reset_report_recipients_service import ResetReportRecipientsService
+from backend.features.woven_costing.services.resolve_adjustment_service import ResolveAdjustmentService
 from backend.features.woven_costing.services.return_costsheet_service import ReturnCostsheetService
 from backend.features.woven_costing.services.return_dyeing_job_service import ReturnDyeingJobService
 from backend.features.woven_costing.services.review_document_service import ReviewDocumentService
@@ -335,6 +352,8 @@ from backend.features.woven_costing.services.save_report_rate_service import Sav
 from backend.features.woven_costing.services.save_report_recipients_service import SaveReportRecipientsService
 from backend.features.woven_costing.services.save_revenue_plan_service import SaveRevenuePlanService
 from backend.features.woven_costing.services.save_revenue_report_service import SaveRevenueReportService
+from backend.features.woven_costing.services.save_standard_sources_service import SaveStandardSourcesService
+from backend.features.woven_costing.services.save_yarn_names_service import SaveYarnNamesService
 from backend.features.woven_costing.services.search_fabrics_service import SearchFabricsService
 from backend.features.woven_costing.services.search_oc_service import SearchOcService
 from backend.features.woven_costing.services.send_manual_email_service import SendManualEmailService
@@ -425,6 +444,37 @@ class WovenCostingController(BaseController):
     def change_fabric_source(self, request: ChangeFabricSourceRequest) -> CostsheetResponse:
         """UC-114 Đổi nguồn thông số vải trên phiếu."""
         return ChangeFabricSourceService().handle(request)
+
+    @cached_query
+    def get_source_status(self, request: SourceStatusRequest) -> SourceStatusResponse:
+        """BR-241 Nguồn chuẩn của mã vải trên phiếu, giá theo hai nguồn khi chưa chốt."""
+        return GetSourceStatusService().handle(request)
+
+    def save_standard_sources(self, request: SaveStandardSourcesRequest) -> SaveStandardSourcesResponse:
+        """UC-118 Chốt nguồn chuẩn của mã vải."""
+        return SaveStandardSourcesService().handle(request)
+
+    @cached_query
+    def list_yarn_names(self, request: ListYarnNamesRequest) -> YarnNameListResponse:
+        """UC-117 Danh sách tên sợi tương đương."""
+        return ListYarnNamesService().handle(request)
+
+    def save_yarn_names(self, request: SaveYarnNamesRequest) -> MessageResponse:
+        """UC-115 / UC-117 Gửi SO xác nhận hoặc ghép tên sợi."""
+        return SaveYarnNamesService().handle(request)
+
+    def decide_yarn_name(self, request: DecideYarnNameRequest) -> MessageResponse:
+        """UC-116 / UC-117 SO trả lời hoặc bỏ ghép tên sợi."""
+        return DecideYarnNameService().handle(request)
+
+    @cached_query
+    def export_fabric_differences(self, request: ExportFabricDifferencesRequest) -> FileDownloadDTO:
+        """BR-238 Xuất danh sách mã vải hai nguồn khác sợi."""
+        return ExportFabricDifferencesService().handle(request)
+
+    def resolve_adjustment(self, request: ResolveAdjustmentRequest) -> CostsheetResponse:
+        """UC-119 Xử lý một mục cần điều chỉnh."""
+        return ResolveAdjustmentService().handle(request)
 
     def create_costsheet(self, request: CreateCostsheetRequest) -> CostsheetResponse:
         """UC-15 Tạo costsheet mới."""

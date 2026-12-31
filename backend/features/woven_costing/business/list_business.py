@@ -33,6 +33,7 @@ class ListBusiness(BaseBusiness[Costsheet]):
             not f.date_from or sheet.costing_date >= f.date_from,
             not f.date_to or sheet.costing_date <= f.date_to,
             not f.below_threshold_only or sheet.result.below_threshold,
+            not f.to_adjust_only or bool(sheet.to_adjust),
         )
         return all(checks)
 

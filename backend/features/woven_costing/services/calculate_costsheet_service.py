@@ -49,14 +49,14 @@ class CalculateCostsheetService(BaseService[CostsheetInputRequest, CostsheetResp
         data = load_costing_data(code)
         typed = request
         if data.fabrics is not None and data.fabrics.base.tcfno != sheet.fabric_snapshot.tcfno:
-            sheet = business.use_fabric(sheet, data.fabrics, request.sale_form)  # BR-231
+            sheet = business.use_fabric(sheet, data.fabrics, request.sale_form, standard=data.standard(request.sale_form))  # BR-231
             typed = request.model_copy(update={"yarn_lines": []})
         sheet = CostsheetInputBuilder(sheet, typed, self.today, request.confirm_yarn_prices).build()
         # 2026-12-09: keep the OC typed in the box (not saved here) so a recalculation does not empty the box
         sheet = sheet.model_copy(update={"oc_no": (request.oc_no or "").strip()})
         business.check_yarn_tax(sheet)  # BR-160
         wanted = {o.code: o.used_value for o in request.parameter_overrides}
-        if data.fabric is None:
+        if data.fabric is None and not sheet.fabric_from_file:
             warning = CostWarning(code="BR-03", blocking=True,
                                   message=f"Mã vải {code or '(trống)'} chưa có trong dữ liệu gốc. Liên hệ SO hoặc PD nhập nhanh mã này.")  # fmt: skip
             sheet = sheet.model_copy(update={"result": CostsheetResult(warnings=[warning])})
