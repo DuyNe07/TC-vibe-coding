@@ -892,8 +892,9 @@ class CostsheetImportBusiness(BaseBusiness[Costsheet]):
         pairs = self.pair_yarns(sheet.yarn_lines, _file_yarns(imported))  # BR-194 (c)
         for line in sheet.yarn_lines:
             f = pairs.get((line.direction, line.seq))
-            if f is None:
-                lines.append(line)
+            if f is None:  # BR-242 (2026-12-31): the price sales type here is in VND like the rest of the file
+                vnd = {"price_currency": Currency.VND} if self.draft else {}
+                lines.append(line.model_copy(update=vnd))
                 continue
             waste, tax = _rate(f.waste_rate), _rate(f.tax_rate)  # BR-160
             lines.append(line.model_copy(update={"price_currency": Currency.VND, "price_input": f.price,

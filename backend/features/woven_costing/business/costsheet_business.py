@@ -104,7 +104,7 @@ class CostsheetBusiness(BaseBusiness[Costsheet]):
                 own, note = choice.fabric, choice.note
             fabric = own
         snapshot = FabricBusiness().snapshot(fabric)
-        lines = HintBusiness().build_yarn_lines(snapshot, sheet.yarn_lines)
+        lines = AdjustmentBusiness().file_currency(sheet, HintBusiness().build_yarn_lines(snapshot, sheet.yarn_lines))
         return sheet.model_copy(update={"fabric_snapshot": snapshot, "fabric_overridden": False, "yarn_lines": lines,
                                         "fabric_source_note": note})  # fmt: skip
 
@@ -133,7 +133,7 @@ class CostsheetBusiness(BaseBusiness[Costsheet]):
         sources.ensure_standard(data.standard(sheet.sale_form), target, sheet.tcfno)  # BR-241
         snapshot = FabricBusiness().snapshot(fabric)
         kept = sources.carried_lines(snapshot.yarns, sheet.yarn_lines, data.yarn_names)
-        lines = HintBusiness().build_yarn_lines(snapshot, kept)
+        lines = AdjustmentBusiness().file_currency(sheet, HintBusiness().build_yarn_lines(snapshot, kept))
         changed = sheet.model_copy(update={"fabric_snapshot": snapshot, "fabric_overridden": False,
                                            "yarn_lines": lines, "fabric_source_note": sources.picked_note(target)})  # fmt: skip
         return self.recalculate(changed, data, today)
