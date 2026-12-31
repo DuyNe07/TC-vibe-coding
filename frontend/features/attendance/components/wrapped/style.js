@@ -38,12 +38,22 @@ const WRAPPED_CSS = `
 .w .list li { display: flex; justify-content: space-between; }
 
 /* woven garment labels */
-.w .tags { display: grid; grid-template-columns: 100%; gap: 16px; }
-.w .tag { height: 118px; background: #fff; display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 0 36px;
+.w .tags { display: grid; grid-template-columns: 100%; gap: 46px; }
+.w .tag { height: 136px; background: #fff; display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 0 36px;
   transform: rotate(var(--tilt)); border: solid var(--edge); border-width: 0 16px; outline: 2.5px dashed #1D1A6B; outline-offset: -9px; }
 .w .tag span { display: block; font-size: 21px; font-weight: 700; white-space: nowrap; }
 .w .tag strong { display: block; font-weight: 800; font-size: 40px; line-height: 1.15; }
 .w .tag em { font-weight: 800; font-size: 32px; white-space: nowrap; }
+
+/* the storyteller: white cloth, one red thread */
+.w .big-say { font: 800 60px/1.06 Phudu, sans-serif; text-wrap: balance; }
+.w .say p + p { margin-top: 22px; font-size: 29px; text-wrap: balance; }
+.w .say span { display: inline-block; }
+.w .tap { top: 896px; font-size: 21px; font-weight: 700; }
+.w .s-ask .picks > * { box-shadow: 0 0 0 3px #1D1A6B; }
+.w .mail { left: 52px; width: 436px; font-size: 23px; line-height: 1.42; }
+.w .mail p { margin-top: 20px; }
+.w .mail h2 { font-size: 50px; line-height: 1.3; min-height: 116px; }
 
 /* the quiz: its buttons stand above the "next page" zone */
 .w .stage.ask { z-index: 3; pointer-events: none; }
@@ -110,6 +120,15 @@ const WRAPPED_CSS = `
   .w .play .week { transform-box: fill-box; transform-origin: left; animation: w-wide .4s ease-out backwards; }
   .w .play .week:nth-child(even) { transform-origin: right; }
   .w .play .flip { transform-style: preserve-3d; animation: w-flip 1.3s cubic-bezier(.3, 1.2, .5, 1) .5s backwards; }
+  .w .play .say span, .w .play .tap { animation: w-say .45s cubic-bezier(.2, .8, .3, 1) backwards; }
+  .w .play .mail p { animation: w-say .6s cubic-bezier(.2, .8, .3, 1) backwards; }
+  .w .play .tap { animation-delay: 2s; }
+  .w .play .s-tell .arc { animation-duration: 2.4s; }
+  .w .play .sheet { transform-box: fill-box; transform-origin: top; animation: w-sheet .8s cubic-bezier(.3, 1.4, .5, 1) .2s backwards; }
+  .w .play .lift { animation: w-lift 1.2s cubic-bezier(.2, 1.2, .4, 1) .2s backwards; }
+  .w .play .grow { transform-box: fill-box; transform-origin: bottom; animation: w-flag .6s cubic-bezier(.2, 1.3, .4, 1) backwards; }
+  .w .play .unroll { transform-box: fill-box; transform-origin: top; animation: w-flag 1.2s cubic-bezier(.3, .9, .4, 1) .3s backwards; }
+  .w .play .crowd { animation: w-crowd .8s ease-out backwards; }
   .w .play .patch { animation: w-pop .5s cubic-bezier(.2, 1.3, .4, 1) backwards; }
   .w .play .patch:nth-child(n+3) { animation-delay: .15s; }
   .w .play .patch:nth-child(n+5) { animation-delay: .3s; }
@@ -135,6 +154,10 @@ const WRAPPED_CSS = `
 @keyframes w-shirt { 0% { transform: rotate(-26deg); } 40% { transform: rotate(16deg); } 75% { transform: rotate(-7deg); } }
 @keyframes w-zip { from { transform: translateY(620px); } }
 @keyframes w-flip { from { transform: perspective(1400px) rotateY(180deg) rotate(3deg); } to { transform: perspective(1400px) rotateY(0) rotate(-3deg); } }
+@keyframes w-say { from { transform: translateY(26px); opacity: 0; } }
+@keyframes w-sheet { from { transform: rotateX(90deg); } }
+@keyframes w-lift { from { transform: translateY(190px); } }
+@keyframes w-crowd { from { stroke-width: 0; } }
 @keyframes w-flag { from { transform: scaleY(0); } }
 
 /* the full-screen player (a native dialog: always above the app) */
@@ -142,14 +165,13 @@ const WRAPPED_CSS = `
 .w dialog:focus { outline: none; box-shadow: none; }
 .w dialog::backdrop { background: #1D1A6B; }
 .w .stage { position: absolute; left: 50%; top: 50%; width: 540px; height: 960px; transform: translate(-50%, -50%) scale(var(--k)); }
-.w .bar { position: absolute; z-index: 4; top: 12px; left: 50%; width: calc(540px * var(--k) - 32px); transform: translateX(-50%); }
-.w .steps { display: flex; gap: 3px; }
-.w .steps i { flex: 1; height: 5px; background: var(--ui); opacity: .28; }
-.w .steps i.on { opacity: 1; }
-.w .steps i.first { margin-left: 7px; }
-.w .tools { display: flex; justify-content: space-between; margin-top: 4px; color: var(--ui); }
-.w .tools button { height: 40px; padding: 0 4px; font-size: 15px; font-weight: 700; display: flex; align-items: center; gap: 6px; }
-.w .tools svg { width: 22px; height: 22px; fill: none; stroke: currentColor; stroke-width: 2.6; stroke-linecap: round; stroke-linejoin: round; }
+.w .bar { position: absolute; z-index: 4; top: 12px; left: 50%; width: calc(540px * var(--k) - 32px); transform: translateX(-50%); display: flex; gap: 10px; color: var(--ui); }
+.w .steps { flex: 1; display: flex; gap: 8px; color: var(--ui); font-size: 12px; font-weight: 700; line-height: 1.6; }
+.w .steps i { display: block; position: relative; height: 6px; }
+.w .steps i::before { content: ""; position: absolute; inset: 0; background: var(--ui); opacity: .25; }
+.w .steps u { position: absolute; inset: 0 auto 0 0; background: var(--ui); }
+.w .shut { width: 34px; height: 34px; margin-top: -8px; display: grid; place-items: center; }
+.w .shut svg { width: 22px; height: 22px; fill: none; stroke: currentColor; stroke-width: 2.6; stroke-linecap: round; }
 .w .go { position: absolute; z-index: 2; top: 0; bottom: 0; }
 .w .go.prev { left: 0; width: 32%; }
 .w .go.next { right: 0; width: 68%; }
@@ -182,7 +204,7 @@ const WRAPPED_CSS = `
 .w .poster svg.bg { position: absolute; right: 0; top: 0; height: 100%; width: 56%; }
 .w .poster .txt { position: relative; max-width: 350px; font-size: 18px; }
 .w .poster h2 { font: 900 60px/.98 Phudu, sans-serif; margin-bottom: 14px; }
-.w .poster .solid { margin-top: 24px; }
+.w .poster .acts { display: flex; flex-wrap: wrap; gap: 12px; margin-top: 24px; }
 .w .loom { position: relative; width: 100%; }
 .w .loom svg { display: block; width: 100%; height: 210px; }
 .w .loom h2 { font-size: 44px; margin-bottom: 6px; }

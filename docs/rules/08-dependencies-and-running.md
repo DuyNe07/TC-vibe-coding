@@ -69,7 +69,7 @@ Rules:
   builder's machine.
 
 ## Configuration
-- `.env` (created from `.env.example`, git-ignored): `APP_NAME`, `APP_ENV`, `APP_LOG_LEVEL`, `APP_DATA_DIR`, `APP_PORT`.
+- `.env` (created from `.env.example`, git-ignored): `APP_ENV`, `APP_LOG_LEVEL`, `APP_DATA_DIR`, `APP_PORT`.
   No database setting: a builder's machine always uses `data/app.db`. `POSTGRES_IP`, `POSTGRES_PORT`, `POSTGRES_DB`,
   `POSTGRES_USER`, `POSTGRES_PASSWORD` (or `APP_DATABASE_URL`) count only on the two servers, where the framework owner
   sets them; in a `.env` they are ignored, delete them. `APP_ON_SERVER=1` is set by `packaging/Dockerfile` alone (read

@@ -5,10 +5,9 @@
 //   actions = { create() }  the user pressed "Khởi tạo Wrapped của tôi"
 
 const ICON = {
-  save: '<svg viewBox="0 0 24 24"><path d="M12 4v11M7 11l5 5 5-5M5 20h14"/></svg>',
   close: '<svg viewBox="0 0 24 24"><path d="M6 6l12 12M18 6L6 18"/></svg>',
 };
-const LIGHT_UI = ["s-latest", "s-cloth", "s-teamrank", "s-wish"];
+const isDark = (html) => /^<section[^>]*--fg:#FFFFFF/.test(html); // white lettering: the bar has to be white too
 const still = () => matchMedia("(prefers-reduced-motion: reduce)").matches;
 const pause = (ms) => new Promise((done) => setTimeout(done, ms));
 
@@ -71,12 +70,18 @@ function download(blob, name) {
   setTimeout(() => URL.revokeObjectURL(link.href), 30000);
 }
 
-function openPlayer(root, data) {
+// who has already opened theirs on this browser: the card then offers the way straight to the pictures
+const seenKey = (data) => `tc-wrapped-${data.year}-${data.name}-${data.workedDays}`;
+const seen = (data) => { try { return localStorage.getItem(seenKey(data)) === "1"; } catch { return false; } };
+const markSeen = (data) => { try { localStorage.setItem(seenKey(data), "1"); } catch { /* private window: asked again */ } };
+
+function openPlayer(root, data, toGallery, onClose) {
   const dialog = document.createElement("dialog");
   dialog.setAttribute("aria-label", "Wrapped đi làm 2026");
   dialog.tabIndex = -1;
   root.append(dialog);
-  const pages = WRAPPED_PAGES.filter((p) => !p.when || p.when(data)), last = pages.length; // last = the gallery
+  const steps = wrappedSteps(data), last = steps.length; // last = the gallery
+  const pages = steps.filter((p) => !p.story); // what can be saved
   let at = -1, moving = false, saving = false;
 
   const fileName = (i) => `wrapped-2026-${String(i + 1).padStart(2, "0")}-${pages[i].key}.png`;
@@ -111,18 +116,21 @@ function openPlayer(root, data) {
     dialog.style.setProperty("--k", Math.min(innerWidth / 540, innerHeight / 960));
     for (const thumb of dialog.querySelectorAll(".thumb")) thumb.style.setProperty("--k", thumb.clientWidth / 540);
   };
-  const tools = (light) => `<div class="bar" style="--ui:${light ? "#fff" : INK.cham}"><div class="steps">${pages.map((p, i) => `<i class="${i <= at ? "on" : ""}${i && p.chapter !== pages[i - 1].chapter ? " first" : ""}"></i>`).join("")}</div>
-    <div class="tools">${at < last ? `<button data-do="save">${ICON.save}Lưu ảnh</button>` : "<span></span>"}<button data-do="close" aria-label="Đóng Wrapped">${ICON.close}</button></div></div>`;
+  const part = (chapter) => { // how far this chapter is, 0..1
+    const own = steps.map((p, i) => (p.chapter === chapter ? i : -1)).filter((i) => i >= 0);
+    return own.length ? Math.max(0, Math.min(1, (at - own[0] + 1) / own.length)) : 0;
+  };
+  const tools = (light) => `<div class="bar" style="--ui:${light ? "#fff" : INK.cham}"><div class="steps">${CHAPTERS.map((name, c) => (steps.some((p) => p.chapter === c) ? `<div style="flex:${steps.filter((p) => p.chapter === c).length + 6}"><i><u style="width:${part(c) * 100}%"></u></i>${name}</div>` : "")).join("")}</div><button class="shut" data-do="close" aria-label="Đóng Wrapped">${ICON.close}</button></div>`;
 
   function show(index) {
     at = index;
     if (at === last) {
       dialog.style.setProperty("--bg", "#fff");
-      dialog.innerHTML = tools(false) + `<div class="gallery"><h2>Lưu Wrapped của bạn</h2><div class="acts"><button class="solid" data-do="all">Tải tất cả ${last} ảnh</button><button class="line" data-do="restart">Xem lại từ đầu</button></div>
+      dialog.innerHTML = tools(false) + `<div class="gallery"><h2>Lưu Wrapped của bạn</h2><div class="acts"><button class="solid" data-do="all">Tải tất cả ${pages.length} ảnh</button><button class="line" data-do="restart">Xem lại từ đầu</button></div>
         <div class="thumbs">${pages.map((p, i) => `<button data-page="${i}" aria-label="Tải ảnh ${p.title}"><span class="thumb">${p.draw(data)}</span>${p.title}</button>`).join("")}</div></div>`;
     } else {
-      const html = pages[at].draw(data, true);
-      dialog.innerHTML = tools(LIGHT_UI.some((c) => html.includes(c))) + `<div class="stage play${html.includes("data-pick") ? " ask" : ""}" aria-live="polite">${html}</div>
+      const html = steps[at].draw(data, true);
+      dialog.innerHTML = tools(isDark(html)) + `<div class="stage play${html.includes("data-pick") ? " ask" : ""}" aria-live="polite">${html}</div>
         ${at ? `<button class="go prev" data-do="prev" aria-label="Trang trước"></button>` : ""}<button class="go next" data-do="next" aria-label="Trang tiếp theo"></button>`;
       dialog.style.setProperty("--bg", dialog.querySelector(".s").style.getPropertyValue("--bg"));
     }
@@ -136,7 +144,7 @@ function openPlayer(root, data) {
     if (moving || index < 0 || index > last || index === at) return;
     if (!still() && at >= 0) {
       moving = true;
-      const next = index === last ? "#fff" : /--bg:(#\w+)/.exec(pages[index].draw(data))[1];
+      const next = index === last ? "#fff" : /--bg:(#\w+)/.exec(steps[index].draw(data))[1];
       const warp = Object.assign(document.createElement("div"), { className: "warp", innerHTML: range(12).map((i) => `<i style="animation-delay:${i * 18}ms"></i>`).join("") });
       warp.style.setProperty("--next", next);
       warp.style.zIndex = 5;
@@ -147,7 +155,7 @@ function openPlayer(root, data) {
     if (dialog.isConnected) show(index);
   }
 
-  const act = { prev: () => go(at - 1), next: () => go(at + 1), restart: () => go(0), close: () => dialog.close(), save: () => save([at]), all: (b) => save(range(last), b) };
+  const act = { prev: () => go(at - 1), next: () => go(at + 1), restart: () => go(0), close: () => dialog.close(), all: (b) => save(range(pages.length), b) };
   dialog.addEventListener("click", (event) => {
     const button = event.target.closest("button");
     if (!button) return;
@@ -156,7 +164,7 @@ function openPlayer(root, data) {
       if (picks.querySelector(".yes")) return; // answered already
       if (!hit) button.classList.add("no");
       picks.children[right].classList.add("yes");
-      dialog.querySelector(".verdict").textContent = `${hit ? "Đúng rồi!" : `Chưa đúng, là ${data.team.best.full.name}.`} Bấm tiếp để xem cả team.`;
+      dialog.querySelector(".verdict").textContent = hit ? picks.dataset.hit : picks.dataset.miss;
     } else if (button.dataset.page) save([Number(button.dataset.page)]);
     else act[button.dataset.do]?.(button);
   });
@@ -172,10 +180,11 @@ function openPlayer(root, data) {
     if (Math.abs(moved) > 60 && at < last) go(at + (moved < 0 ? 1 : -1));
   });
   addEventListener("resize", measure);
-  dialog.addEventListener("close", () => { removeEventListener("resize", measure); dialog.remove(); });
+  dialog.addEventListener("close", () => { removeEventListener("resize", measure); dialog.remove(); onClose(); });
 
   dialog.showModal();
-  show(0);
+  markSeen(data);
+  show(toGallery ? last : 0);
 }
 
 /** The weaving loom, `progress` 0..1 of the cloth done. How long the work takes is not known, so no percentage is shown. */
@@ -195,11 +204,11 @@ function card(state) {
   if (state.status === "running") {
     return `<div class="poster"><div class="loom" role="status"><h2>Đang dệt Wrapped của bạn</h2><p>Có thể mất vài phút. Hãy để nguyên trang này.</p><div class="cloth">${loom(0)}</div></div></div>`;
   }
-  const ready = state.status === "ready";
+  const ready = state.status === "ready", again = ready && seen(state.data);
   return `<div class="poster"><svg class="bg" viewBox="0 0 640 380" preserveAspectRatio="xMaxYMid meet"><defs>${gingham("wp-poster-a", INK.cham, INK.moc, 6)}${houndstooth("wp-poster-b", INK.gach, INK.nghe, 6)}</defs>
     <g transform="rotate(-6 320 190)">${stitched("20", 40, 280, 290, "url(#wp-poster-a)", INK.moc)}${stitched("26", 326, 306, 290, "url(#wp-poster-b)", INK.moc)}</g></svg>
-    <div class="txt"><h2>${ready ? "Wrapped của bạn đã dệt xong" : "Wrapped đi làm 2026"}</h2><p>${ready ? "Mở ra xem một năm đi làm của bạn. Bấm vào màn hình để qua trang." : "Một năm chấm công của bạn, kể lại bằng vải. Khởi tạo có thể mất vài phút."}</p>
-    <button class="solid" data-do="${ready ? "open" : "create"}">${ready ? "Mở Wrapped của tôi" : "Khởi tạo Wrapped của tôi"}</button></div></div>`;
+    <div class="txt"><h2>${ready ? "Wrapped của bạn đã dệt xong" : "Wrapped đi làm 2026"}</h2><p>${again ? "Xem lại câu chuyện, hoặc vào thẳng bộ ảnh để tải về." : ready ? "Mở ra xem một năm đi làm của bạn. Bấm vào màn hình để qua trang." : "Một năm chấm công của bạn, kể lại bằng vải. Khởi tạo có thể mất vài phút."}</p>
+    <div class="acts">${again ? '<button class="solid" data-do="gallery">Xem bộ ảnh của tôi</button><button class="line" data-do="open">Xem lại từ đầu</button>' : `<button class="solid" data-do="${ready ? "open" : "create"}">${ready ? "Mở Wrapped của tôi" : "Khởi tạo Wrapped của tôi"}</button>`}</div></div></div>`;
 }
 
 async function mountWrapped(host, state, actions = {}) {
@@ -221,7 +230,7 @@ async function mountWrapped(host, state, actions = {}) {
   if (cloth) weave();
   home.onclick = (event) => {
     const what = event.target.closest("button")?.dataset.do;
-    if (what === "open") openPlayer(root, state.data);
+    if (what === "open" || what === "gallery") openPlayer(root, state.data, what === "gallery", () => { home.innerHTML = card(state); });
     if (what === "create") actions.create?.();
   };
 }

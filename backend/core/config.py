@@ -3,6 +3,7 @@
 import os
 from functools import lru_cache
 from pathlib import Path
+from typing import ClassVar
 
 from pydantic import Field, field_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
@@ -15,7 +16,7 @@ class Settings(BaseSettings):
 
     model_config = SettingsConfigDict(env_file=PROJECT_ROOT / ".env", env_prefix="APP_", extra="ignore")
 
-    name: str = "TC Vibe Coding"
+    name: ClassVar[str] = "TC AI App"  # the same everywhere: an APP_NAME left in some .env is ignored
     env: str = "local"
     log_level: str = "INFO"
     data_dir: Path = PROJECT_ROOT / "data"
