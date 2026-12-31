@@ -166,7 +166,9 @@ def test_own_code_rule_compares_family_and_given_name() -> None:
     rule = OwnCodeRule()
     rule.check(NameMatch(account_name="Le Thi Thu (IT)", employee_name="Lê Thị  Thử"))
     rule.check(NameMatch(account_name="Lê Thử", employee_name="Lê Thị Thử"))
-    for other in ("Trần Văn Khác", "Lê Văn Thử"):
+    rule.check(NameMatch(account_name="Lê Thị Thử - Phòng SO", employee_name="Lê Thị Thử"))
+    many = "Nguyễn Trần Lê Phạm Văn Thị Thử An Lan Hương"  # typed at sign-up to fit as many people as possible
+    for other in ("Trần Văn Khác", "Lê Văn Thử", "Lê Thị", many):
         with pytest.raises(BusinessRuleViolation, match="khác tên"):
             rule.check(NameMatch(account_name=other, employee_name="Lê Thị Thử"))
     with pytest.raises(BusinessRuleViolation, match="chưa có họ tên"):

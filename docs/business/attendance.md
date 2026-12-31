@@ -20,8 +20,8 @@ quản lý xem được tổng ngày công theo nhóm và theo người.
 | Quản lý / HR xem dữ liệu | Xem dữ liệu của tất cả, lọc theo nhóm và người, xuất Excel |
 | HR nhập dữ liệu | Tải hai file lên mỗi kỳ, tải lại sau khi điều chỉnh phép |
 
-Quyền mở từng màn hình do quản trị viên đặt ở `/admin`. "Chấm công của tôi" và "Dữ liệu chấm công" mở cho mọi người (mục
-"Mọi người"); "Nhập dữ liệu" chỉ dành cho quản trị viên, không cấp cho ai khác (chủ app chốt 31/12/2026).
+Quyền mở từng màn hình do quản trị viên đặt ở `/admin`. Ứng dụng đặt là công khai với hai màn hình "Chấm công
+của tôi" và "Dữ liệu chấm công"; "Nhập dữ liệu" luôn riêng tư, chỉ dành cho quản trị viên (chủ app chốt 31/12/2026).
 
 ## 3. Glossary (Thuật ngữ)
 | Term | Meaning |
@@ -57,11 +57,13 @@ Mã trong bảng chấm công: `X_HC`, `X`, `X_SX`, `X_BX`, `XN` đi làm; `CT` 
 HR kéo một hoặc nhiều file vào hai ô. Ứng dụng tự nhận loại file theo nội dung, cho biết kỳ lương, số nhân viên, số ngày
 mới, số ngày thay đổi so với lần trước và danh sách ngày thay đổi. Chưa lưu gì. File lỗi được nêu tên. Rules: BR-01, BR-02.
 ### UC-02: Lưu file chấm công
-Lưu tất cả file hoặc không file nào. Rules: BR-01, BR-02.
+Lưu tất cả file hoặc không file nào. Mã, họ tên và đơn vị của nhân viên trong file được đưa vào danh bạ nhân sự dùng
+chung, nhờ đó tài khoản đã đăng ký được xác định ngay. Rules: BR-01, BR-02.
 ### UC-03: Lịch sử tải lên
 ### UC-04: Kiểm tra tài khoản đã có mã nhân viên và email chưa
 ### UC-05: Lưu mã nhân viên và email của tôi
-Chỉ hỏi khi tài khoản chưa có. Mã chưa có trong dữ liệu thì hỏi lại một lần rồi mới lưu. Rules: BR-09, BR-10.
+Chỉ hỏi khi tài khoản chưa có (người tự đăng ký đã nhập sẵn). Mã chưa được đối chiếu với dữ liệu, ví dụ gõ nhầm lúc đăng
+ký, thì người dùng tự sửa được. Mã chưa có trong dữ liệu thì hỏi lại một lần rồi mới lưu. Rules: BR-09, BR-10.
 ### UC-06: Xem chấm công của tôi
 Mã nhân viên lấy từ tài khoản đang đăng nhập, không nhập được mã của người khác. Rules: BR-03 đến BR-08.
 ### UC-07: Xem dữ liệu chấm công theo kỳ và nhóm
@@ -79,8 +81,8 @@ Mã nhân viên lấy từ tài khoản đang đăng nhập, không nhập đư�
 | BR-06 | Thứ 7, Chủ nhật để trống không tính là thiếu. Người làm ca 12 giờ (`S_MT`, `D_MT`, `T7CN*`) nghỉ luân phiên: ngày để trống là ngày nghỉ, ngày có bấm vân tay hoặc có công vẫn kiểm tra như thường | |
 | BR-07 | Khi chưa có bảng chấm công của HR: tạm tính theo giờ của máy và báo là đang tạm tính | |
 | BR-08 | Từ 5 ngày làm việc trống liên tục trước ngày đầu tiên hoặc sau ngày cuối cùng có chấm công: không tính là thiếu (mới vào, đã nghỉ) | |
-| BR-09 | Một mã nhân viên gắn với một tài khoản. Người dùng tự nhập một lần, sau đó chỉ quản trị viên sửa | Mã nhân viên ... đã gắn với một tài khoản khác. |
-| BR-10 | Mọi chữ trong họ tên nhân viên phải có trong họ tên của tài khoản (không phân biệt dấu; tài khoản chỉ ghi hai chữ thì so họ và tên gọi). Tài khoản chưa có họ tên phải nhờ quản trị viên gắn mã. Mã nhập khi chưa có dữ liệu được kiểm tra lại lúc xem. Quản trị viên không bị kiểm tra | Mã này thuộc về một nhân viên khác tên với tài khoản của bạn. Hãy kiểm tra lại mã, hoặc nhờ quản trị viên gắn mã giúp. |
+| BR-09 | Một mã nhân viên gắn với một tài khoản. Người dùng tự nhập một lần (hoặc lúc đăng ký tài khoản). Mã chưa đối chiếu được với dữ liệu thì họ tự sửa được; đã đối chiếu rồi thì chỉ quản trị viên sửa | Mã nhân viên ... đã gắn với một tài khoản khác. |
+| BR-10 | Họ tên của tài khoản phải gồm đúng các chữ trong họ tên nhân viên, không thừa không thiếu (không phân biệt dấu và thứ tự; bỏ qua phần ghi chú sau dấu ngoặc hoặc " - "; tài khoản chỉ ghi hai chữ thì so họ và tên gọi). Tài khoản chưa có họ tên phải nhờ quản trị viên gắn mã. Mã nhập khi chưa có dữ liệu được kiểm tra lại lúc xem. Quản trị viên không bị kiểm tra | Mã này thuộc về một nhân viên khác tên với tài khoản của bạn. Hãy kiểm tra lại mã, hoặc nhờ quản trị viên gắn mã giúp. |
 
 ## 8. Screens (Màn hình)
 ### Giao diện đã chốt (UI concept)

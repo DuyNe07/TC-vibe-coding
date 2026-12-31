@@ -3,11 +3,13 @@
 import streamlit as st
 
 from backend.core.base import EmptyRequest
+from backend.core.exceptions import BusinessRuleViolation
 from backend.core.gateway import gateway
 from backend.features.attendance import AttendanceController
+from backend.features.attendance.dto.profile_dto import MyProfileResponse
 from backend.features.attendance.dto.timesheet_dto import MyTimesheetRequest
 from frontend.core.base_page import BasePage
-from frontend.core.components import empty_state
+from frontend.core.components import empty_state, show_error
 from frontend.features.attendance.components.day_marks import updated_text
 from frontend.features.attendance.components.person_view import render_person
 from frontend.features.attendance.components.profile_dialog import profile_dialog
@@ -33,13 +35,19 @@ class MyAttendancePage(BasePage):
             return
         st.session_state.pop(self.key("profile.done"), None)
         chosen = st.session_state.get(self.key("period"))
-        found = attendance.get_my_timesheet(MyTimesheetRequest(period_key=chosen or ""))
+        try:
+            found = attendance.get_my_timesheet(MyTimesheetRequest(period_key=chosen or ""))
+        except BusinessRuleViolation as exc:  # the name behind the code is another one (BR-10)
+            show_error(exc)
+            self._correct_code(profile)
+            return
         view = found.person
         if view is None:
             empty_state(
                 f"Chưa có dữ liệu chấm công của mã {profile.employee_code}.",
-                "Lịch sẽ hiện ra khi HR tải lên file có mã này. Nếu mã sai, hãy nhờ quản trị viên sửa giúp.",
+                "Lịch sẽ hiện ra khi HR tải lên file có mã này.",
             )
+            self._correct_code(profile)
             return
         if found.data_date:
             self.corner.caption(updated_text(found.data_date))
@@ -48,3 +56,9 @@ class MyAttendancePage(BasePage):
         labels = {p.key: p.label for p in view.periods}
         when.selectbox("Kỳ lương", list(labels), format_func=labels.get, key=self.key("period"))
         render_person(self, view, "me")
+
+    def _correct_code(self, profile: MyProfileResponse) -> None:
+        if not profile.can_correct:
+            st.caption("Mã nhân viên sai? Hãy nhờ quản trị viên sửa giúp.")
+        elif st.button("Sửa mã nhân viên", icon=":material/edit:", key=self.key("profile.correct")):
+            profile_dialog(profile.suggested_email, self.key)

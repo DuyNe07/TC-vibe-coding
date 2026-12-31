@@ -19,10 +19,11 @@ class FeatureManifest:
     description: str  # one or two sentences for the Home card
     pages: tuple[type[BasePage], ...]  # first page = landing page (/<feature-slug>)
     icon: str = "🧩"  # one emoji
-    group: str = "Chức năng"  # section of the Home page (e.g. the department); shown when there are several
-    owner: str = ""  # person or team responsible
+    group: str = "Chức năng"  # what the app is for ("Tính giá", "Nhân sự"): section of Home arranged by function
+    owner: str = ""  # team in charge ("Phòng SO"), the same spelling in all its apps: section of Home arranged by team
     order: int = 100  # smaller = shown first inside the group
     enabled: bool = True  # False hides the feature everywhere
+    start_here: bool = False  # somebody who has just signed up lands in this app (when they may open it)
     sample: bool = False  # framework demo: hidden from the app as soon as one real feature exists
     # roles the app's business rules check, ticked per user / group on /admin: (("SALES", "Sales"), ("SO", "Phòng SO"))
     roles: tuple[tuple[str, str], ...] = ()

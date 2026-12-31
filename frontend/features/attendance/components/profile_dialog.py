@@ -16,7 +16,7 @@ def profile_dialog(suggested_email: str, key: Callable[[str], str]) -> None:
     if (done := st.session_state.get(done_key)) is not None:
         _saved(done, done_key)
         return
-    st.write("Chỉ cần nhập một lần để xem chấm công của bạn. Sau này email sẽ dùng để nhắc khi thiếu vân tay.")
+    st.write("Nhập mã nhân viên để xem chấm công của bạn. Sau này email sẽ dùng để nhắc khi thiếu vân tay.")
     with st.form(key("profile.form"), border=False):
         code = st.text_input("Mã nhân viên", placeholder="Ví dụ: 01234", key=key("profile.code"))
         email = st.text_input("Email", value=suggested_email, placeholder="ten@congty.com.vn", key=key("profile.email"))

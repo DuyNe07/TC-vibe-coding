@@ -24,6 +24,9 @@ class Settings(BaseSettings):
     # Built-in master account "u-master" (above every administrator): created at start-up when this is set, with this
     # first password (change it on /admin). Empty: no master, administrators open everything as before.
     master_password: str = ""
+    # Sign-up on the login screen: only addresses of these domains ("congty.com.vn,abc.vn"). Empty = no sign-up, accounts
+    # are created by administrators only.
+    signup_email_domains: str = "thanhcong.com.vn"
     session_hours: int = 12  # a login survives page reloads (F5) for this long
     db_cache_seconds: int = 30  # RAM cache of tables / read-only use cases; changes by OTHER processes show after this
     # true until the schema is frozen ("chốt"): repositories create missing tables on first use.
