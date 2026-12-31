@@ -39,6 +39,7 @@ TC-vibe-coding/
 │   │   ├── current_user.py     # CurrentUser of this run + permission keys
 │   │   ├── mail/               # e-mail through the company mail server: smtp.py (infrastructure), accounts.py
 │   │   │                       # (stored mailboxes per user / per app), mailer.py (AppMailer = self.mailer)
+│   │   ├── profile/            # employee code + e-mail of an account (EmployeeProfileManager)
 │   │   ├── jobs/               # scheduled use cases (server only): schedule.py (@scheduled), store.py (switches,
 │   │   │                       # runs, the once-only lock), scheduler.py (the clock thread)
 │   │   ├── gateway.py          # gateway.open(XxxController): the ONE way pages call a business

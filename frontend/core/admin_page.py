@@ -17,6 +17,7 @@ from pydantic import ValidationError as PydanticValidationError
 from backend.core.access import BUILTIN_USERNAMES, AccessManager, User, UserGroup
 from backend.core.current_user import CurrentUser, in_app, page_permission, role_permission
 from backend.core.exceptions import AppError, InvalidInputError
+from backend.core.profile import EmployeeProfileManager
 from frontend.core.base_page import BasePage
 from frontend.core.components import editable_table, empty_state, section_title, show_error
 from frontend.core.feature_manifest import FeatureManifest
@@ -209,6 +210,8 @@ class AdminPage(BasePage):
         actor = self.current_user
         is_master = actor is None or actor.is_master
         # administrators and the master are managed by the master only (an administrator edits their own profile)
+        profiles = EmployeeProfileManager()
+        profile = profiles.of_user(user.id)
         locked = (
             (user.is_admin or user.is_master) and not is_master and (actor is None or actor.username != user.username)
         )
@@ -217,6 +220,12 @@ class AdminPage(BasePage):
             left, right = st.columns(2)
             username = left.text_input("Tên đăng nhập", value=user.username, disabled=builtin)
             full_name = right.text_input("Họ tên", value=user.full_name)
+            left, right = st.columns(2)
+            code = left.text_input(
+                "Mã nhân viên", value=profile.employee_code if profile else "",
+                help="Mỗi mã gắn với một tài khoản. Để trống cả mã và email: người dùng tự điền khi mở ứng dụng cần đến.",
+            )  # fmt: skip
+            email = right.text_input("Email", value=profile.email if profile else "")
             password = st.text_input("Mật khẩu mới", type="password", help="Để trống nếu không đổi mật khẩu.")
             left, right = st.columns(2)
             active = left.toggle("Đang hoạt động", value=user.active, disabled=builtin)
@@ -232,10 +241,13 @@ class AdminPage(BasePage):
         if saved:
             values = {"username": username.strip(), "full_name": full_name.strip(), "active": active,
                       "is_admin": is_admin, "group_ids": group_ids}  # fmt: skip
-            self._run(
-                lambda: access.save_user(User.model_validate({**user.model_dump(), **values}), password),
-                f"Đã lưu người dùng {username}.",
-            )
+
+            def save() -> None:
+                if (code.strip(), email.strip()) != ((profile.employee_code, profile.email) if profile else ("", "")):
+                    profiles.save_for(user.id, code, email)  # first: a refused code leaves the account unchanged
+                access.save_user(User.model_validate({**user.model_dump(), **values}), password)
+
+            self._run(save, f"Đã lưu người dùng {username}.")
         if (
             not builtin
             and not locked

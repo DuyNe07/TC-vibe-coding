@@ -25,11 +25,13 @@ class ExcelReader(BaseFileReader[Rows]):
     """Reads one sheet into a list of dicts. Empty cells become ``None``; fully empty rows are dropped.
 
     At most ``max_rows`` data rows (default ``APP_EXCEL_MAX_ROWS``, 200 000): a bigger sheet raises
-    ``FileProcessingError`` instead of freezing the app for minutes (only ``max_rows + 1`` rows are parsed)."""
+    ``FileProcessingError`` instead of freezing the app for minutes (only ``max_rows + 1`` rows are parsed).
+
+    ``header_row=None``: a printed form whose title rows vary; the keys are then the column positions "0", "1", ..."""
 
     supported_extensions = (".xlsx", ".xlsm", ".xls", ".csv")
 
-    def __init__(self, sheet_name: str | int = 0, header_row: int = 0, max_rows: int | None = None) -> None:
+    def __init__(self, sheet_name: str | int = 0, header_row: int | None = 0, max_rows: int | None = None) -> None:
         self.sheet_name = sheet_name
         self.header_row = header_row
         self.max_rows = max_rows or get_settings().excel_max_rows

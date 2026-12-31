@@ -43,6 +43,7 @@ def chains() -> list[Chain]:
         # older checkout sharing the database ("Can't locate revision"), an unknown version table stops nobody.
         Chain("core_mail", _ENV_DIR.parent / "mail" / "migrations", "core__mail_alembic_version"),
         Chain("core_jobs", _ENV_DIR.parent / "jobs" / "migrations", "core__jobs_alembic_version"),
+        Chain("core_profile", _ENV_DIR.parent / "profile" / "migrations", "core__profile_alembic_version"),
     ]
     for folder in sorted(_FEATURES.glob("*/migrations")):
         if any(p.name != "__init__.py" for p in folder.glob("*.py")):

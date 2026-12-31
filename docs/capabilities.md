@@ -47,11 +47,13 @@ từ dữ liệu đã lưu, phân kỳ bằng một trường kỳ / trạng th�
 | Ô số liệu tổng hợp (KPI); biểu đồ cột / đường / vùng / tròn, kết hợp cột + đường (2 trục), điểm / bong bóng, phân bố (histogram, hộp, violin), bản đồ nhiệt, thác nước, phễu, cây (treemap / sunburst), và mọi biểu đồ của seaborn / matplotlib (dạng ảnh); hiện số ngay trên cột / điểm (`labels=True`); tự gộp nhóm nhỏ vào "Khác", tự rút gọn khi quá nhiều điểm | `stat_row`, `bar_chart`, `line_chart`, `pie_chart`, `combo_chart`, `scatter_chart`, `histogram_chart`, `box_chart`, `heatmap_chart`, `waterfall_chart`, `funnel_chart`, `treemap_chart`, `pyplot_chart` |
 | Kéo thả giống Trello: kéo một thẻ từ cột / ngày này sang cột / ngày khác, hoặc đổi thứ tự trong cột (dùng chuột; vẫn nên có nút làm cùng việc đó) | `DragBoard` |
 | Lịch tháng / tuần, thời khoá biểu có kẻ ô, tiêu đề ghim khi cuộn, thẻ màu theo loại | `ruled_grid` + `DragBoard` |
+| Lịch tô màu theo trạng thái từng ngày (kèm hai mốc giờ và số ngày mỗi trạng thái), cả tháng hoặc từng tuần, trên điện thoại tự thành danh sách | `month_days`, `week_days` |
 | Căn chữ trái / giữa / phải trong nút bấm và ô nhập, cho một ô, một khối hoặc cả trang | `align_text` |
 | Tải file lên, tải file về | `file_upload`, `download_button` |
 | Hộp thoại xác nhận, tab, khối gấp gọn | `st.dialog`, `st.tabs`, `st.expander` |
 | Mỗi chức năng là một ứng dụng: một thẻ ở Trang chủ, bấm vào thì menu bên trái hiện các màn hình của ứng dụng đó | `manifest.py` (`pages=(...)`) |
 | Tài khoản master (cấp trên quản trị viên): chỉ master tạo / sửa / xoá quản trị viên và tick ứng dụng cho từng quản trị viên | có sẵn trong khung sườn (`/admin`) |
+| Mã nhân viên và email của từng tài khoản: người dùng tự nhập một lần, quản trị viên sửa ở `/admin` | `EmployeeProfileManager` (`backend/core/profile`) |
 | Mỗi người làm có đường dẫn riêng cho các ứng dụng của mình, ví dụ `/tenban-ten-ung-dung` | `backend/app_registry.py` |
 | Đăng nhập; quản trị viên tạo tài khoản, nhóm người dùng và cấp quyền theo từng ứng dụng: chọn ứng dụng rồi tick màn hình cho từng người / nhóm (quyền = quyền cá nhân + quyền của các nhóm); dữ liệu chia theo nhóm: người cùng nhóm xem dữ liệu của nhau, chỉ người tạo được sửa / xoá | có sẵn trong khung sườn: trang "Người dùng & phân quyền", mở bằng địa chỉ `/admin` (không có trên menu) |
 | Chức năng mẫu tự ẩn khi app đã có chức năng thật đầu tiên | có sẵn trong khung sườn |

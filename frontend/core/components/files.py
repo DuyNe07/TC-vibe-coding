@@ -17,6 +17,14 @@ def file_upload(label: str, *, types: Sequence[str], key: str, help: str | None 
     return UploadedFileDTO(filename=uploaded.name, content=uploaded.getvalue(), mime_type=uploaded.type)
 
 
+def files_upload(label: str, *, types: Sequence[str], key: str, help: str | None = None) -> list[UploadedFileDTO]:
+    """Same as ``file_upload`` for several files dropped at once ([] = none yet)."""
+    uploaded = st.file_uploader(
+        label, type=[t.lstrip(".") for t in types], accept_multiple_files=True, key=key, help=help
+    )
+    return [UploadedFileDTO(filename=f.name, content=f.getvalue(), mime_type=f.type) for f in uploaded or []]
+
+
 def download_button(
     file: FileDownloadDTO | Callable[[], FileDownloadDTO],
     *,
