@@ -86,7 +86,7 @@ Mã nhân viên lấy từ tài khoản đang đăng nhập, không nhập đư�
 Mỗi ngày là một ô tô màu: xanh lá = đủ công, vàng = thiếu giờ, đỏ = thiếu vân tay, xanh lam nhạt = nghỉ phép, tím nhạt =
 nghỉ lễ, xám = ngày nghỉ. Trong ô chỉ có ngày, giờ vào – ra và tên trạng thái khi cần; không có câu giải thích. Phía trên lịch
 là chú thích màu kèm số ngày. Tuần xếp bảy cột như thẻ chấm công, giờ vào và giờ ra cỡ lớn. Góc trên bên phải ghi ngày cập
-nhật dữ liệu lần cuối, chung cho mọi người. Cột ghi chú chỉ có vài từ ("Bù phép", "Rút phép", "Hụt phép"); nội dung trước và
+nhật dữ liệu lần cuối = ngày HR chốt số liệu mới nhất đã lưu (không phải ngày tải file lên), chung cho mọi người. Cột ghi chú chỉ có vài từ ("Bù phép", "Rút phép", "Hụt phép"); nội dung trước và
 sau của một lần điều chỉnh nằm ở thẻ Điều chỉnh của màn hình Dữ liệu chấm công.
 
 ### Screen 1: Chấm công của tôi (landing page)

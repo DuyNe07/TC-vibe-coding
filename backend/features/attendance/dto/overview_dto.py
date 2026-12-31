@@ -1,6 +1,6 @@
 """UC-07 and UC-09: everybody in one pay period."""
 
-from datetime import date, datetime
+from datetime import date
 
 from backend.core.base import BaseDTO, BaseRequestDTO, BaseResponseDTO
 from backend.features.attendance.dto.common_dto import ChangeDTO, OptionDTO
@@ -55,4 +55,4 @@ class OverviewResponse(BaseResponseDTO):
     team_issues: list[TeamIssueDTO] = []
     arrivals: list[ArrivalDTO] = []
     changes: list[ChangeDTO] = []
-    updated_at: datetime | None = None  # last upload of HR
+    data_date: date | None = None  # HR closed the newest figures on this day

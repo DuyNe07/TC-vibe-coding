@@ -1,6 +1,6 @@
 """UC-06 and UC-08: one person in one pay period."""
 
-from datetime import datetime
+from datetime import date
 
 from backend.core.base import BaseRequestDTO, BaseResponseDTO
 from backend.features.attendance.dto.common_dto import PersonViewDTO
@@ -19,4 +19,4 @@ class PersonTimesheetRequest(BaseRequestDTO):
 
 class PersonTimesheetResponse(BaseResponseDTO):
     person: PersonViewDTO | None = None  # None: no attendance data for this code yet
-    updated_at: datetime | None = None  # last upload of HR, the same for everybody
+    data_date: date | None = None  # HR closed the newest figures on this day, the same for everybody

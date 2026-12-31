@@ -1,12 +1,11 @@
 """DayDTO -> DayMark: which colour a status gets, on the calendar and in the charts."""
 
 from collections.abc import Sequence
-from datetime import datetime, timedelta
+from datetime import date, timedelta
 
 from backend.features.attendance.dto.common_dto import DayDTO, DayStatus
 from frontend.core.components import TONE_COLORS, DayMark
 from frontend.core.components.day_calendar import Tone
-from frontend.core.formatting import format_datetime
 
 TONES: dict[DayStatus, Tone] = {
     DayStatus.FULL: "good",
@@ -45,5 +44,5 @@ def weeks_of(days: Sequence[DayDTO]) -> dict[str, list[DayDTO]]:
     return {f"{week[0].day:%d/%m} – {week[-1].day:%d/%m}": week for week in weeks.values()}
 
 
-def updated_text(moment: datetime) -> str:
-    return f"Dữ liệu cập nhật lần cuối: **{format_datetime(moment).split()[0]}**"
+def updated_text(data_date: date) -> str:
+    return f"Dữ liệu cập nhật lần cuối: **{data_date:%d/%m/%Y}**"
