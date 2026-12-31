@@ -12,5 +12,6 @@ FEATURE = FeatureManifest(
     icon="🧵",
     group="Nhân sự",
     owner="AI Team",
+    start_here=True,
     pages=(MyAttendancePage, AttendanceDataPage, AttendanceImportPage),
 )

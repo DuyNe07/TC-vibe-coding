@@ -23,9 +23,10 @@ class SaveMyProfileService(BaseService[SaveMyProfileRequest, SaveMyProfileRespon
             self.logger.info("Employee code %s is in no uploaded file: asking to confirm", code)
             return SaveMyProfileResponse(saved=False, employee_code=code, email=request.email)
         user = self.current_user
-        if sheets and user is not None and not user.is_admin:  # administrators see everybody's data anyway
+        is_admin = user is not None and user.is_admin  # administrators see everybody's data anyway
+        if sheets and user is not None and not is_admin:
             OwnCodeRule().check(NameMatch(account_name=user.full_name, employee_name=sheets[-1].name))
-        profile = self.profiles.save_own(code, request.email, verified=bool(sheets))
+        profile = self.profiles.save_own(code, request.email, verified=bool(sheets) and is_admin, correct=True)
         return SaveMyProfileResponse(
             saved=True, employee_code=profile.employee_code, email=profile.email,
             name=sheets[-1].name if sheets else "", team=team_label(sheets[-1].team) if sheets else "",

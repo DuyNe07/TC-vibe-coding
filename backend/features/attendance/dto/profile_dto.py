@@ -5,6 +5,7 @@ from backend.core.base import BaseRequestDTO, BaseResponseDTO
 
 class MyProfileResponse(BaseResponseDTO):
     complete: bool
+    can_correct: bool = False  # no app has confirmed the code yet (typed at sign-up)
     employee_code: str = ""
     email: str = ""
     suggested_email: str = ""

@@ -10,6 +10,8 @@ from backend.core.access import User, UserRepository
 from backend.core.base import EmptyRequest
 from backend.core.current_user import CurrentUser, set_current_user
 from backend.core.exceptions import BusinessRuleViolation, ConflictError, PermissionDeniedError
+from backend.core.people import EmployeeDirectory, EmployeeRepository
+from backend.core.profile import sign_up
 from backend.features.attendance.dto.export_dto import ExportOverviewRequest
 from backend.features.attendance.dto.import_dto import ImportFilesRequest
 from backend.features.attendance.dto.overview_dto import OverviewRequest
@@ -60,6 +62,34 @@ def test_profile_is_asked_once(data, login) -> None:
         link("2")
 
 
+def test_the_loaded_files_fill_the_shared_employee_directory(data) -> None:
+    people = EmployeeDirectory().list_all()
+    assert [(e.employee_code, e.name, e.unit) for e in people] == [
+        ("00001", "Lê Thị Thử", "Phòng Thử › Nhóm A"), ("00002", "Lê Thị Thử", "Phòng Thử › Nhóm A"),
+    ]  # fmt: skip
+
+
+def test_the_punch_file_of_a_new_period_keeps_the_known_unit(data) -> None:
+    later = [("00001", FIRST + timedelta(days=40), "07:50:00", "17:05:00", 9)]
+    later += [("X" * 25, FIRST + timedelta(days=40), "07:50:00", "17:05:00", 9)]  # no code: stored, but nobody's
+    CommitImportService().handle(ImportFilesRequest(files=[punch_file(later)]))
+    people = {e.employee_code: e for e in EmployeeDirectory().list_all()}
+    assert set(people) == {"00001", "00002"} and people["00001"].unit == "Phòng Thử › Nhóm A"
+    assert people["00001"].seen_on == FIRST + timedelta(days=40)
+
+
+def test_files_stored_before_the_directory_existed_fill_it_without_a_new_upload(data) -> None:
+    known = [(e.employee_code, e.unit, e.seen_on) for e in EmployeeDirectory().list_all()]
+    EmployeeRepository().clear()
+    username = sign_up("Lê Thị Thử", "1", "thu@thanhcong.com.vn", "matkhau")
+    set_current_user(CurrentUser(username, "Lê Thị Thử"))
+    try:
+        assert not GetMyProfileService().handle(EmptyRequest()).can_correct, "identified at once"
+        assert [(e.employee_code, e.unit, e.seen_on) for e in EmployeeDirectory().list_all()] == known
+    finally:
+        set_current_user(None)
+
+
 def test_an_unknown_code_is_confirmed_first(data, login) -> None:
     login("thu")
     assert not link("99999").saved
@@ -86,6 +116,21 @@ def test_a_code_taken_before_the_data_exists_is_checked_later(login) -> None:
     CommitImportService().handle(ImportFilesRequest(files=[summary_file({"00001": [[FULL] * 5]})]))
     with pytest.raises(BusinessRuleViolation):
         GetMyTimesheetService().handle(MyTimesheetRequest())
+
+
+def test_a_code_mistyped_at_sign_up_is_corrected_by_the_employee(data) -> None:
+    username = sign_up("Lê Thị Thử", "3", "thu@thanhcong.com.vn", "matkhau")
+    set_current_user(CurrentUser(username, "Lê Thị Thử"))
+    try:
+        assert GetMyProfileService().handle(EmptyRequest()).can_correct
+        assert GetMyTimesheetService().handle(MyTimesheetRequest()).person is None
+        assert link("1").employee_code == "00001"
+        assert GetMyTimesheetService().handle(MyTimesheetRequest()).person.employee_code == "00001"
+        assert not GetMyProfileService().handle(EmptyRequest()).can_correct
+        with pytest.raises(PermissionDeniedError):
+            link("2")
+    finally:
+        set_current_user(None)
 
 
 def test_my_timesheet_is_mine(data, login) -> None:
